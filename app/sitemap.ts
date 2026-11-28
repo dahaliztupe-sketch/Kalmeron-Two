@@ -7,6 +7,7 @@ import { BLOG_POSTS } from '@/src/lib/seo/blog-posts';
 import { getAllTemplateSlugs } from '@/src/lib/seo/templates';
 import { getAllGlossarySlugs } from '@/src/lib/seo/glossary';
 import { getAllCitySlugs } from '@/src/lib/seo/cities';
+import { isRedirectedPath } from '@/src/lib/seo/redirected-paths';
 
 // Always use the production domain in sitemap — never the Replit dev URL
 const rawUrl = process.env.NEXT_PUBLIC_APP_URL;
@@ -110,7 +111,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.8,
   }));
 
-  return [
+  const all: MetadataRoute.Sitemap = [
     ...staticPages,
     ...useCasePages,
     ...comparisonPages,
@@ -121,4 +122,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...glossaryPages,
     ...cityPages,
   ];
+  // Drop URLs that next.config.ts redirects away.
+  return all.filter((e) => !isRedirectedPath(new URL(e.url).pathname));
 }
