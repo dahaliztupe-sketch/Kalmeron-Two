@@ -90,7 +90,7 @@
     "@ag-ui/client": "^0.0.53",
     "@ai-sdk/anthropic": "^3.0.78",
     "@ai-sdk/google": "^3.0.75",
-    "@ai-sdk/groq": "^3.0.36",
+    "@ai-sdk/groq": "^4.0.88",
     "@ai-sdk/openai": "^3.0.64",
     "@ai-sdk/react": "^3.0.186",
     "@base-ui/react": "^1.9.0",
