@@ -46,9 +46,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'shareholders required' }, { status: 400 });
     }
 
+    if (shareholders.length > 200) {
+      return NextResponse.json({ error: 'too_many_shareholders', max: 200 }, { status: 400 });
+    }
+
+    // Cap every field that reaches the prompt: an unbounded name or role is both
+    // a cost problem and an injection surface.
     const shareholdersSummary = shareholders
-      .map((s: { name: string; role: string; shares: number; type: string }) =>
-        `- ${s.name} (${s.role}): ${s.shares} سهم — ${s.type}`)
+      .slice(0, 200)
+      .map((s: { name: string; role: string; shares: number; type: string }) => {
+        const name = xss(String(s?.name ?? '').slice(0, 100));
+        const role = xss(String(s?.role ?? '').slice(0, 100));
+        const type = xss(String(s?.type ?? '').slice(0, 50));
+        const shares = Number.isFinite(Number(s?.shares)) ? Number(s?.shares) : 0;
+        return `- ${name} (${role}): ${shares} سهم — ${type}`;
+      })
       .join('\n');
 
     const totalShares = shareholders.reduce((sum: number, s: { shares: number }) => sum + Number(s.shares), 0);

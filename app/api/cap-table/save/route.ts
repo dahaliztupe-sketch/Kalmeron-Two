@@ -62,6 +62,12 @@ export async function POST(request: NextRequest) {
     if (!Array.isArray(shareholders)) {
       return NextResponse.json({ error: 'shareholders must be array' }, { status: 400 });
     }
+    if (shareholders.length > 200) {
+      return NextResponse.json({ error: 'too_many_shareholders', max: 200 }, { status: 400 });
+    }
+    if (!Array.isArray(history) || history.length > 200) {
+      return NextResponse.json({ error: 'too_many_history_entries', max: 200 }, { status: 400 });
+    }
 
     const snap = await adminDb
       .collection('cap_tables')
