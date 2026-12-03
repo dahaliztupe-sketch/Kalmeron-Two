@@ -183,6 +183,18 @@ export function CompanyDashboard({ plan, getToken, budgetEgp, guest = false, res
                 )}
               </div>
               {st.error && <p role="alert" className="mt-2 text-sm text-rose-300">{st.error}</p>}
+              {/* A disabled button with only a title attribute says nothing on a
+                  phone, and a guest who clicks it sees nothing happen. Say it. */}
+              {!ready && st.status !== "running" && (
+                <p className="mt-2 text-xs text-amber-300">
+                  أجب عن السؤالين المطلوبين في الأعلى (المرحلة وعدد الفريق) قبل تشغيل الدور.
+                </p>
+              )}
+              {ready && blocker && st.status !== "running" && (
+                <p className="mt-2 text-xs text-amber-300">
+                  اعتمد دور {ROLE_LABELS_AR[blocker] ?? blocker} أولاً.
+                </p>
+              )}
               {open === r && st.output != null && (
                 <div className="mt-3">
                   {st.warnings.length > 0 && (
