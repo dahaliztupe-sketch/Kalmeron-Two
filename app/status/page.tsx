@@ -42,6 +42,7 @@ function pillColor(state: string): string {
   // Not deployed / not checked / disabled say nothing is wrong, so they must not
   // wear the red of a failure.
   if (state === 'not_deployed' || state === 'not_checked' || state === 'disabled') return 'bg-neutral-500/15 text-neutral-300 border-neutral-500/30';
+  if (state === 'unknown') return 'bg-neutral-500/15 text-neutral-300 border-neutral-500/30';
   if (state === 'degraded' || state === 'unconfigured') return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
   return 'bg-rose-500/15 text-rose-300 border-rose-500/30';
 }
@@ -66,14 +67,20 @@ function labelAr(key: string): string {
 
 export default async function StatusPage() {
   const summary = await loadSummary();
-  const overall: 'ok' | 'degraded' | 'down' = summary?.status ?? 'degraded';
+  // No summary means the scheduled probe has not reported yet — usually because
+  // CRON_SECRET was just added. That is "nothing measured", not "degraded": the
+  // page used to open on an amber "some services are running slowly" badge that
+  // nobody had measured.
+  const measured = summary !== null;
+  const overall: 'ok' | 'degraded' | 'down' | 'unknown' = measured ? summary!.status : 'unknown';
   const checks = summary?.checks ?? {};
   const updated = summary?.updatedAt?.toMillis?.()
     ? new Date(summary.updatedAt.toMillis!()).toLocaleString('ar-EG')
     : 'لم يتم القياس بعد';
 
   const headlineAr =
-    overall === 'ok' ? 'كل الأنظمة تعمل بشكل طبيعي'
+    !measured ? 'لم يصل أي قياس بعد'
+    : overall === 'ok' ? 'كل الأنظمة تعمل بشكل طبيعي'
     : overall === 'degraded' ? 'بعض الخدمات تعمل بأداء منخفض'
     : 'يوجد عُطل عام';
 
