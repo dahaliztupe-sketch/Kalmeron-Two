@@ -1,3 +1,4 @@
+import { BRAND } from '@/src/lib/brand';
 import { ImageResponse } from 'next/og';
 import type { NextRequest } from 'next/server';
 
@@ -26,7 +27,7 @@ async function loadArabicFont(): Promise<ArrayBuffer | null> {
 
 function stripArabicFallback(s: string): string {
   const cleaned = s.replace(/[\u0600-\u06FF\u0750-\u077F]+/g, '').trim();
-  return cleaned || 'Kalmeron AI';
+  return cleaned || BRAND.orgName;
 }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -34,7 +35,7 @@ const TYPE_LABELS: Record<string, string> = {
   'compare': 'مقارنة',
   'industry': 'صناعة',
   'blog': 'مقال',
-  'default': 'كلميرون',
+  'default': BRAND.nameAr,
 };
 
 function buildOg(title: string, subtitle: string, label: string) {
@@ -89,7 +90,7 @@ function buildOg(title: string, subtitle: string, label: string) {
           K
         </div>
         <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <span style={{ color: 'white', fontSize: '32px', fontWeight: 700, lineHeight: 1 }}>Kalmeron</span>
+          <span style={{ color: 'white', fontSize: '32px', fontWeight: 700, lineHeight: 1 }}>{BRAND.name}</span>
           <span style={{ color: '#94A3B8', fontSize: '18px', marginTop: '4px' }}>AI Studio</span>
         </div>
       </div>
@@ -154,7 +155,7 @@ function buildOg(title: string, subtitle: string, label: string) {
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  const rawTitle = (searchParams.get('title') || 'Kalmeron AI').slice(0, 100);
+  const rawTitle = (searchParams.get('title') || BRAND.orgName).slice(0, 100);
   const type = searchParams.get('type') || 'default';
   const rawSubtitle = searchParams.get('subtitle') || 'AI Studio for Entrepreneurs';
   const rawLabel = TYPE_LABELS[type] || TYPE_LABELS.default;
