@@ -14,6 +14,7 @@ import {
   RefreshCw, CheckCircle2,
 } from "lucide-react";
 import { CardSkeleton } from "@/components/ui/PageSkeleton";
+import { DailyBriefCard } from "./_daily-brief-card";
 import { cn } from "@/src/lib/utils";
 import { toast } from "sonner";
 
@@ -115,6 +116,8 @@ export default function NotificationsPage() {
             )}
           </div>
         </div>
+
+        <DailyBriefCard />
 
         {loading ? (
           <CardSkeleton rows={5} />
