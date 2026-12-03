@@ -24,7 +24,6 @@ export const REDIRECTED_PATHS: readonly string[] = [
   '/founder-network',
   '/glossary',
   '/hr',
-  '/hr-ai',
   '/industries',
   '/investor',
   '/investor-deck',
