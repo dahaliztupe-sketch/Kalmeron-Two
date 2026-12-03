@@ -19,7 +19,7 @@ The resulting JSONL files are listed in `.gitignore` so they never end up
 in the repo. Hooking them into Egypt Calc happens via the
 `EGYPT_LEGAL_CORPUS_PATH` env var.
 
-See `docs/ECOSYSTEM_RESEARCH_2026-04-28.md` §9 for the rationale.
+See `docs/archive/ECOSYSTEM_RESEARCH_2026-04-28.md` §9 for the rationale.
 """
 
 from __future__ import annotations
