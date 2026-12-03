@@ -135,6 +135,34 @@ Fixed so far, each checked against the tree: the frozen-features inventory, the 
 
 Still unread by a person: the dashboard pages, which are only reachable signed in. `/benchmarking` in particular presents model output as "MENA data" and "how comparable companies perform", and its backend is a model call, not a dataset. It is frozen today (307 to /dashboard), so nobody sees it, but if it is ever unfrozen the copy needs the same treatment as the workflows page.
 
+## 17. CI jobs have no timeout, and the fix needs a token scope only he can grant
+
+On 2026-12-03 the standalone Lint workflow (`.github/workflows/lint.yml`) hung
+in "Install dependencies" for nine minutes on #205 and never finished. GitHub's
+default job timeout is six hours, so one stuck npm install blocks that pull
+request for hours while everything else on it is green.
+
+The fix is six one-line additions: `timeout-minutes` on every job that lacks
+one (install 10, typecheck 20, lint 15, vitest 25, build 25, CodeQL 45,
+gitleaks 10, dependency review 10, lockfile lint 10; Playwright already had 30).
+It is written and committed, and the push was refused:
+
+    refusing to allow a Personal Access Token to create or update workflow
+    `.github/workflows/ci.yml` without `workflow` scope
+
+The agent's push token has no `workflow` scope, so no agent can land changes to
+`.github/workflows/*`. Two ways to unblock, either is fine:
+
+1. Add the `workflow` scope to the GitHub token the agent pushes with (or mint
+   a token that has it and store it in the vault), then the agent re-sends the
+   commit.
+2. Apply it by hand: add one `timeout-minutes:` line under each job's
+   `runs-on:` in `ci.yml`, `lint.yml`, `codeql.yml`, `gitleaks.yml`,
+   `dependency-review.yml` and `lockfile-lint.yml`.
+
+Nothing else is blocked by this. It only makes a hung runner visible as a failed
+check instead of a spinner.
+
 ## 13. `/api/health` (resolved in code)
 
 Resolved on 2026-12-03 in #189. The four Python sidecars used to default to
