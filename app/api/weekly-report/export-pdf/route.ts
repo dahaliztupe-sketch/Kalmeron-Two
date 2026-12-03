@@ -26,7 +26,6 @@ import { listTasksForUser } from "@/src/ai/organization/tasks/task-manager";
 import { getTwin } from "@/src/lib/memory/shared-memory";
 import { rateLimit, rateLimitResponse } from "@/src/lib/security/rate-limit";
 import type { Timestamp } from "firebase-admin/firestore";
-// @ts-ignore – pdfkit has no default TS types in all environments
 import PDFDocument from "pdfkit";
 
 export const runtime = "nodejs";
