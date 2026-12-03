@@ -198,7 +198,7 @@ export default async function DepartmentPage({ params }: { params: Promise<{ dep
                     : "لا يوجد وكلاء متخصصون بعد"}
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <Link2 className="w-3.5 h-3.5" /> متكامل مع: {dep.integrations.join(" · ")}
+                  <Link2 className="w-3.5 h-3.5" /> مصمّم للتكامل مع: {dep.integrations.join(" · ")}
                 </span>
                 {head && (
                   <Link
