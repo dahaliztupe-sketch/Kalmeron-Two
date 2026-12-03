@@ -149,7 +149,6 @@ const nextConfig: NextConfig = {
       { source: '/investor',               destination: '/dashboard', permanent: false },
       { source: '/workflows-runner',       destination: '/dashboard', permanent: false },
       { source: '/whatsapp-agent',         destination: '/dashboard', permanent: false },
-      { source: '/weekly-report',          destination: '/dashboard', permanent: false },
       { source: '/contract-review',        destination: '/dashboard', permanent: false },
     ];
   },

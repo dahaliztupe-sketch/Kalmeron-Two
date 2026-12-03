@@ -56,7 +56,7 @@ export const REDIRECTED_PATHS: readonly string[] = [
   '/value-proposition',
   '/virtual-office',
   '/vs/chatgpt',
-  '/weekly-report',
+
   '/wellbeing',
   '/whatsapp-agent',
   '/why-arabic',
