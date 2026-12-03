@@ -50,7 +50,7 @@ export const REDIRECTED_PATHS: readonly string[] = [
   '/success-museum',
   '/supply-chain',
   '/system-health',
-  '/term-sheet-analyzer',
+
   '/trending-tools',
   '/usage',
   '/value-proposition',

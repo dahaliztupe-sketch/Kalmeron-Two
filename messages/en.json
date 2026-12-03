@@ -504,7 +504,8 @@
       "capTable": "Cap Table",
       "legalAi": "Legal Advisor",
       "investor": "Investor Dashboard"
-    }
+    },
+    "pdfDataNote": "The text is extracted from the file and sent to the model for analysis."
   },
   "SmartPricing": {
     "title": "Smart Pricing Strategy",

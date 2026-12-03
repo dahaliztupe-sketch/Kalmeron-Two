@@ -210,6 +210,7 @@ export default function TermSheetAnalyzerPage() {
                         <Upload size={24} className="text-slate-500 group-hover:text-blue-400 transition-colors" />
                         <p className="text-sm text-slate-400 group-hover:text-slate-300">{t("dragDropText")}</p>
                         <p className="text-xs text-slate-600">{t("dragDropHint")}</p>
+                      <p className="text-[11px] text-slate-500 mt-1">{t("pdfDataNote")}</p>
                       </div>
                     )}
                   </div>
