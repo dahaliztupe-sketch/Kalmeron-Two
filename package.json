@@ -80,7 +80,8 @@
     "gnhf:i18n-sync": "bash scripts/gnhf-kalmeron.sh i18n-sync",
     "gnhf:improve-agents": "bash scripts/gnhf-kalmeron.sh improve-agents",
     "gnhf:performance": "bash scripts/gnhf-kalmeron.sh performance",
-    "gnhf:accessibility": "bash scripts/gnhf-kalmeron.sh accessibility"
+    "gnhf:accessibility": "bash scripts/gnhf-kalmeron.sh accessibility",
+    "audit:api-callers": "node scripts/api-callers.mjs"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.113",
