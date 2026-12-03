@@ -39,6 +39,9 @@ async function loadSummary(): Promise<ProbeSummary | null> {
 
 function pillColor(state: string): string {
   if (state === 'ok' || state === 'connected' || state === 'operational') return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+  // Not deployed / not checked / disabled say nothing is wrong, so they must not
+  // wear the red of a failure.
+  if (state === 'not_deployed' || state === 'not_checked' || state === 'disabled') return 'bg-neutral-500/15 text-neutral-300 border-neutral-500/30';
   if (state === 'degraded' || state === 'unconfigured') return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
   return 'bg-rose-500/15 text-rose-300 border-rose-500/30';
 }
