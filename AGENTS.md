@@ -9,7 +9,7 @@
 
 - **الاسم:** Kalmeron AI (`ai-studio-applet`).
 - **المنتج:** مقرّ عمليّات ذكي للشركات الناشئة العربية — 16 وكيلاً متخصّصاً (CFO، Legal، Marketing، Sales، HR، Operations، Product، Investor، Customer Voice، Idea Validator، Plan Builder، Mistake Shield، Success Museum، Opportunity Radar، Real Estate، General Chat).
-- **الجمهور:** مؤسّسو شركات في مصر والسعودية والإمارات (واجهة عربية، RTL، Cairo/IBM Plex Arabic).
+- **الجمهور:** مؤسّسو شركات في مصر والسعودية والإمارات (واجهة عربية، RTL، IBM Plex Sans Arabic + Plus Jakarta Sans).
 - **الحالة:** Production-ready (54/54 اختبار يمرّ، lint/typecheck نظيفان).
 
 ## 1. التقنيات المُعتمدة (لا تستبدلها بدون ADR)
@@ -24,7 +24,7 @@
 | Cache | TanStack Query 5 + persistQueryClient | `hooks/`, `app/(dashboard)/**` |
 | Style | Tailwind 4 + shadcn/ui + Base UI | `app/globals.css` |
 | State | React Context + TanStack Query (لا Redux) | — |
-| AI | `@ai-sdk/google` (Gemini 2.5)، `@google/genai`، LangGraph، Mastra | `src/ai/` |
+| AI | `@ai-sdk/google` (Gemini 2.5)، `@google/genai`، LangGraph | `src/ai/` |
 | Payments | Stripe + Fawry | `app/api/billing/`, `app/api/webhooks/stripe/` |
 | Observability | Sentry + Langfuse + OpenTelemetry + pino | `instrumentation.ts`, `sentry.*.config.ts` |
 | Sidecars | 4 خدمات Python FastAPI (PDF, Egypt-Calc, LLM-Judge, Embeddings) | `services/` |
@@ -81,7 +81,7 @@ npm run embeddings-worker:dev   # 8099
 - لا تُحرّك مسار API من Node إلى Edge قبل التحقّق من أنّه لا يستخدم `firebase-admin` أو `pdf-parse` (راجع `serverExternalPackages` في `next.config.ts`).
 - استخدم `next/dynamic` مع `ssr: false` للمكوّنات الثقيلة الـ client-only (انظر `app/page.tsx` → `HomeBelowFold`).
 - استخدم `next/image` لكل صورة (يفرضه ESLint).
-- استخدم `next/font` للخطوط فقط (Cairo/IBM Plex Arabic مُحمّلة في `app/layout.tsx`).
+- استخدم `next/font` للخطوط فقط (IBM Plex Sans Arabic + Plus Jakarta Sans مُحمّلة في `app/layout.tsx`).
 - التوثيق المُدمَج للـ Next.js متاح محلّياً في `node_modules/next/dist/docs/`. **ارجع إليه قبل سؤال الإنترنت** عند أيّ غموض في App Router/Server Actions/Caching.
 
 ## 5. قواعد الأمان (إلزاميّة)
@@ -237,7 +237,7 @@ npx skills remove <name> -a replit  # إزالة
 
 - **حلقات تحقّق**: `test/eval/`, `services/llm-judge/`, `.github/workflows/eval.yml` (بوّابة ≥ 0.80 pass-rate)، `vitest.config.ts` (عتبات تغطية).
 - **Tracing**: `src/lib/logger.ts` (pino + redact) + `X-Request-ID` يمرّ من `route-guard` إلى Sentry/Langfuse/audit.
-- **Task Path Collapse**: استخدم `createStepBudget({ max, label })` من `src/lib/security/max-step-guard.ts` في أي LangGraph/Mastra loop.
+- **Task Path Collapse**: استخدم `createStepBudget({ max, label })` من `src/lib/security/max-step-guard.ts` في أي LangGraph loop.
 - **Cost Runaway**: استدعِ `enforceBudget(workspaceId)` من `src/lib/billing/budget-guard.ts` قبل أي stream طويل.
 - **API Errors**: ارمِ `HTTPError` (أو فروعها) من `src/lib/security/api-error.ts` بدل JSON يدوي. `guardedRoute` يحوّلها لـ Problem+JSON تلقائياً.
 - **UI Errors**: لفّ widgets الحسّاسة بـ `<ErrorBoundary>` من `components/ui/ErrorBoundary.tsx`.
