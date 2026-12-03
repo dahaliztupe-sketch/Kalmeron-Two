@@ -161,7 +161,6 @@ const nextConfig: NextConfig = {
       { source: '/sales-coach',            destination: '/dashboard', permanent: false },
       { source: '/workflows-runner',       destination: '/dashboard', permanent: false },
       { source: '/whatsapp-agent',         destination: '/dashboard', permanent: false },
-      { source: '/cofounder-health',       destination: '/dashboard', permanent: false },
       { source: '/weekly-report',          destination: '/dashboard', permanent: false },
       { source: '/contract-review',        destination: '/dashboard', permanent: false },
     ];

@@ -47,7 +47,6 @@ route. Checked against the tree on 2026-12-03.
 | `/benchmarking` | 211 | `/api/benchmarking` |
 | `/market-intelligence` | 205 | `/api/market-intelligence` |
 | `/sales-coach` | 204 | `/api/sales-coach` |
-| `/cofounder-health` | 112 | `/api/cofounder-health` |
 
 ### Restored
 
@@ -56,6 +55,7 @@ route. Checked against the tree on 2026-12-03.
 | `/mistake-shield` | 2026-12-03 | Static content page: no API calls, no user data, no pricing, and its own metadata already said it is an unreviewed automated tool. |
 | `/legal-templates` | 2026-12-03 | Public page, NDA generated locally in the browser, no API. Before restoring: the badge claiming alignment with Egyptian law 151 and the "contracts to lawyers' standards" line were replaced with template-plus-lawyer-review wording, and the metadata no longer claims the templates are updated to Egyptian law. Its disclaimers stay in both the page and the generated text. |
 | `/pitch-practice` | 2026-12-03 | Page and API read end to end: the API sanitises input, rate-limits guests at 3/min and signed-in users at 15/min, and returns a model draft. The page was already honest about being an AI coach; it now says in the subtitle that the output is a draft to review before a real meeting. Signed-in only, since it sits behind AuthGuard. |
+| `/cofounder-health` | 2026-12-03 | Page and API read. API sanitises input and rate-limits guests at 2/min, users at 8/min. The page's headline statistic — «٦٥٪ من فشل الستارت أبس سببه خلافات المؤسسين» — had no source, so it now says co-founder conflict is one of the most common reasons startups stall, and states the report is an AI draft, not a diagnosis. |
 Restoring any row above is the two steps under "How to restore one", not a
 rewrite. What each one still needs is a read-through for output quality and
 honest copy before it faces a user — the reason they were frozen in the first
