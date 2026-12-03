@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
   if (cursor) query = query.startAfter(cursor);
 
   const users = await query.get().catch((e: unknown) => {
-    cronLogger.error('user_scan_failed', { error: String(e) });
+    cronLogger.error({ error: String(e) }, 'user_scan_failed');
     return null;
   });
   if (!users) {
@@ -141,14 +141,14 @@ export async function GET(req: NextRequest) {
       else failed++;
     } catch (e: unknown) {
       failed++;
-      cronLogger.error('brief_failed', { userId: userDoc.id, error: String(e) });
+      cronLogger.error({ userId: userDoc.id, error: String(e) }, 'brief_failed');
     }
   }
 
   const lastDoc = users.docs[users.docs.length - 1];
   const nextCursor = users.docs.length === USERS_PER_RUN && lastDoc ? lastDoc.id : null;
 
-  cronLogger.info('run_complete', { considered, due, sent, alreadySent, noDestination, failed });
+  cronLogger.info({ considered, due, sent, alreadySent, noDestination, failed }, 'run_complete');
 
   return NextResponse.json({
     ok: true,
