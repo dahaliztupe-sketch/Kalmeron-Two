@@ -423,9 +423,10 @@ export default function DashboardPage() {
                     <Activity className="w-4 h-4 text-brand-blue" />
                     <h3 className="text-base font-bold text-white">{t("teamActivity")}</h3>
                   </div>
-                  <Link href="/roadmap" className="text-xs text-brand-cyan flex items-center gap-1 hover:gap-2 transition-all">
-                    {t("viewRoadmap")} <ArrowLeft className="w-3 h-3" />
-                  </Link>
+                  {/* There is no roadmap page: /roadmap redirects back to /dashboard,
+                      so this link only bounced the user to where they already were.
+                      Removed rather than pointed somewhere unrelated. */}
+
                 </div>
                 {data.teamActivity.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-10 text-center">
