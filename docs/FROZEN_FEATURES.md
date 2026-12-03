@@ -1,6 +1,8 @@
 # Frozen features (outside the validate-your-idea path)
 
-`next.config.ts` has a block marked **"Frozen (2026-12): outside the single validate-your-idea path. Code kept; remove the line to restore."** Every route in it redirects to another page, so the feature is unreachable even though its code is still in the repo.
+**Status 2026-12-03: nothing is frozen any more.** Every route that was in the frozen block has been read, corrected where its copy or data was wrong, and restored — see the Restored table below for what was checked on each one. The block in `next.config.ts` is gone.
+
+This file stays as the record of what was frozen and why, and as the recipe if a feature ever needs hiding again: add a `{ source, destination, permanent: false }` line to `next.config.ts`, add the route to `REDIRECTED_PATHS`, and add a row to the table below.
 
 This file is the inventory, so nobody has to rediscover it. The UI no longer links to these routes (see `src/lib/seo/redirected-paths.ts` and the filters that use `isRedirectedPath`), which means restoring a feature is a two-step job: delete its redirect line, and its links come back on their own.
 
