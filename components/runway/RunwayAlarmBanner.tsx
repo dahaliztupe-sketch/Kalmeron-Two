@@ -83,7 +83,7 @@ export function RunwayAlarmBanner() {
                 {showDetails ? "إخفاء التوصيات" : `عرض ${recommendations.length} توصية`}
               </button>
               <Link
-                href="/cash-runway"
+                href="/free-tools/cash-runway"
                 className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white transition-colors inline-flex items-center gap-1.5"
               >
                 <Sparkles className="w-3.5 h-3.5" />

@@ -29,9 +29,7 @@ export function Footer() {
             <FLink href="/compliance">الامتثال</FLink>
           </FooterCol>
           <FooterCol heading="المجتمع">
-            <FLink href="/success-museum">متحف النجاح</FLink>
             <FLink href="/opportunities">رادار الفرص</FLink>
-            <FLink href="/marketplace">السوق</FLink>
             <FLink href="/changelog">سجل التحديثات</FLink>
           </FooterCol>
         </div>

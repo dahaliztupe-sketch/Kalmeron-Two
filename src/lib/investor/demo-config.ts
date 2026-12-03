@@ -63,7 +63,7 @@ export const DEMO_PATH: DemoAgentEntry[] = [
       "نمذجة مالية، تحليل سيناريوهات، وتنبؤ بالتدفق النقدي بدقّة محاسب — مدعوم بحسابات ضرائب مصرية حتمية.",
     demoPromptAr:
       "ابنِ نموذج مالي 3 سنوات مع 3 سيناريوهات للمشروع.",
-    href: "/cfo",
+    href: "/free-tools/cash-runway",
     readiness: "ready",
     order: 3,
   },
@@ -92,7 +92,7 @@ export const DEMO_PATH: DemoAgentEntry[] = [
     displayNameAr: "حارس الأخطاء",
     pitchAr:
       "تحذيرات استباقية تمنع رائد الأعمال من تكرار الأخطاء القاتلة في السوق المصري.",
-    href: "/mistake-shield",
+    href: "/validate",
     readiness: "ready",
     order: 6,
   },
@@ -102,7 +102,7 @@ export const DEMO_PATH: DemoAgentEntry[] = [
     displayNameAr: "خبير العقارات",
     pitchAr:
       "حساب ROI وتقييم صفقات العقارات الاستثمارية في المدن المصرية.",
-    href: "/real-estate",
+    href: "/chat",
     readiness: "beta",
     order: 7,
   },
@@ -111,7 +111,7 @@ export const DEMO_PATH: DemoAgentEntry[] = [
     displayNameAr: "متحف النجاح",
     pitchAr:
       "تحليل قصص نجاح الشركات المصرية والعالمية واستخلاص الدروس القابلة للتطبيق.",
-    href: "/success-museum",
+    href: "/chat",
     readiness: "beta",
     order: 8,
   },

@@ -361,7 +361,7 @@ export default function WeeklyReportClient() {
                   <span className="text-sm font-semibold text-white">تقدم أهداف OKR</span>
                 </div>
                 <Link
-                  href="/okr"
+                  href="/plan"
                   className="text-xs text-white/40 hover:text-white/70 transition-colors flex items-center gap-1"
                 >
                   إدارة OKR <ChevronRight className="w-3 h-3" />
@@ -372,7 +372,7 @@ export default function WeeklyReportClient() {
                 <div className="flex flex-col items-center gap-3 py-6 text-center">
                   <div className="w-12 h-12 rounded-xl bg-white/[0.03] border border-white/[0.06] flex items-center justify-center text-2xl">🎯</div>
                   <p className="text-sm text-white/40">لم تحدد أهداف هذا الأسبوع بعد</p>
-                  <Link href="/okr" className="text-xs text-violet-400 hover:text-violet-300 transition-colors">
+                  <Link href="/plan" className="text-xs text-violet-400 hover:text-violet-300 transition-colors">
                     إضافة أهداف OKR ←
                   </Link>
                 </div>

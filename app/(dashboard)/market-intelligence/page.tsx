@@ -11,6 +11,7 @@ import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/contexts/AuthContext";
 import ReactMarkdown from "react-markdown";
+import { isRedirectedPath } from "@/src/lib/seo/redirected-paths";
 
 type IntelMode = "market" | "trends" | "customer" | "entry";
 
@@ -187,7 +188,7 @@ export default function MarketIntelligencePage() {
               { href: "/competitor-watch", label: "رصد المنافسين", icon: "👁️" },
               { href: "/customer-discovery", label: "اكتشاف العملاء", icon: "🎯" },
               { href: "/ideas/analyze", label: "مختبر الأفكار", icon: "🧠" },
-            ].map(({ href, label, icon }) => (
+            ].filter(({ href }) => !isRedirectedPath(href)).map(({ href, label, icon }) => (
               <Link key={href} href={href}
                 className="bg-slate-800/40 border border-slate-700/30 hover:border-slate-600/50 rounded-xl p-4 text-center transition-all group">
                 <div className="text-2xl mb-1">{icon}</div>

@@ -12,6 +12,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/contexts/AuthContext";
 import ReactMarkdown from "react-markdown";
 import { useTranslations } from "next-intl";
+import { isRedirectedPath } from "@/src/lib/seo/redirected-paths";
 
 interface Template {
   id: string;
@@ -333,7 +334,7 @@ export default function ArabicTemplatesPage() {
               { href: "/legal-ai", labelKey: "legalAi", icon: "⚖️" },
               { href: "/contract-review", labelKey: "contractReview", icon: "📜" },
               { href: "/founder-agreement", labelKey: "founderAgreement", icon: "🤝" },
-            ].map(({ href, labelKey, icon }) => (
+            ].filter(({ href }) => !isRedirectedPath(href)).map(({ href, labelKey, icon }) => (
               <Link key={href} href={href}
                 className="bg-slate-800/40 border border-slate-700/30 hover:border-slate-600/50 rounded-xl p-4 text-center transition-all group">
                 <div className="text-2xl mb-1">{icon}</div>

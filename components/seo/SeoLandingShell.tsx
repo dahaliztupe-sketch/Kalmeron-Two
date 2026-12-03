@@ -178,9 +178,6 @@ export function SeoLandingShell({
                 </Link>
               </li>
               <li>
-                <Link href="/industries" className="hover:text-zinc-300">
-                  الصناعات
-                </Link>
               </li>
               <li>
                 <Link href="/templates" className="hover:text-zinc-300">
@@ -198,9 +195,6 @@ export function SeoLandingShell({
                 </Link>
               </li>
               <li>
-                <Link href="/glossary" className="hover:text-zinc-300">
-                  قاموس ريادة الأعمال
-                </Link>
               </li>
               <li>
                 <Link href="/ai-experts" className="hover:text-zinc-300">
@@ -208,9 +202,6 @@ export function SeoLandingShell({
                 </Link>
               </li>
               <li>
-                <Link href="/cities" className="hover:text-zinc-300">
-                  مدن MENA
-                </Link>
               </li>
             </ul>
           </div>

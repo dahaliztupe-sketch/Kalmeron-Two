@@ -42,6 +42,8 @@ import {
   MessageSquare,
 } from "lucide-react";
 
+import { isRedirectedPath } from "@/src/lib/seo/redirected-paths";
+
 export type NavItem = {
   href: string;
   label: string;
@@ -124,7 +126,15 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/system-health", label: "صحة النظام", icon: Server },
     ],
   },
-];
+]
+  // A nav item whose route is redirected away would bounce the user back to
+  // the dashboard. Hide it instead of shipping a dead link; removing the
+  // redirect in next.config.ts brings the item back automatically.
+  .map((section) => ({
+    ...section,
+    items: section.items.filter((item) => !isRedirectedPath(item.href)),
+  }))
+  .filter((section) => section.items.length > 0);
 
 export const FLAT_NAV: NavItem[] = NAV_SECTIONS.flatMap((s) => s.items);
 

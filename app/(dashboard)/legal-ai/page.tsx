@@ -15,6 +15,7 @@ import ReactMarkdown from "react-markdown";
 import { useTranslations } from "next-intl";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { CreditExhaustedBanner } from "@/components/billing/CreditExhaustedBanner";
+import { isRedirectedPath } from "@/src/lib/seo/redirected-paths";
 
 type LegalMode = "contract" | "compliance" | "ip" | "disputes";
 
@@ -289,7 +290,7 @@ export default function LegalAIPage() {
                 { href: "/contract-review", labelKey: "contractReview", icon: "📜" },
                 { href: "/founder-agreement", labelKey: "founderAgreement", icon: "🤝" },
                 { href: "/setup-egypt", labelKey: "setupEgypt", icon: "🏛️" },
-              ].map(({ href, labelKey, icon }) => (
+              ].filter(({ href }) => !isRedirectedPath(href)).map(({ href, labelKey, icon }) => (
                 <Link key={href} href={href}
                   className="bg-slate-800/40 border border-slate-700/30 hover:border-slate-600/50 rounded-xl p-4 text-center transition-all group">
                   <div className="text-2xl mb-1">{icon}</div>
