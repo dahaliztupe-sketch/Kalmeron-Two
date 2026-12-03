@@ -48,7 +48,7 @@ export const TEMPLATES: SeoTemplate[] = [
       { title: 'النموذج المالي', description: 'P&L، Cash flow، Balance sheet 36 شهراً.' },
       { title: 'تحليل المخاطر', description: 'Top 10 risks مع mitigation.' },
     ],
-    outcomes: ['خطة عمل 30+ صفحة', 'نموذج مالي Excel مرفق', 'Pitch deck مساند'],
+    outcomes: ['خطة عمل 30+ صفحة', 'مخطط النموذج المالي لتبنيه في Excel بنفسك', 'Pitch deck مساند'],
     keywords: ['خطة عمل', 'business plan', 'دراسة جدوى', 'business plan template'],
   },
   {
@@ -76,7 +76,7 @@ export const TEMPLATES: SeoTemplate[] = [
       { title: 'Ask', description: 'كم تريد ولماذا.' },
       { title: 'Vision (مرة أخرى)', description: 'ختام قوي.' },
     ],
-    outcomes: ['Pitch deck جاهز', 'Speaker notes', 'FAQ document'],
+    outcomes: ['مسودة شرائح pitch deck', 'Speaker notes', 'FAQ document'],
     keywords: ['pitch deck', 'seed pitch', 'investor deck'],
   },
   {
@@ -99,7 +99,7 @@ export const TEMPLATES: SeoTemplate[] = [
       { title: 'Cash Flow', description: '36 شهر، with covenants.' },
       { title: 'Scenarios', description: 'Base, Upside, Downside.' },
     ],
-    outcomes: ['Excel model 10+ sheets', 'Sensitivity analysis', 'Investor-ready'],
+    outcomes: ['Financial model outline, 10+ sections to build yourself', 'Sensitivity analysis', 'Investor-ready'],
     keywords: ['SaaS financial model', 'نموذج مالي', 'MRR model'],
   },
   {
@@ -124,7 +124,7 @@ export const TEMPLATES: SeoTemplate[] = [
       { title: 'Non-compete', description: '12 شهر، غير قابل للإنفاذ في كل المهن.' },
       { title: 'إنهاء العقد', description: 'وفقاً لقانون 12/2003.' },
     ],
-    outcomes: ['عقد جاهز للتوقيع', 'Compliant مع القانون', 'مرن للتعديل'],
+    outcomes: ['مسودة عقد تحتاج مراجعة قانونية قبل التوقيع', 'Compliant مع القانون', 'مرن للتعديل'],
     keywords: ['عقد عمل', 'employment contract', 'قانون العمل المصري'],
   },
   {
@@ -145,7 +145,7 @@ export const TEMPLATES: SeoTemplate[] = [
       { title: 'العقوبات', description: 'تعويضات، injunction.' },
       { title: 'القانون الحاكم', description: 'مصري أو إماراتي.' },
     ],
-    outcomes: ['NDA جاهز', 'Two versions', 'Quick to sign'],
+    outcomes: ['مسودة NDA', 'Two versions', 'Quick to sign'],
     keywords: ['NDA', 'اتفاقية سرية', 'non-disclosure'],
   },
   {
@@ -235,7 +235,7 @@ export const TEMPLATES: SeoTemplate[] = [
       { title: 'Hiring', description: 'Open roles.' },
       { title: 'Asks', description: 'Specific intros أو help.' },
     ],
-    outcomes: ['Template جاهز', 'Examples من شركات حقيقية'],
+    outcomes: ['محتوى القالب كاملاً في الصفحة', 'Examples من شركات حقيقية'],
     keywords: ['investor update', 'monthly update', 'investor relations'],
   },
   {
@@ -257,7 +257,7 @@ export const TEMPLATES: SeoTemplate[] = [
       { title: 'Dilution Scenarios', description: 'Pre/post each round.' },
       { title: 'Exit Waterfall', description: 'Liquidation preferences.' },
     ],
-    outcomes: ['Cap table Excel', 'Scenarios sheets', 'Visual charts'],
+    outcomes: ['Cap table structure (build it in Excel)', 'Scenarios sheets', 'Visual charts'],
     keywords: ['cap table', 'equity', 'dilution', 'ESOP'],
   },
   {
@@ -280,7 +280,7 @@ export const TEMPLATES: SeoTemplate[] = [
       { title: 'Dispute Resolution', description: 'Mediation → arbitration.' },
       { title: 'Exit Scenarios', description: 'Buy-sell، tag-along.' },
     ],
-    outcomes: ['عقد شراكة جاهز', 'Custom clauses', 'Lawyer review optional'],
+    outcomes: ['مسودة عقد شراكة', 'Custom clauses', 'Lawyer review optional'],
     keywords: ['partnership', 'co-founder agreement', 'shareholder agreement'],
   },
   {
@@ -433,7 +433,7 @@ export const TEMPLATES: SeoTemplate[] = [
       { title: 'Retention Periods', description: 'كم وقت نحتفظ بالبيانات.' },
       { title: 'Contact & Complaints', description: 'DPO، authority.' },
     ],
-    outcomes: ['Privacy policy جاهزة', 'Multi-jurisdiction', 'Translation عربية'],
+    outcomes: ['مسودة سياسة خصوصية', 'Multi-jurisdiction', 'Translation عربية'],
     keywords: ['privacy policy', 'PDPL', 'GDPR', 'سياسة خصوصية'],
   },
   {
@@ -566,7 +566,7 @@ export const TEMPLATES: SeoTemplate[] = [
       { title: 'Bonus Structure', description: 'Performance-based.' },
       { title: 'Promotion Criteria', description: 'Clear gates.' },
     ],
-    outcomes: ['Comp matrix Excel', 'Promotion playbook', 'Market benchmarks'],
+    outcomes: ['Comp matrix structure (build it in Excel)', 'Promotion playbook', 'Market benchmarks'],
     keywords: ['compensation', 'salary bands', 'equity'],
   },
   {
@@ -587,7 +587,7 @@ export const TEMPLATES: SeoTemplate[] = [
       { title: 'Engagement', description: 'DAU/MAU، retention.' },
       { title: 'Financial', description: 'Burn، runway، margins.' },
     ],
-    outcomes: ['Dashboard Excel', 'Weekly review template', 'Alert thresholds'],
+    outcomes: ['Dashboard structure (build it in Excel)', 'Weekly review template', 'Alert thresholds'],
     keywords: ['KPI', 'metrics', 'dashboard', 'analytics'],
   },
 ];
