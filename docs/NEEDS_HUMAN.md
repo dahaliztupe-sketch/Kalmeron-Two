@@ -88,14 +88,18 @@ The likely cause is that this browser blocks the third-party storage Firebase's
 auth handler needs on `<project>.firebaseapp.com`, so the credential is dropped
 between Google and the app.
 
-Two ways to settle it, waiting on the owner:
+Two ways to settle it:
 
-1. Serve the Firebase auth handler from our own origin: set
-   `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` to this site's domain and add that domain
-   under Firebase console -> Authentication -> Settings -> Authorized domains,
-   then proxy `/__/auth/*` and `/__/firebase/*` to the project's
-   `firebaseapp.com` host. This fixes sign-in for real users in privacy-strict
-   browsers too. The code side is small; the console change is the owner's.
+1. Serve the Firebase auth handler from our own origin. **The code side is done**
+   (2026-12-03): `next.config.ts` proxies `/__/auth/*` and `/__/firebase/*` to
+   `kalmeron-two.firebaseapp.com`, `test/auth-proxy.test.ts` guards it, and
+   `docs/AUTH_PROXY.md` has the steps. The rewrites are inert until authDomain
+   changes, so today's login path is untouched.
+   One step is the owner's, and it cannot be done from the repo:
+   Firebase console -> Authentication -> Settings -> Authorized domains ->
+   add `kalmeron-two.vercel.app`. After that the switch is one Vercel env var
+   (`NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=kalmeron-two.vercel.app`) and a redeploy.
+   This also fixes sign-in for real users in privacy-strict browsers.
 2. Create a dedicated test Google account. A new Google account needs a phone
    number for verification, so that is a step only he can take.
 

@@ -228,10 +228,34 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: true,
   },
   async rewrites() {
+    // Firebase auth handler served from our own origin.
+    //
+    // Why: when authDomain is the default `<project>.firebaseapp.com`, the
+    // sign-in popup/redirect is a third-party context, so browsers that block
+    // third-party storage (Safari, Chrome incognito, Firefox ETP) complete the
+    // Google consent screen and then hand nothing back to the app. Proxying
+    // `/__/auth/*` makes those requests first-party, which is what makes the
+    // session stick.
+    //
+    // This rewrite is inert while authDomain stays on firebaseapp.com: nothing
+    // on the page requests /__/auth until authDomain points at our own origin.
+    // The switch is NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=<app origin> in Vercel,
+    // and the app origin must be an authorized domain in Firebase Auth first
+    // (see docs/AUTH_PROXY.md).
+    const authProject = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'kalmeron-two';
+    const authUpstream = `https://${authProject}.firebaseapp.com`;
     return [
       {
         source: '/__mockup/:path*',
         destination: 'http://localhost:23636/__mockup/:path*',
+      },
+      {
+        source: '/__/auth/:path*',
+        destination: `${authUpstream}/__/auth/:path*`,
+      },
+      {
+        source: '/__/firebase/:path*',
+        destination: `${authUpstream}/__/firebase/:path*`,
       },
     ];
   },
