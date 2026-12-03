@@ -18,6 +18,11 @@ so it can be undone.
 | 14. Template downloads | No `.docx`/`.pptx`/`.xlsx` export is built now. The pages already say the output is a suggested draft and no file downloads. Building branded documents before the name and domain are settled means building them twice. | this doc |
 | 15. Guest allowance | The cap stays shared and global (100 plans / 40 role runs per day), not per visitor. A per-visitor cap multiplies the worst-case spend by the number of visitors, and the whole point of the cap is to bound spend. `GUEST_PLAN_DAILY_CAP` still tunes it from an env var. | this doc |
 | 16. Copy drift | `/benchmarking` no longer presents model estimates as MENA market data. | #221 |
+| 16b. Benchmarking data | The benchmark table is ours, not a published dataset. It is now labelled as internal indicative ranges, the model is forbidden to call them market standards, and the page says so. Replacing them with a real source is a swap of one table. | #246 |
+| 16c. Labour law | Sixteen prompts and templates cited قانون العمل 12/2003, which Egypt repealed with Law 14 of 2025. All now cite the law in force. Figures I could not verify in the new law (notice period, severance, leave days, limitation) are marked as needing the current text rather than copied from the old law. | #243 |
+| 18. WhatsApp connection | The register flow handed out a verification code with no destination. It now reads `NEXT_PUBLIC_WHATSAPP_BUSINESS_NUMBER`, says plainly that the connection is not open when it is unset, and offers a wa.me link when it is set. No env var was set. | #250 |
+| 19. Investor facts | The investor page listed OpenAI and Anthropic as providers (nothing calls them), «AI Governance» as a module (it does not exist), and 16 agents (the registry holds 60). Facts are now counted from the registry and from enabled services at request time. | #251 |
+| 20. Server-side protection | Seven dashboard routes were missing from `proxy.ts`, so a signed-out visitor got the page shell before the client guard redirected. Added, plus a test that fails if a new dashboard route is missing from the list. | #240 |
 
 Still his, and not doable from here: the name/logo/domain (7), the contact
 address (10), the signed-in walkthrough (12), the CI workflow scope (17), the
@@ -174,7 +179,9 @@ without a code change.
 
 Fixed so far, each checked against the tree: the frozen-features inventory, the legal templates library (no downloads exist), the workflows page (15 workflows of 2-3 steps, not 50+ with 5-10 agents), the pricing page, and the encryption wording in the footer.
 
-Still unread by a person: the dashboard pages, which are only reachable signed in. `/benchmarking` in particular presents model output as "MENA data" and "how comparable companies perform", and its backend is a model call, not a dataset. It is frozen today (307 to /dashboard), so nobody sees it, but if it is ever unfrozen the copy needs the same treatment as the workflows page.
+`/benchmarking` is now handled: its table is labelled as internal indicative ranges rather than MENA market data, and the model is forbidden from calling them market standards (#246). Every page that was frozen has been read and restored, so no page is hidden behind a redirect any more.
+
+Still unread by a person: the dashboard pages, which are only reachable signed in. The copy has been checked against the code on every page I unfroze, but nobody has looked at the rendered result as a signed-in user since the auth fix.
 
 ## 17. CI jobs have no timeout, and the fix needs a token scope only he can grant
 
@@ -218,3 +225,20 @@ colours the new states neutral instead of red.
 Residual, and it is item 11: `/status` reads the summary written by the
 `health-probe` cron, so until `CRON_SECRET` is set the public page still says no
 measurement has arrived, and nothing watches the site overnight.
+
+## 18. Two optional things that would make the product better, neither blocking
+
+**A WhatsApp business number.** `/whatsapp-agent` is live and honest about it: with no number configured it says the connection is not open. To switch it on, a Twilio WhatsApp sender has to exist (a paid account) and `NEXT_PUBLIC_WHATSAPP_BUSINESS_NUMBER` has to be set in Vercel to that number. Then the code, the wa.me link and the webhook all work as written. Nothing else in the product needs it.
+
+**The figures in Law 14 of 2025.** The legal and HR prompts now cite the law in force but deliberately do not state a notice period, severance formula, annual leave days, probation length or limitation period, because those were not verifiable from the source I read. Someone reading the Arabic text of the law (or a lawyer) could fill them in; until then those answers are vaguer than they used to be, but they are not wrong.
+
+## 19. CI: the end-to-end job can hang, and the agent cannot clear it
+
+On 2026-12-03 the end-to-end job sat `in_progress` with no update for twelve minutes on #251, and again on the retriggered run. Every earlier run that day finished in about two and a half minutes. Cancelling and rerunning both returned 403: the agent's fine-grained token has no Actions write scope.
+
+Two ways to unblock, either is fine:
+
+1. Cancel the stuck run in the Actions UI; the next push retriggers cleanly.
+2. Add `Actions: write` to the agent's fine-grained token, and it can cancel and rerun itself.
+
+This is the same shape as item 17: a CI fix that needs a scope only he can grant.
