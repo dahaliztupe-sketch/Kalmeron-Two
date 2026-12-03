@@ -221,7 +221,7 @@ export default function EgyptCalcPage() {
 
         {calcUnavailable && (
           <div className="mb-6 rounded-2xl border border-amber-400/30 bg-amber-400/[0.06] px-5 py-3 text-sm text-amber-100">
-            حاسبة الضرائب والتأمينات المصرية قيد التفعيل حالياً — ستعود للعمل قريباً.
+            حاسبة الضرائب والتأمينات المصرية غير متاحة الآن: خدمة الحساب لم تُنشر بعد، وكل الأرقام في هذه الصفحة تأتي منها. لن نعرض تقديراً من عندنا.
           </div>
         )}
 
