@@ -653,7 +653,8 @@
     "newContract": "New contract",
     "reportTitle": "Contract Review Report",
     "footerDisclaimer": "This analysis is for awareness only. Consult a licensed attorney before signing.",
-    "dashboard": "Dashboard"
+    "dashboard": "Dashboard",
+    "dataNote": "The contract text is sent to the model for analysis."
   },
   "ArabicTemplates": {
     "title": "Arabic Legal & Business Template Library",

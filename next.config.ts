@@ -147,7 +147,6 @@ const nextConfig: NextConfig = {
       { source: '/cap-table',              destination: '/dashboard', permanent: false },
       { source: '/investor',               destination: '/dashboard', permanent: false },
       { source: '/whatsapp-agent',         destination: '/dashboard', permanent: false },
-      { source: '/contract-review',        destination: '/dashboard', permanent: false },
     ];
   },
   allowedDevOrigins: process.env.REPLIT_DEV_DOMAIN ? [
