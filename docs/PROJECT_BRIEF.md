@@ -38,9 +38,8 @@
 | i18n | next-intl | **4.9** | افتراضي `ar`، خيار `en` |
 | Auth | Firebase Auth | 12.12 (client) + 13.8 (admin) | Google OAuth + Email + Phone OTP |
 | DB | **Firestore** + Firestore Rules | — | مع `firestore.indexes.json` للـ composite indexes |
-| AI SDK | `@ai-sdk/google` (Vercel AI SDK) + `@google/genai` | 3.0.64 + 1.50.1 | تسلسلات SSE للدردشة |
-| Orchestration | LangGraph + LangChain Core + Mastra | 1.2.9 / 1.1.41 / 1.28 | Supervisor pattern + Council |
-| Memory | mem0ai | 3.0.1 | ذاكرة طويلة المدى للوكلاء |
+| AI SDK | `@ai-sdk/google` (Vercel AI SDK 7) + `@google/genai` | ^4.0.130 + ^3.6.1 | تسلسلات SSE للدردشة |
+| Orchestration | LangGraph + LangChain Core | ^1.7.5 / ^1.5.1 | Supervisor pattern + Council |
 | Vector | Qdrant (override 1.17) + ONNX local embeddings | — | Multilingual MiniLM L12 (384d) |
 | Knowledge Graph | neo4j-driver | 6.0.1 | (محجوز للمستقبل) |
 | Workflows | @temporalio/client + workflow | 1.16 | للمهام الخلفية الموثوقة |
@@ -335,7 +334,7 @@ TaskTier = 'trivial' | 'simple' | 'medium' | 'complex' | 'critical'
 
 - **`next-intl@4`**: locales = `['ar', 'en']`, default = `ar`
 - جميع المفاتيح في `messages/ar.json` و `messages/en.json`
-- **خط افتراضي**: IBM Plex Arabic (Cairo كاحتياطي عبر `@fontsource/cairo`)
+- **خط افتراضي**: IBM Plex Sans Arabic (اللاتيني: Plus Jakarta Sans) عبر `next/font`
 - **`<html dir="rtl" lang="ar">`** يُعيَّن في `app/layout.tsx`
 - **`lint:lexicon`** سكريبت مخصّص (`scripts/lexicon-lint.ts`) يضمن مفردات عربية متّسقة (مثلاً "تسجيل الدخول" بدلاً من "تسجيل دخول")
 - **Tailwind 4** يدعم RTL تلقائياً عبر `:dir(rtl)` selectors
