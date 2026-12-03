@@ -100,7 +100,7 @@ export default function GrowthLabPage() {
                 <Rocket className="text-violet-400" size={24} />
                 مختبر النمو
               </h1>
-              <p className="text-slate-400 text-sm mt-1">استراتيجيات نمو مُخصَّصة للسوق المصري والعربي</p>
+              <p className="text-slate-400 text-sm mt-1">استراتيجيات نمو مُخصَّصة للسوق المصري والعربي — مقترحات من نموذج ذكاء اصطناعي تحتاج تجربة وقياساً قبل الاعتماد عليها.</p>
             </div>
           </motion.div>
 

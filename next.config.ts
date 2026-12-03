@@ -152,7 +152,6 @@ const nextConfig: NextConfig = {
       { source: '/brand-voice',            destination: '/dashboard', permanent: false },
       { source: '/arabic-templates',       destination: '/dashboard', permanent: false },
       { source: '/legal-ai',               destination: '/dashboard', permanent: false },
-      { source: '/growth-lab',             destination: '/dashboard', permanent: false },
       { source: '/hr-ai',                  destination: '/dashboard', permanent: false },
       { source: '/workflows-runner',       destination: '/dashboard', permanent: false },
       { source: '/whatsapp-agent',         destination: '/dashboard', permanent: false },
