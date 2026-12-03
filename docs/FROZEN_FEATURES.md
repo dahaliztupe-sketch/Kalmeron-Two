@@ -38,7 +38,6 @@ route. Checked against the tree on 2026-12-03.
 | `/hr-ai` | 314 | `/api/extract-pdf`, `/api/hr-ai` |
 | `/term-sheet-analyzer` | 310 | `/api/extract-pdf`, `/api/term-sheet-analyzer` |
 | `/legal-ai` | 308 | `/api/legal-ai` |
-| `/customer-discovery` | 276 | `/api/customer-discovery`, `/api/customer-discovery/persona-pdf` |
 | `/workflows-runner` | 220 | `/api/workflows/run` |
 | `/benchmarking` | 211 | `/api/benchmarking` |
 
@@ -56,6 +55,7 @@ route. Checked against the tree on 2026-12-03.
 | `/smart-pricing` | 2026-12-03 | Page and API read: guest 3/min, user 15/min, xss-sanitised. The stat tiles are labels with no invented numbers. The subtitle promised an "optimal" pricing strategy; it now says the strategy is built from the founder's numbers and competitors, is an AI estimate, and should be reviewed before setting a price (Arabic and English). |
 | `/email-ai` | 2026-12-03 | Page and API read: guest 5/min, user 25/min, xss-sanitised. No numeric claims. Subtitle now says the output is a draft to review before sending it to anyone, since the next step is a real email to a real person. |
 | `/growth-lab` | 2026-12-03 | Page and API read: guest 3/min, user 15/min, xss-sanitised, no numeric claims. Subtitle now says the growth strategies are model suggestions that need testing and measurement before a founder relies on them. |
+| `/customer-discovery` | 2026-12-03 | Page and API read: guest 3/min, user 10/min. Dropped an unsourced «٩٠٪ من الستارت أبس تفشل» line; the subtitle now says building something nobody wants is the most repeated reason startups fail, with no invented number, and that the output is an AI draft rather than interview results. |
 Restoring any row above is the two steps under "How to restore one", not a
 rewrite. What each one still needs is a read-through for output quality and
 honest copy before it faces a user — the reason they were frozen in the first

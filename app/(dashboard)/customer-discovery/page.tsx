@@ -118,7 +118,7 @@ export default function CustomerDiscoveryPage() {
             </div>
             <h1 className="font-display text-3xl md:text-4xl font-extrabold text-white mb-2">اكتشاف العملاء</h1>
             <p className="text-white/50 max-w-xl text-sm">
-              اختبر فرضياتك بأسلوب Mom Test قبل بناء أي شيء — ٩٠٪ من الستارت أبس تفشل لأنها بنت ما لا يريده أحد.
+              اختبر فرضياتك بأسلوب Mom Test قبل بناء أي شيء — أكثر سبب متكرر لفشل الستارت أبس هو بناء شيء لا يريده أحد. المخرجات مسودة من نموذج ذكاء اصطناعي، لا نتائج مقابلات.
             </p>
           </div>
           <Link href="/dashboard" className="flex items-center gap-1.5 text-sm text-white/40 hover:text-white/70 transition-colors">
