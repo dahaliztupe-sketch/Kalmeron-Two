@@ -39,7 +39,6 @@ export const REDIRECTED_PATHS: readonly string[] = [
   '/launchpad',
   '/learned-skills',
   '/legal-ai',
-  '/market-intelligence',
   '/market-lab',
   '/market-pulse',
   '/marketplace',

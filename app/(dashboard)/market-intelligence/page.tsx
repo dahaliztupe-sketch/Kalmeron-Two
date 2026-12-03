@@ -83,7 +83,7 @@ export default function MarketIntelligencePage() {
                 <Globe className="text-cyan-400" size={24} />
                 استخبارات السوق
               </h1>
-              <p className="text-slate-400 text-sm mt-1">تحليلات سوقية عميقة مُخصَّصة للسوق المصري والعربي</p>
+              <p className="text-slate-400 text-sm mt-1">تقديرات وتحليلات من نموذج ذكاء اصطناعي للسوق المصري والعربي — ليست بيانات سوق مجمّعة، راجع الأرقام قبل الاعتماد عليها.</p>
             </div>
           </motion.div>
 
