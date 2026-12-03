@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { CardSkeleton } from "@/components/ui/PageSkeleton";
 import { DailyBriefCard } from "./_daily-brief-card";
+import { PushToggleCard } from "./_push-toggle";
 import { cn } from "@/src/lib/utils";
 import { toast } from "sonner";
 
@@ -118,6 +119,7 @@ export default function NotificationsPage() {
         </div>
 
         <DailyBriefCard />
+        <PushToggleCard />
 
         {loading ? (
           <CardSkeleton rows={5} />
