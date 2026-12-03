@@ -84,7 +84,7 @@ export default function EmailAIPage() {
                 <Mail className="text-indigo-400" size={24} />
                 كاتب البريد الذكي
               </h1>
-              <p className="text-slate-400 text-sm mt-1">رسائل بريد إلكتروني احترافية ومُقنعة بالذكاء الاصطناعي</p>
+              <p className="text-slate-400 text-sm mt-1">رسائل بريد إلكتروني احترافية ومُقنعة بالذكاء الاصطناعي. المخرجات مسودة من نموذج — راجعها قبل إرسالها لأي شخص.</p>
             </div>
           </motion.div>
 
