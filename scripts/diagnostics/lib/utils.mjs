@@ -78,7 +78,7 @@ export function writeMD(file, content) {
 }
 
 const EXCLUDED_DIRS = new Set([
-  'node_modules', '.next', '.git', 'dist', 'build', 'coverage',
+  'node_modules', '.next', '.git', 'dist', 'dist-fuzz', 'build', 'coverage',
   '.cache', '.turbo', 'out', 'diagnostics', '.local', '.upm',
   'playwright-report', 'test-results', '.vitest-cache', '.pythonlibs',
   '__pycache__', '.venv', 'eval-reports', '.pytest_cache', '.ruff_cache',
