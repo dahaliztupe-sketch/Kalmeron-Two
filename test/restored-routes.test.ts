@@ -18,6 +18,11 @@ const RESTORED: { route: string; pageDir: string; why: string }[] = [
     pageDir: "app/mistake-shield",
     why: "static content page, no API, no user data; restored 2026-12-03",
   },
+  {
+    route: "/legal-templates",
+    pageDir: "app/legal-templates",
+    why: "public template library with a local NDA generator; disclaimers added before restore, 2026-12-03",
+  },
 ];
 
 describe("unfrozen routes", () => {
