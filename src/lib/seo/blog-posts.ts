@@ -156,7 +156,7 @@ export const BLOG_POSTS: BlogPost[] = [
     readingTimeMinutes: 9,
     category: 'منتج',
     keywords: ['PMF', 'product market fit', 'سوق عربي', 'validation'],
-    contentAr: `## ما هو PMF حقاً؟\n\nPMF ليس "لما الناس تحب منتجك". هو "لما الناس تكون مستعدة تدفع، تستخدم بشكل متكرر، وتقترحه لأصدقائها بدون سؤال".\n\n## 5 إشارات لـ PMF\n\n1. **NPS > 40**: العملاء يقترحون منتجك\n2. **Sean Ellis Test > 40%**: "كم ستحزن لو اختفى المنتج؟" 40%+ "very disappointed"\n3. **Organic growth ≥ 20%**: نمو بدون إعلانات\n4. **D30 retention > 25%**: المستخدمون يعودون\n5. **Negative churn**: المستخدمون يدفعون أكثر مع الوقت\n\n## الفروقات في السوق العربي\n\n- **Trust أساسي**: عرّف مؤسسك بوضوح\n- **WhatsApp > Email**: قنوات تواصل مختلفة\n- **العامية مهمة**: استخدمها في الـ marketing\n- **Cash on delivery لا يموت**: ادعمه\n\n## كيف يساعد كلميرون\n\nوكيل **Idea Validator** يبني لك framework لقياس PMF شهرياً مع تنبيهات.`,
+    contentAr: `## ما هو PMF حقاً؟\n\nPMF ليس "لما الناس تحب منتجك". هو "لما الناس تكون مستعدة تدفع، تستخدم بشكل متكرر، وتقترحه لأصدقائها بدون سؤال".\n\n## 5 إشارات لـ PMF\n\n1. **NPS > 40**: العملاء يقترحون منتجك\n2. **Sean Ellis Test > 40%**: "كم ستحزن لو اختفى المنتج؟" 40%+ "very disappointed"\n3. **Organic growth ≥ 20%**: نمو بدون إعلانات\n4. **D30 retention > 25%**: المستخدمون يعودون\n5. **Negative churn**: المستخدمون يدفعون أكثر مع الوقت\n\n## الفروقات في السوق العربي\n\n- **Trust أساسي**: عرّف مؤسسك بوضوح\n- **WhatsApp > Email**: قنوات تواصل مختلفة\n- **العامية مهمة**: استخدمها في الـ marketing\n- **Cash on delivery لا يموت**: ادعمه\n\n## كيف يساعد كلميرون\n\nوكيل **مدقق الأفكار** يقرأ فكرتك ويكتب خطة تحقّق: حكم صريح، مخاطر موسومة بأنها افتراض أو معلومة منك أو تحتاج تحقّقاً، ونقاط تقيسها بنفسك. لا يتابع أرقامك شهرياً ولا يرسل تنبيهات؛ هذا غير موجود بعد.`,
   },
   {
     slug: 'how-to-hire-cofounder',
@@ -168,7 +168,7 @@ export const BLOG_POSTS: BlogPost[] = [
     readingTimeMinutes: 8,
     category: 'فريق',
     keywords: ['co-founder', 'شريك', 'startup team'],
-    contentAr: `## لماذا قد تنهار الشراكة بين المؤسسين؟\n\nاختيار شريك مؤسس أهم من اختيار زوجة. ستقضي معه ساعات أكثر من عائلتك.\n\n## معايير الاختيار\n\n1. **Complementary skills**: hustler + hacker، أو dreamer + executor\n2. **Aligned values**: ماذا تعنيله النجاح؟ المال أم الـ impact؟\n3. **Conflict style**: كيف يتعامل مع الضغط؟\n4. **Financial situation**: قادر يعيش بدون راتب 12 شهر؟\n5. **Long-term vision**: نفس الأفق الزمني؟\n\n## الـ Vesting الإجباري\n\n4-year vesting مع 1-year cliff. لا استثناءات. حتى لك أنت.\n\n## كيف يساعد كلميرون\n\n**Founder Network** يطابقك مع co-founders محتملين بناءً على skills وstage. مع نماذج عقود قانونية مصرية.`,
+    contentAr: `## لماذا قد تنهار الشراكة بين المؤسسين؟\n\nاختيار شريك مؤسس أهم من اختيار زوجة. ستقضي معه ساعات أكثر من عائلتك.\n\n## معايير الاختيار\n\n1. **Complementary skills**: hustler + hacker، أو dreamer + executor\n2. **Aligned values**: ماذا تعنيله النجاح؟ المال أم الـ impact؟\n3. **Conflict style**: كيف يتعامل مع الضغط؟\n4. **Financial situation**: قادر يعيش بدون راتب 12 شهر؟\n5. **Long-term vision**: نفس الأفق الزمني؟\n\n## الـ Vesting الإجباري\n\n4-year vesting مع 1-year cliff. لا استثناءات. حتى لك أنت.\n\n## كيف يساعد كلميرون\n\nلا توجد شبكة لمطابقة الشركاء المؤسسين في كلميرون. الموجود: مسودات أدوار (قانوني، مالي) تساعدك على ترتيب أسئلة الشراكة ونقاط يجب أن يراها محامٍ قبل التوقيع.`,
   },
   {
     slug: 'arabic-seo-startup-playbook',
@@ -180,7 +180,7 @@ export const BLOG_POSTS: BlogPost[] = [
     readingTimeMinutes: 12,
     category: 'تسويق',
     keywords: ['SEO عربي', 'arabic SEO', 'organic traffic', 'content marketing'],
-    contentAr: `## لماذا SEO عربي مختلف؟\n\n- **Keywords أقل تشبعاً**: فرصة ذهبية\n- **Content quality متدنية**: سهل التفوق\n- **Backlinks نادرة**: link building أصعب لكن أقوى\n- **RTL technical issues**: شيء يتجاهله الجميع\n\n## استراتيجية 90 يوم\n\n### الشهر 1: Foundation\n- Keyword research عميق (Ahrefs/SEMrush)\n- Content audit للموجود\n- Technical SEO fixes\n\n### الشهر 2: Production\n- 30 مقالة عالية الجودة\n- Internal linking strategy\n- Schema.org markup\n\n### الشهر 3: Distribution\n- Outreach للـ backlinks\n- Social distribution\n- Email newsletter\n\n## كيف يساعد كلميرون\n\nوكيل **Marketing Orchestrator** يبني content plan كامل ويكتب أول 30 مقالة.`,
+    contentAr: `## لماذا SEO عربي مختلف؟\n\n- **Keywords أقل تشبعاً**: فرصة ذهبية\n- **Content quality متدنية**: سهل التفوق\n- **Backlinks نادرة**: link building أصعب لكن أقوى\n- **RTL technical issues**: شيء يتجاهله الجميع\n\n## استراتيجية 90 يوم\n\n### الشهر 1: Foundation\n- Keyword research عميق (Ahrefs/SEMrush)\n- Content audit للموجود\n- Technical SEO fixes\n\n### الشهر 2: Production\n- 30 مقالة عالية الجودة\n- Internal linking strategy\n- Schema.org markup\n\n### الشهر 3: Distribution\n- Outreach للـ backlinks\n- Social distribution\n- Email newsletter\n\n## كيف يساعد كلميرون\n\nوكيل **التسويق** يكتب مسودة خطة محتوى بالعربية مع زوايا المقالات. ليست 30 مقالة جاهزة للنشر، ولا يبحث في الكلمات المفتاحية من مصادر بيانات.`,
   },
   {
     slug: 'startup-financial-model-template',
@@ -192,7 +192,7 @@ export const BLOG_POSTS: BlogPost[] = [
     readingTimeMinutes: 11,
     category: 'مالية',
     keywords: ['financial model', 'نموذج مالي', 'startup finance', 'excel'],
-    contentAr: `## أكثر 5 أخطاء في نماذج الستارت أبس\n\n1. **Hockey stick غير معقول**: 0 → $10M في 18 شهر؟ لن يصدقه أحد\n2. **Cost assumptions ساذجة**: نسيت taxes، benefits، tools\n3. **No sensitivity analysis**: ماذا لو churn ارتفع 5%؟\n4. **Top-down بدلاً من bottoms-up**: TAM × 1% ≠ revenue\n5. **No 13-week cash flow**: أهم أداة لـ founder\n\n## مكونات النموذج الصحيح\n\n- Revenue model (per segment)\n- Unit economics\n- Cohort retention\n- COGS detail\n- Operating expenses\n- Hiring plan\n- Cash flow statement\n- 3 scenarios (base/up/down)\n\n## كيف يساعد كلميرون\n\nوكيل **CFO** يبني النموذج كاملاً بناءً على فكرتك. قابل للتعديل في Excel.`,
+    contentAr: `## أكثر 5 أخطاء في نماذج الستارت أبس\n\n1. **Hockey stick غير معقول**: 0 → $10M في 18 شهر؟ لن يصدقه أحد\n2. **Cost assumptions ساذجة**: نسيت taxes، benefits، tools\n3. **No sensitivity analysis**: ماذا لو churn ارتفع 5%؟\n4. **Top-down بدلاً من bottoms-up**: TAM × 1% ≠ revenue\n5. **No 13-week cash flow**: أهم أداة لـ founder\n\n## مكونات النموذج الصحيح\n\n- Revenue model (per segment)\n- Unit economics\n- Cohort retention\n- COGS detail\n- Operating expenses\n- Hiring plan\n- Cash flow statement\n- 3 scenarios (base/up/down)\n\n## كيف يساعد كلميرون\n\nوكيل **المالية** يكتب مسودة ملاحظات مالية وأسئلة يجب أن تجيبها بنفسك قبل أن تبني النموذج. لا يبني نموذجاً في Excel ولا يصدّر ملفاً.`,
   },
   {
     slug: 'rest-of-arab-world-not-just-egypt',
@@ -204,7 +204,7 @@ export const BLOG_POSTS: BlogPost[] = [
     readingTimeMinutes: 10,
     category: 'استراتيجية',
     keywords: ['expansion', 'MENA', 'GCC', 'arab world'],
-    contentAr: `## أرقام لازم تعرفها\n\n- **مصر**: 110M، GDP per capita $4K\n- **السعودية**: 36M، GDP per capita $30K (7×)\n- **الإمارات**: 10M، GDP per capita $52K (13×)\n- **الكويت**: 4.5M، GDP per capita $35K\n\nقيمة العميل السعودي ≈ 7× المصري. الإماراتي 13×.\n\n## استراتيجية التوسع\n\n### مرحلة 1 (مصر): Validate\n- 0-1000 عميل\n- Iteration على المنتج\n- Unit economics واضحة\n\n### مرحلة 2 (السعودية): Premium\n- ادخل بسعر 2-3× المصري\n- شراكة مع saudi entity\n- توطين جدي (لهجة، imagery)\n\n### مرحلة 3 (الإمارات): Scale\n- Free zone setup\n- Enterprise sales\n- Regional HQ\n\n## كيف يساعد كلميرون\n\nوكلاء **Legal** و **Marketing** يخططون التوسع لكل سوق بـ playbook مفصل.`,
+    contentAr: `## أرقام لازم تعرفها\n\n- **مصر**: 110M، GDP per capita $4K\n- **السعودية**: 36M، GDP per capita $30K (7×)\n- **الإمارات**: 10M، GDP per capita $52K (13×)\n- **الكويت**: 4.5M، GDP per capita $35K\n\nقيمة العميل السعودي ≈ 7× المصري. الإماراتي 13×.\n\n## استراتيجية التوسع\n\n### مرحلة 1 (مصر): Validate\n- 0-1000 عميل\n- Iteration على المنتج\n- Unit economics واضحة\n\n### مرحلة 2 (السعودية): Premium\n- ادخل بسعر 2-3× المصري\n- شراكة مع saudi entity\n- توطين جدي (لهجة، imagery)\n\n### مرحلة 3 (الإمارات): Scale\n- Free zone setup\n- Enterprise sales\n- Regional HQ\n\n## كيف يساعد كلميرون\n\nمسودات **القانوني** و**التسويق** ترتب أسئلة كل سوق ونقاط تحقّق. لا تجلب أرقام سوق موثقة، والأرقام أعلاه تقديرات عامة تحتاج مصدرك الخاص.`,
   },
   {
     slug: 'avoid-these-fundraising-mistakes',
@@ -216,7 +216,7 @@ export const BLOG_POSTS: BlogPost[] = [
     readingTimeMinutes: 9,
     category: 'تمويل',
     keywords: ['fundraising', 'تمويل', 'VC mistakes', 'pitch'],
-    contentAr: `## الـ 7 أخطاء\n\n### 1. Raising too early\nبدون traction، عرضك ضعيف. Bootstrap حتى $100K ARR على الأقل.\n\n### 2. Wrong VCs\nVC للـ B2C ≠ VC للـ B2B. Match thesis dakhel.\n\n### 3. Bad pitch deck\n12 شريحة. لا 50. Each slide one idea.\n\n### 4. Weak Data Room\nاستعد قبل ما تبدأ. كل document منظم.\n\n### 5. Negotiating من ضعف\nDon't show desperation. Have alternatives.\n\n### 6. Bad term sheet\nUnderstand every clause. Anti-dilution، liquidation، control.\n\n### 7. No follow-up\n80% من المستثمرين ينسوك. Persistent follow-up.\n\n## كيف يساعد كلميرون\n\nوكلاء **CFO** و **Plan Builder** يجهزونك من A إلى Z قبل الـ outreach.`,
+    contentAr: `## الـ 7 أخطاء\n\n### 1. Raising too early\nبدون traction، عرضك ضعيف. Bootstrap حتى $100K ARR على الأقل.\n\n### 2. Wrong VCs\nVC للـ B2C ≠ VC للـ B2B. Match thesis dakhel.\n\n### 3. Bad pitch deck\n12 شريحة. لا 50. Each slide one idea.\n\n### 4. Weak Data Room\nاستعد قبل ما تبدأ. كل document منظم.\n\n### 5. Negotiating من ضعف\nDon't show desperation. Have alternatives.\n\n### 6. Bad term sheet\nUnderstand every clause. Anti-dilution، liquidation، control.\n\n### 7. No follow-up\n80% من المستثمرين ينسوك. Persistent follow-up.\n\n## كيف يساعد كلميرون\n\nمسودات **المالية** و**بناء الخطة** ترتب ما تحتاجه قبل التواصل مع المستثمرين. تبقى مسودات تحتاج مراجعتك، وليست عرضاً جاهزاً.`,
   },
   {
     slug: 'what-vcs-look-for-in-2026',
@@ -240,7 +240,7 @@ export const BLOG_POSTS: BlogPost[] = [
     readingTimeMinutes: 11,
     category: 'استراتيجية',
     keywords: ['moat', 'defensibility', 'competitive advantage', 'strategy'],
-    contentAr: `## أنواع الـ Moats الـ 5\n\n### 1. Network Effects\nWhatsApp، LinkedIn. كل مستخدم جديد يزيد القيمة للجميع.\n\n### 2. Data Advantages\nGoogle، Netflix. كل تفاعل يحسن المنتج.\n\n### 3. Switching Costs\nSalesforce، QuickBooks. تغيير المنتج مكلف.\n\n### 4. Brand\nApple، Nike. الناس تدفع premium بسبب الـ brand.\n\n### 5. Scale Economies\nAmazon، Uber. كلما كبرت، انخفضت تكاليفك.\n\n## كيف تبني moat تدريجياً\n\nالشهر 1-12: Get to PMF\nالسنة 2: Build network effects\nالسنة 3: Lock-in customers\nالسنة 4: Brand investment\n\n## كيف يساعد كلميرون\n\nوكيل **Plan Builder** يحلل شركتك ويقترح moats مناسبة.`,
+    contentAr: `## أنواع الـ Moats الـ 5\n\n### 1. Network Effects\nWhatsApp، LinkedIn. كل مستخدم جديد يزيد القيمة للجميع.\n\n### 2. Data Advantages\nGoogle، Netflix. كل تفاعل يحسن المنتج.\n\n### 3. Switching Costs\nSalesforce، QuickBooks. تغيير المنتج مكلف.\n\n### 4. Brand\nApple، Nike. الناس تدفع premium بسبب الـ brand.\n\n### 5. Scale Economies\nAmazon، Uber. كلما كبرت، انخفضت تكاليفك.\n\n## كيف تبني moat تدريجياً\n\nالشهر 1-12: Get to PMF\nالسنة 2: Build network effects\nالسنة 3: Lock-in customers\nالسنة 4: Brand investment\n\n## كيف يساعد كلميرون\n\n**بناء الخطة** يكتب مسودة تحليل تقترح moats محتملة، ويوسم كل نقطة: افتراض من النموذج أم معلومة منك.`,
   },
   {
     slug: 'kalmeron-vs-traditional-consulting',
@@ -264,7 +264,7 @@ export const BLOG_POSTS: BlogPost[] = [
     readingTimeMinutes: 10,
     category: 'عمليات',
     keywords: ['data driven', 'analytics', 'metrics', 'KPIs'],
-    contentAr: `## الـ Stack الأساسي\n\n- **Product analytics**: Mixpanel أو Amplitude\n- **Web analytics**: GA4\n- **CRM**: HubSpot أو Salesforce\n- **BI**: Metabase أو Looker\n- **Warehouse**: BigQuery أو Snowflake\n\n## North Star Metric\n\nمقياس واحد يلخص نجاح الشركة. مثل:\n- Spotify: time spent listening\n- Airbnb: nights booked\n- Slack: messages sent\n\n## Weekly Rituals\n\n- Monday: KPI review\n- Wednesday: experiments review\n- Friday: cohort analysis\n\n## كيف يساعد كلميرون\n\nوكيل **Plan Builder** يحدد لك North Star ويبني dashboards.`,
+    contentAr: `## الـ Stack الأساسي\n\n- **Product analytics**: Mixpanel أو Amplitude\n- **Web analytics**: GA4\n- **CRM**: HubSpot أو Salesforce\n- **BI**: Metabase أو Looker\n- **Warehouse**: BigQuery أو Snowflake\n\n## North Star Metric\n\nمقياس واحد يلخص نجاح الشركة. مثل:\n- Spotify: time spent listening\n- Airbnb: nights booked\n- Slack: messages sent\n\n## Weekly Rituals\n\n- Monday: KPI review\n- Wednesday: experiments review\n- Friday: cohort analysis\n\n## كيف يساعد كلميرون\n\n**بناء الخطة** يقترح North Star كمقترح نصي فقط. لا يتصل بأدواتك ولا يبني dashboards.`,
   },
 ];
 
