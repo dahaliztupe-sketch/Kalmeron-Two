@@ -76,35 +76,45 @@ alerts 06:00, weekly review Mon 05:00, restore drill 1st 03:00). Nobody has
 watched a full cycle yet. `runway-alerts` will find nothing to send until email
 is configured, which is why the calculator still says the alert is not enabled.
 
-## 12. Which Google account may be used for the signed-in walkthrough
+## 12. Signed-in walkthrough: one Google Cloud setting is missing
 
-Still open, now with a second blocker. The owner said any account is fine, but
-an agent-side walkthrough is also blocked by the browser available to the agent.
+Tried again on 2026-12-03 with the owner's explicit approval for one run on
+`abdalrahman32008@gmail.com`. It failed at Google, before any account was
+chosen:
 
-Attempted 2026-12-03: Google sign-in completed at Google (consent screen
-accepted) and the app still had no Firebase session. Popup flow and redirect
-flow both end back on `/auth/login` with no error, before and after a reload.
-The likely cause is that this browser blocks the third-party storage Firebase's
-auth handler needs on `<project>.firebaseapp.com`, so the credential is dropped
-between Google and the app.
+    Access blocked: This app's request is invalid
+    Error 400: redirect_uri_mismatch
+    redirect_uri = https://kalmeron-two.vercel.app/__/auth/handler
 
-Two ways to settle it:
+That is the missing piece. With `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` set to our
+own origin, Firebase sends the OAuth callback to our origin, and that callback
+is not registered on the Google OAuth client. Firebase's Authorized domains list
+(the setting that was already in place) does not cover OAuth redirect URIs; they
+live on the client in Google Cloud Console.
 
-1. Serve the Firebase auth handler from our own origin. **The code side is done**
-   (2026-12-03): `next.config.ts` proxies `/__/auth/*` and `/__/firebase/*` to
-   `kalmeron-two.firebaseapp.com`, `test/auth-proxy.test.ts` guards it, and
-   `docs/AUTH_PROXY.md` has the steps. The rewrites are inert until authDomain
-   changes, so today's login path is untouched.
-   One step is the owner's, and it cannot be done from the repo:
-   Firebase console -> Authentication -> Settings -> Authorized domains ->
-   add `kalmeron-two.vercel.app`. After that the switch is one Vercel env var
-   (`NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=kalmeron-two.vercel.app`) and a redeploy.
-   This also fixes sign-in for real users in privacy-strict browsers.
-2. Create a dedicated test Google account. A new Google account needs a phone
-   number for verification, so that is a step only he can take.
+Production was rolled back the same hour: the variable is back to
+`kalmeron-two.firebaseapp.com`, the deployed app serves that value again, and
+sign-in behaves as it did before. No session was created and no account data
+was read.
 
-Until one of them happens, every signed-in claim stays unverified: the
-dashboard, saving a plan to an account, the share link, company roles.
+**The one setting needed:**
+Google Cloud Console -> APIs & Services -> Credentials -> OAuth 2.0 Client IDs ->
+Web client `686711690176-6pvf5idhbs0arauhufqnl48gqf9q1ll4.apps.googleusercontent.com`
+-> Authorized redirect URIs -> add `https://kalmeron-two.vercel.app/__/auth/handler`
+(keep the existing `firebaseapp.com` URI).
+
+After that, the switch is: set `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` to
+`kalmeron-two.vercel.app` in Vercel Production, redeploy, and rerun the
+walkthrough. `docs/AUTH_PROXY.md` has the proxy and rollback; the code side
+(`next.config.ts` rewrites, `test/auth-proxy.test.ts`) landed in #206.
+
+Vercel quirk for whoever does it: this variable cannot be edited in place. It
+demands an emailed 6-digit code to reveal the value, and a public-prefixed
+variable stored as type Secret cannot be saved at all. Each change is delete +
+recreate as type Config, and the build must be retriggered after.
+
+Still unverified until the walkthrough runs: the dashboard, saving a plan to an
+account, the share link, company roles.
 
 Partly mitigated on 2026-12-03 in #190: a visitor's last plan now survives the
 sign-in reload, and the draft is keyed to the account that made it so a shared
