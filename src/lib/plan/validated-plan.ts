@@ -27,7 +27,11 @@ export const ValidatedPlanSchema = z.object({
     opportunities: z.array(Point).max(6),
     threats: z.array(Point).max(6),
   }),
-  targetCustomer: z.string().min(1).max(400),
+  // Empty is allowed: the compact shape (guests) has no customer field, and
+  // compactToPlan() maps it to "". Requiring a character here made every guest
+  // plan fail this schema on the server, which broke /api/company/role with a
+  // 400 the moment a guest clicked a role.
+  targetCustomer: z.string().max(400),
   competitors: z
     .array(
       z.object({
