@@ -130,7 +130,7 @@ export const NAV_SECTIONS: NavSection[] = [
   // A nav item whose route is redirected away would bounce the user back to
   // the dashboard. Hide it instead of shipping a dead link; removing the
   // redirect in next.config.ts brings the item back automatically.
-  .map((section): NavSection => ({
+  .map((section: NavSection): NavSection => ({
     ...section,
     items: section.items.filter((item) => !isRedirectedPath(item.href)),
   }))
