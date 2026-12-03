@@ -66,6 +66,18 @@ Every template page is labelled with a format (`DOCX`, `XLSX`, `PPTX`) and the l
 
 The one false promise on the page I am responsible for is fixed: `/legal-templates` now says the NDA generator works now and the rest of the cards show their content for guidance. The wider question is a product one: build real file downloads, or relabel the format on 30+ template pages as the intended output rather than a file you get today. It matters more for the legal and financial templates, where a founder may expect a signed-ready document.
 
+## 15. The free guest allowance is shared by every visitor
+
+`src/lib/plan/guest-cap.ts` caps anonymous plan generations at 100 per day and anonymous role runs at 40 per day, for the whole app, not per visitor. The counter lives in Firestore and fails closed, so the spend bound is real. The side effect: once the day's allowance is used, every visitor sees "انتهى الحد المجاني لليوم" until midnight UTC, and the number is not something the owner can tune without a code change (`GUEST_PLAN_DAILY_CAP` can be set as an env var, but that needs his account).
+
+For a demo that is arguably right, since it bounds spend at the price of one busy day closing the door. The alternative is a per-visitor cap plus a global ceiling, which spreads the allowance but lets one visitor use more. This is a product and money decision, so it is his.
+
+## 16. Pages whose copy was written ahead of the code
+
+Fixed so far, each checked against the tree: the frozen-features inventory, the legal templates library (no downloads exist), the workflows page (15 workflows of 2-3 steps, not 50+ with 5-10 agents), the pricing page, and the encryption wording in the footer.
+
+Still unread by a person: the dashboard pages, which are only reachable signed in. `/benchmarking` in particular presents model output as "MENA data" and "how comparable companies perform", and its backend is a model call, not a dataset. It is frozen today (307 to /dashboard), so nobody sees it, but if it is ever unfrozen the copy needs the same treatment as the workflows page.
+
 ## 13. `/api/health` says "degraded", and that word should mean something
 
 The health check reports `pdfWorker`, `egyptCalc`, `llmJudge` and `embeddingsWorker` unreachable, and WhatsApp, Telegram, email, Stripe and Fawry unconfigured. Those services are not deployed and mostly not needed for the validate-your-idea path, so the endpoint reads as a permanent alarm and hides real breakage.

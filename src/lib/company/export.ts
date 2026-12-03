@@ -30,7 +30,15 @@ export function consolidatedMarkdown(plan: ValidatedPlan, intake: Intake, state:
   const L: string[] = [];
   L.push(`# خطة تأسيس: ${plan.idea}`, "");
   L.push(`> أُعدّت بمساعدة الذكاء الاصطناعي بتاريخ ${now.toISOString().slice(0, 10)}. كل ما فيها مسودات وافتراضات غير موثقة بمصادر خارجية ما لم يُذكر مصدر. ليست استشارة قانونية أو ضريبية أو مالية. المحتوى القانوني والضريبي والمالي يراجعه محامٍ أو محاسب قبل الاعتماد عليه. لا شيء هنا نُفّذ أو أُرسل لأحد.`, "");
-  L.push("## ملخص التحقق", "", `- الحكم: ${plan.verdict}`, `- السبب: ${plan.verdictReason}`, `- العميل المستهدف: ${plan.targetCustomer}`);
+  L.push(
+    "## ملخص التحقق",
+    "",
+    `- الحكم: ${plan.verdict}`,
+    `- السبب: ${plan.verdictReason}`,
+    // The compact (guest) plan has no customer field. Say so instead of leaving
+    // an empty label in a document the founder may keep or forward.
+    `- العميل المستهدف: ${plan.targetCustomer || "غير محدد في النسخة المختصرة"}`,
+  );
   if (plan.competitors.length) L.push(`- المنافسون: ${plan.competitors.map((c) => c.name).join("، ")}`);
   L.push("", "## إجابات المؤسس", "", ...intakeLines(intake).map((t) => `- ${t}`), "");
   const missing = order.filter((r) => state[r]?.status !== "approved" || state[r]?.stale);
