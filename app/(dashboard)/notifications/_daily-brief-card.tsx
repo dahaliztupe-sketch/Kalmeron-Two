@@ -5,6 +5,7 @@ import { apiJson } from "@/src/lib/api-client";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/src/lib/utils";
 import { toast } from "sonner";
+import { describeSendError, isServerConfigurationError } from "@/src/lib/daily-brief/error-copy";
 import { Eye, Loader2, Mail, MessageCircle, Save, Send, Sunrise } from "lucide-react";
 
 interface DailyBriefPrefs {
@@ -127,9 +128,11 @@ export function DailyBriefCard() {
       if (delivered.length > 0) {
         toast.success(`تم إرسال الملخص عبر ${delivered.join(" و ")}`);
       } else {
-        toast.error("لم يُرسل شيء", {
-          description: failed[0]?.[1]?.error || "كل القنوات رجعت بفشل — راجع الإعدادات",
-        });
+        const rawError = failed[0]?.[1]?.error;
+        toast.error(
+          isServerConfigurationError(rawError) ? "القناة غير جاهزة على السيرفر" : "لم يُرسل شيء",
+          { description: describeSendError(rawError) },
+        );
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
