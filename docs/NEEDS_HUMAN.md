@@ -2,7 +2,7 @@
 
 Things the code cannot settle: accounts, settings, money, legal exposure, or a judgement call about what the product is. Each item says what is blocked, what I checked, and what the smallest decision looks like.
 
-Last reviewed: 2026-12-03 (evening, against the live site and the tree).
+Last reviewed: 2026-12-03 (late evening, against the live site and the tree).
 
 ## 1. Deploys are manual (resolved as a process, not as an integration)
 
@@ -52,15 +52,59 @@ Egypt Calc covers income tax, VAT and social insurance rates, and the legal corp
 
 That is a live, public, personal address, so it is the owner's call, not mine. Options: keep it (a founder tool with one visible address reads as a small honest product), or swap it for a role address (`hello@`, `support@`) on a domain he owns. Nothing has been changed.
 
-## 11. `CRON_SECRET` for the scheduled jobs
+Open question on this item: a second address, `dahaliz.tupe@gmail.com`, appears
+in the owner's vault and shares a handle with the project's GitHub account.
+Nobody has confirmed whether it is his. It appears nowhere in the repo, so the
+four pages publish `abdalrahman32008@gmail.com` only.
 
-`vercel.json` schedules seven jobs: health probe, Firestore backup, cost aggregation, credit reset, runway alerts, weekly review and restore drill. Every one of them refuses to run until `CRON_SECRET` is set in the Vercel project, so all seven return 503 today. Setting an environment variable is a dashboard action on the owner's account; it costs nothing and leaks nothing.
+## 11. `CRON_SECRET` for the scheduled jobs (resolved 2026-12-03)
+
+The owner said yes, so the variable now exists in the Vercel project as a
+Production secret with a generated random value. Production was redeployed and
+the schedule authorises: `/api/cron/health-probe` with `Authorization: Bearer
+<secret>` returns 200, with no header or a wrong value it returns 401.
+
+One code fix was needed in the same pass (#199): Vercel Cron sends
+`Authorization: Bearer`, and two routes only accepted `x-cron-secret`, so they
+would have 401'd the very schedule that runs them. All seven scheduled routes
+now accept either, and a test fails if a scheduled route stops accepting the
+Bearer form.
+
+Residual: the seven first prove themselves at their scheduled times (UTC:
+health probe 01:00, backup 04:00, costs 05:00, credit reset 00:05, runway
+alerts 06:00, weekly review Mon 05:00, restore drill 1st 03:00). Nobody has
+watched a full cycle yet. `runway-alerts` will find nothing to send until email
+is configured, which is why the calculator still says the alert is not enabled.
 
 ## 12. Which Google account may be used for the signed-in walkthrough
 
-Sign-in is Google-only, so the signed-in half of the product (dashboard, company roles, saved plans) has never been clicked through by an agent. That needs an account the owner is willing to have used for QA. Until he says which, every signed-in check stays unverified, and that limit belongs in any claim about the product working end to end.
+Still open, now with a second blocker. The owner said any account is fine, but
+an agent-side walkthrough is also blocked by the browser available to the agent.
 
-Partly mitigated on 2026-12-03 in #190: a visitor's last plan now survives the sign-in reload, and the draft is keyed to the account that made it so a shared browser cannot show one person's idea to another. What stays unverified is everything after that click: whether the plan saves to the account, whether the share link works, and the dashboard itself. That code path is covered by unit tests only.
+Attempted 2026-12-03: Google sign-in completed at Google (consent screen
+accepted) and the app still had no Firebase session. Popup flow and redirect
+flow both end back on `/auth/login` with no error, before and after a reload.
+The likely cause is that this browser blocks the third-party storage Firebase's
+auth handler needs on `<project>.firebaseapp.com`, so the credential is dropped
+between Google and the app.
+
+Two ways to settle it, waiting on the owner:
+
+1. Serve the Firebase auth handler from our own origin: set
+   `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` to this site's domain and add that domain
+   under Firebase console -> Authentication -> Settings -> Authorized domains,
+   then proxy `/__/auth/*` and `/__/firebase/*` to the project's
+   `firebaseapp.com` host. This fixes sign-in for real users in privacy-strict
+   browsers too. The code side is small; the console change is the owner's.
+2. Create a dedicated test Google account. A new Google account needs a phone
+   number for verification, so that is a step only he can take.
+
+Until one of them happens, every signed-in claim stays unverified: the
+dashboard, saving a plan to an account, the share link, company roles.
+
+Partly mitigated on 2026-12-03 in #190: a visitor's last plan now survives the
+sign-in reload, and the draft is keyed to the account that made it so a shared
+browser cannot show one person's idea to another.
 
 ## 14. Template pages advertised a file format nothing produces (resolved in copy)
 
