@@ -395,6 +395,12 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
     }
     try {
       await firebaseSignOut(auth);
+      // Best-effort server cleanup so any HttpOnly session cookies a future
+      // SSR flow sets are dropped in the same step. Sign-out must not fail
+      // because this request did.
+      try {
+        await fetch("/api/auth/logout", { method: "POST" });
+      } catch {}
     } catch (error) {
       console.error("Error signing out:", error);
       try { toast.error("تعذّر تسجيل الخروج. حاول مرة أخرى."); } catch {}
