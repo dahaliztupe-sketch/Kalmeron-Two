@@ -72,7 +72,7 @@ export default async function StatusPage() {
   // page used to open on an amber "some services are running slowly" badge that
   // nobody had measured.
   const measured = summary !== null;
-  const overall: 'ok' | 'degraded' | 'down' | 'unknown' = measured ? summary!.status : 'unknown';
+  const overall: 'ok' | 'degraded' | 'down' | 'unknown' = summary?.status ?? 'unknown';
   const checks = summary?.checks ?? {};
   const updated = summary?.updatedAt?.toMillis?.()
     ? new Date(summary.updatedAt.toMillis!()).toLocaleString('ar-EG')
