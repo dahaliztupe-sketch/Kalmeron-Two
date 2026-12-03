@@ -139,7 +139,7 @@ const jsonLd = {
         "Financial modelling and cash runway calculator",
         "Business plan generator",
         "Opportunity radar for Egyptian startups",
-        "Knowledge base with RAG (PDF, Excel, CSV)",
+        "Knowledge base with RAG for PDF uploads",
         "Multi-agent council for strategic decisions",
         "Workflows automation engine",
         "Company builder with org chart",
