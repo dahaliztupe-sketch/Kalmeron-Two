@@ -93,7 +93,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <Link href="/auth/signup">
               <Button variant="hero" size="hero" className="rounded-full w-full sm:w-auto glow-pulse">
-                {language === "ar" ? "ابدأ مجاناً الآن" : "Start Free Now"}
+                {language === "ar" ? "ابدأ الآن" : "Start Now"}
                 <Sparkles className="w-4 h-4" />
               </Button>
             </Link>
