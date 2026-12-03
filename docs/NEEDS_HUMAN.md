@@ -23,6 +23,11 @@ so it can be undone.
 | 18. WhatsApp connection | The register flow handed out a verification code with no destination. It now reads `NEXT_PUBLIC_WHATSAPP_BUSINESS_NUMBER`, says plainly that the connection is not open when it is unset, and offers a wa.me link when it is set. No env var was set. | #250 |
 | 19. Investor facts | The investor page listed OpenAI and Anthropic as providers (nothing calls them), «AI Governance» as a module (it does not exist), and 16 agents (the registry holds 60). Facts are now counted from the registry and from enabled services at request time. | #251 |
 | 20. Server-side protection | Seven dashboard routes were missing from `proxy.ts`, so a signed-out visitor got the page shell before the client guard redirected. Added, plus a test that fails if a new dashboard route is missing from the list. | #240 |
+| 21. Cron authorisation | Three cron routes let themselves run with no secret: two skipped the check when `CRON_SECRET` was unset and the restore drill skipped it entirely. All cron routes now fail closed, and a test discovers every cron route in the tree instead of a hand-kept list. | #260 |
+| 22. Agent rosters | Department and expert pages named agent ids that exist nowhere in the registry, so the screen printed raw keys with no Arabic name. Rosters now come from the registry, three expert slugs were mapped to the real agents, and tests fail if a roster names an agent that does not exist. | #270 #273 #274 #277 |
+| 23. Department coverage | All ten departments now have a detail page (three had none). A department with no agents says "قيد التجهيز" instead of showing a green "نشط" badge over an empty roster. | #269 #272 #277 #278 #279 |
+| 24. Navigation | The sidebar was rebuilt around the pages that exist, the destinations are tested in the running app, and redirects that shadowed real pages were removed. | #266 #267 #268 #275 |
+| 25. API inventory | The route inventory now discovers dynamic routes and stops reporting callers as orphans; the honest count is 147 routes and about 5 real orphans. | #254 #261 |
 
 Still his, and not doable from here: the name/logo/domain (7), the contact
 address (10), the signed-in walkthrough (12), the CI workflow scope (17), the
