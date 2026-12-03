@@ -16,6 +16,7 @@ import {
 import Link from "next/link";
 import { motion } from "motion/react";
 import { DriftWidget } from "@/components/admin/DriftWidget";
+import { GovernancePanel } from "@/components/admin/GovernancePanel";
 import { CostByModelWidget } from "@/components/admin/CostByModelWidget";
 import { TtfvWidget } from "@/components/admin/TtfvWidget";
 
@@ -234,6 +235,7 @@ export default function AdminCommandCenter() {
 
         {/* Analysis Widgets */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <GovernancePanel />
           <DriftWidget windowDays={7} />
           <CostByModelWidget />
           <TtfvWidget />
