@@ -8,7 +8,7 @@ import type { ValidatedPlan } from "@/src/lib/plan/validated-plan";
 const plan: ValidatedPlan = {
   idea: "توصيل أدوية مزمنة", verdict: "refine", verdictReason: "r",
   swot: { strengths: [{ text: "حاجة حقيقية", basis: "user_fact" }], weaknesses: [{ text: "تراخيص", basis: "needs_check" }], opportunities: [], threats: [] },
-  targetCustomer: "كبار السن في القاهرة", competitors: [{ name: "وجهة", note: "n" }], risks: [{ text: "تنظيم", basis: "assumption" }],
+  targetCustomer: "كبار السن في القاهرة", toVerify: [], competitors: [{ name: "وجهة", note: "n", basis: "needs_check" as const }], risks: [{ text: "تنظيم", basis: "assumption" }],
   nextSteps: [{ action: "a", days: 3, costEgp: null }],
 };
 const brief = briefFromPlan(plan, { budgetEgp: 2000, days: 30 });
