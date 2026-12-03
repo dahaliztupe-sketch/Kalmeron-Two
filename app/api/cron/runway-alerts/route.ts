@@ -27,6 +27,9 @@ const cronLogger = logger.child({ cron: "runway-alerts" });
 function verifyCronSecret(req: NextRequest): boolean {
   const secret = process.env.CRON_SECRET;
   if (!secret) return true;
+  // Vercel Cron sends `Authorization: Bearer <CRON_SECRET>`; Replit scheduled
+  // deploys send `x-cron-secret`. Accept both, or the Vercel schedule 401s.
+  if (req.headers.get("authorization") === `Bearer ${secret}`) return true;
   return req.headers.get("x-cron-secret") === secret;
 }
 
