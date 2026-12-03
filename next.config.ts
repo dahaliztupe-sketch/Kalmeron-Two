@@ -167,7 +167,6 @@ const nextConfig: NextConfig = {
       { source: '/cofounder-health',       destination: '/dashboard', permanent: false },
       { source: '/weekly-report',          destination: '/dashboard', permanent: false },
       { source: '/contract-review',        destination: '/dashboard', permanent: false },
-      { source: '/mistake-shield',         destination: '/validate', permanent: false },
       { source: '/legal-templates',        destination: '/validate', permanent: false },
     ];
   },
