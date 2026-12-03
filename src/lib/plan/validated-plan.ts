@@ -55,6 +55,50 @@ export const ValidatedPlanSchema = z.object({
 
 export type ValidatedPlan = z.infer<typeof ValidatedPlanSchema>;
 
+/**
+ * Compact plan: the same honesty rules, fewer and shorter fields.
+ *
+ * The full schema asks one JSON object for four SWOT lists, competitors, risks,
+ * a customer description and a step list. A small model sometimes fails to close
+ * it twice in a row, and the route then drops to prose. Guests get this smaller
+ * shape instead: the fields that carry the decision and the checks, nothing else.
+ * The result is mapped into a ValidatedPlan so every surface downstream is
+ * unchanged.
+ */
+export const CompactPlanSchema = z.object({
+  verdict: z.enum(["proceed", "refine", "stop"]),
+  verdictReason: z.string().min(1).max(400),
+  risks: z.array(Point).min(1).max(3),
+  toVerify: z.array(z.string().min(1).max(200)).min(1).max(3),
+  nextSteps: z
+    .array(
+      z.object({
+        action: z.string().min(1).max(200),
+        days: z.number().int().min(1).max(365),
+      }),
+    )
+    .min(1)
+    .max(3),
+});
+
+export type CompactPlan = z.infer<typeof CompactPlanSchema>;
+
+/** Map the compact shape into the full plan the rest of the app expects. */
+export function compactToPlan(compact: CompactPlan, idea: string): ValidatedPlan {
+  return {
+    idea: idea.slice(0, 500),
+    verdict: compact.verdict,
+    verdictReason: compact.verdictReason,
+    swot: { strengths: [], weaknesses: [], opportunities: [], threats: [] },
+    targetCustomer: '',
+    competitors: [],
+    risks: compact.risks,
+    toVerify: compact.toVerify,
+    nextSteps: compact.nextSteps.map((s) => ({ action: s.action, days: s.days, costEgp: null })),
+  };
+}
+
+
 /** Extract the first JSON object from model text (handles ```json fences). */
 export function extractJson(text: string): unknown {
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);

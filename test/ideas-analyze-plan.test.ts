@@ -6,7 +6,8 @@ const generate = vi.fn();
 vi.mock("@/src/lib/gemini", () => ({ ai: { models: { generateContent: (a: unknown) => generate(a) } } }));
 const quota = vi.fn();
 vi.mock("@/src/lib/plan/guest-cap", () => ({ consumeGuestQuota: () => quota() }));
-vi.mock("@/src/lib/firebase-admin", () => ({ adminAuth: { verifyIdToken: vi.fn() } }));
+const verifyIdToken = vi.fn();
+vi.mock("@/src/lib/firebase-admin", () => ({ adminAuth: { verifyIdToken: (t: string) => verifyIdToken(t) } }));
 vi.mock("@/src/lib/security/rate-limit", () => ({
   rateLimit: () => ({ success: true }),
   rateLimitResponse: () => new Response("rl", { status: 429 }),
@@ -15,21 +16,42 @@ vi.mock("@/src/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), in
 
 import { POST } from "@/app/api/ideas/analyze/route";
 
-const plan = {
+/** The full plan shape: what a signed-in user gets. */
+const fullPlan = {
   idea: "x", verdict: "stop", verdictReason: "r",
   swot: { strengths: [], weaknesses: [], opportunities: [], threats: [] },
   targetCustomer: "t", competitors: [], risks: [],
   nextSteps: [{ action: "a", days: 3, costEgp: null }],
 };
-const req = (body: object) =>
-  new NextRequest("http://localhost/api/ideas/analyze", { method: "POST", body: JSON.stringify(body) });
 
-describe("/api/ideas/analyze format=plan", () => {
-  beforeEach(() => { generate.mockReset(); quota.mockReset(); quota.mockResolvedValue(true); });
+/** The compact shape guests get: five short fields, same honesty rules. */
+const compactPlan = {
+  verdict: "refine",
+  verdictReason: "الفكرة تحتاج تحققاً من الطلب قبل البناء.",
+  risks: [{ text: "لا يوجد دليل على الطلب", basis: "needs_check" }],
+  toVerify: ["هل يدفع التجار مقدماً؟"],
+  nextSteps: [{ action: "اعمل 20 مقابلة عميل", days: 14 }],
+};
+
+const req = (body: object, token?: string) =>
+  new NextRequest("http://localhost/api/ideas/analyze", {
+    method: "POST",
+    body: JSON.stringify(body),
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+
+describe("/api/ideas/analyze format=plan (signed in)", () => {
+  beforeEach(() => {
+    generate.mockReset();
+    quota.mockReset();
+    quota.mockResolvedValue(true);
+    verifyIdToken.mockReset();
+    verifyIdToken.mockResolvedValue({ uid: "u1" });
+  });
 
   it("returns structured plan plus markdown when the model returns valid JSON", async () => {
-    generate.mockResolvedValueOnce({ text: JSON.stringify(plan) });
-    const res = await POST(req({ ideaDesc: "فكرة", format: "plan" }));
+    generate.mockResolvedValueOnce({ text: JSON.stringify(fullPlan) });
+    const res = await POST(req({ ideaDesc: "فكرة", format: "plan" }, "token"));
     const j = await res.json();
     expect(j.plan.verdict).toBe("stop");
     expect(j.result).toContain("## الحكم: إيقاف");
@@ -37,16 +59,19 @@ describe("/api/ideas/analyze format=plan", () => {
   });
 
   it("retries once with the failure reason and returns the plan when the retry is valid", async () => {
-    generate.mockResolvedValueOnce({ text: "not json" }).mockResolvedValueOnce({ text: JSON.stringify(plan) });
-    const j = await (await POST(req({ ideaDesc: "فكرة", format: "plan" }))).json();
+    generate.mockResolvedValueOnce({ text: "not json" }).mockResolvedValueOnce({ text: JSON.stringify(fullPlan) });
+    const j = await (await POST(req({ ideaDesc: "فكرة", format: "plan" }, "token"))).json();
     expect(j.plan.verdict).toBe("stop");
     expect(generate).toHaveBeenCalledTimes(2);
     expect(generate.mock.calls[1][0].contents).toContain("The previous answer was not valid");
   });
 
   it("falls back to markdown analysis when JSON is invalid twice", async () => {
-    generate.mockResolvedValueOnce({ text: "not json" }).mockResolvedValueOnce({ text: "still not" }).mockResolvedValueOnce({ text: "تحليل نصي" });
-    const j = await (await POST(req({ ideaDesc: "فكرة", format: "plan" }))).json();
+    generate
+      .mockResolvedValueOnce({ text: "not json" })
+      .mockResolvedValueOnce({ text: "still not" })
+      .mockResolvedValueOnce({ text: "تحليل نصي" });
+    const j = await (await POST(req({ ideaDesc: "فكرة", format: "plan" }, "token"))).json();
     expect(j.plan).toBeNull();
     expect(j.result).toBe("تحليل نصي");
     // The prose has no basis labels and no verification list, so the response has
@@ -57,14 +82,70 @@ describe("/api/ideas/analyze format=plan", () => {
 
   it("falls back when the plan model call throws", async () => {
     generate.mockRejectedValueOnce(new Error("boom")).mockResolvedValueOnce({ text: "نص" });
-    const j = await (await POST(req({ ideaDesc: "فكرة", format: "plan" }))).json();
+    const j = await (await POST(req({ ideaDesc: "فكرة", format: "plan" }, "token"))).json();
     expect(j.result).toBe("نص");
   });
 
-  it("keeps the old behaviour without format and still validates input", async () => {
-    generate.mockResolvedValueOnce({ text: "قديم" });
-    expect((await (await POST(req({ ideaDesc: "فكرة" }))).json()).result).toBe("قديم");
-    expect((await POST(req({ ideaDesc: "  " }))).status).toBe(400);
+  it("uses the pro model for signed-in users", async () => {
+    generate.mockResolvedValueOnce({ text: JSON.stringify(fullPlan) });
+    await POST(req({ ideaDesc: "فكرة", format: "plan" }, "token"));
+    expect(generate.mock.calls[0][0].model).toBe(DEFAULT_USER_MODEL);
+  });
+});
+
+describe("/api/ideas/analyze format=plan (guest, compact shape)", () => {
+  beforeEach(() => {
+    generate.mockReset();
+    quota.mockReset();
+    quota.mockResolvedValue(true);
+  });
+
+  it("accepts the compact shape and maps it into a full plan", async () => {
+    generate.mockResolvedValueOnce({ text: JSON.stringify(compactPlan) });
+    const j = await (await POST(req({ ideaDesc: "فكرة", format: "plan" }))).json();
+    expect(j.compact).toBe(true);
+    expect(j.plan.verdict).toBe("refine");
+    expect(j.plan.risks).toHaveLength(1);
+    // The full-plan sections the compact shape does not ask for come back empty,
+    // not invented.
+    expect(j.plan.swot.strengths).toEqual([]);
+    expect(j.plan.competitors).toEqual([]);
+    // The verification links survive the smaller shape.
+    expect(j.verification[0].url).toContain("google.com/search");
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for the compact keys, not the full plan", async () => {
+    generate.mockResolvedValueOnce({ text: JSON.stringify(compactPlan) });
+    await POST(req({ ideaDesc: "فكرة", format: "plan" }));
+    const prompt = generate.mock.calls[0][0].contents as string;
+    expect(prompt).toContain('"toVerify"');
+    expect(prompt).not.toContain('"swot"');
+  });
+
+  it("retries once when the compact JSON is invalid, then succeeds", async () => {
+    generate.mockResolvedValueOnce({ text: "not json" }).mockResolvedValueOnce({ text: JSON.stringify(compactPlan) });
+    const j = await (await POST(req({ ideaDesc: "فكرة", format: "plan" }))).json();
+    expect(j.plan.verdict).toBe("refine");
+    expect(generate).toHaveBeenCalledTimes(2);
+  });
+
+  it("falls back to prose with the degraded flag when the compact shape fails twice", async () => {
+    generate
+      .mockResolvedValueOnce({ text: "not json" })
+      .mockResolvedValueOnce({ text: "still not" })
+      .mockResolvedValueOnce({ text: "تحليل نصي" });
+    const j = await (await POST(req({ ideaDesc: "فكرة", format: "plan" }))).json();
+    expect(j.plan).toBeNull();
+    expect(j.result).toBe("تحليل نصي");
+    expect(j.degraded).toBe("plan_not_structured");
+    expect(generate).toHaveBeenCalledTimes(3);
+  });
+
+  it("uses the cheaper model for guests", async () => {
+    generate.mockResolvedValueOnce({ text: JSON.stringify(compactPlan) });
+    await POST(req({ ideaDesc: "فكرة", format: "plan" }));
+    expect(generate.mock.calls[0][0].model).toBe(DEFAULT_GUEST_MODEL);
   });
 
   it("refuses guests with 429 when the daily cap is used up, without calling the model", async () => {
@@ -73,10 +154,18 @@ describe("/api/ideas/analyze format=plan", () => {
     expect(res.status).toBe(429);
     expect(generate).not.toHaveBeenCalled();
   });
+});
 
-  it("uses the cheaper model for guests", async () => {
-    generate.mockResolvedValueOnce({ text: JSON.stringify(plan) });
-    await POST(req({ ideaDesc: "فكرة", format: "plan" }));
-    expect(generate.mock.calls[0][0].model).toBe(DEFAULT_GUEST_MODEL);
+describe("/api/ideas/analyze without format", () => {
+  beforeEach(() => {
+    generate.mockReset();
+    quota.mockReset();
+    quota.mockResolvedValue(true);
+  });
+
+  it("keeps the old behaviour and still validates input", async () => {
+    generate.mockResolvedValueOnce({ text: "قديم" });
+    expect((await (await POST(req({ ideaDesc: "فكرة" }))).json()).result).toBe("قديم");
+    expect((await POST(req({ ideaDesc: "  " }))).status).toBe(400);
   });
 });
