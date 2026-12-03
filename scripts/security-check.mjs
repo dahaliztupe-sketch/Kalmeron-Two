@@ -305,6 +305,11 @@ function gateSecretScan() {
       "docs/",
       "messages/",
       "scripts/generate-",
+      // This file holds the patterns themselves, so it always matches its own
+      // scan. Excluding it is what makes this gate meaningful: before, it
+      // failed on every run and a real hit would have looked like the same
+      // known noise.
+      "scripts/security-check.mjs",
       "audit/",
       "test/fixtures",
     ];
