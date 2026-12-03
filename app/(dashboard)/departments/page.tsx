@@ -263,7 +263,7 @@ export default function DepartmentsPage() {
                             <Icon className="w-5 h-5 text-white" />
                           </div>
                           <span className="text-[10px] font-semibold text-text-secondary bg-white/[0.05] border border-white/[0.08] px-2 py-0.5 rounded-full">
-                            {dept.agentCount} وكلاء
+                            {dept.agentCount > 0 ? `${dept.agentCount} وكلاء` : "قيد التجهيز"}
                           </span>
                         </div>
 
