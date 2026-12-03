@@ -88,8 +88,8 @@ export default function CompetitorWatchPage() {
               <Radar className="w-4 h-4 text-rose-400" />
               <span className="text-xs text-rose-400 font-medium uppercase tracking-wide">Competitor Intelligence</span>
             </div>
-            <h1 className="font-display text-3xl md:text-4xl font-extrabold text-white mb-2">رصد المنافسين</h1>
-            <p className="text-white/50 max-w-xl text-sm">حلّل منافسيك واكشف الفجوات السوقية وجِد نقطة تميّزك في السوق المصري والعربي.</p>
+            <h1 className="font-display text-3xl md:text-4xl font-extrabold text-white mb-2">تحليل المنافسين</h1>
+            <p className="text-white/50 max-w-xl text-sm">حلّل منافسيك واكشف الفجوات السوقية وجِد نقطة تميّزك في السوق المصري والعربي. المخرجات تقديرات من نموذج ذكاء اصطناعي، وليست رصداً مباشراً لبيانات المنافسين.</p>
           </div>
           <Link href="/dashboard" className="flex items-center gap-1.5 text-sm text-white/40 hover:text-white/70 transition-colors">
             <ArrowLeft className="w-4 h-4" /> لوحة القيادة
