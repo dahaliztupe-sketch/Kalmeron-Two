@@ -113,6 +113,10 @@ const INTENTIONAL = {
   "/api/social-proof": "public stats endpoint for external consumers",
   "/api/notifications/send":
     "support tool: sends one push to one user, called by hand with that user's token",
+  "/api/billing/status":
+    "kept for the billing screen, which stays off until real prices exist (needs-human item 2)",
+  "/api/billing/usage/events":
+    "kept for the billing screen, which stays off until real prices exist (needs-human item 2)",
 };
 function classify({ route, cron }) {
   if (INTENTIONAL[route]) return "intentional";
