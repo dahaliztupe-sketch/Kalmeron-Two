@@ -30,7 +30,19 @@ interface ApiDepartment {
   capabilities: string[];
 }
 
+interface ApiExecutive {
+  role: string;
+  agentId: string;
+  nameAr: string;
+  titleAr: string;
+  department: string;
+  directReports: string[];
+  mandate: string;
+  kpis: string[];
+}
+
 interface OrgChart {
+  executives: ApiExecutive[];
   departments: ApiDepartment[];
   stats: { totalDepartments: number; totalAgents: number };
 }
@@ -303,6 +315,38 @@ export default function DepartmentsPage() {
             </>
           )}
 
+          {org && (org.executives?.length ?? 0) > 0 && (
+            <section id="leadership">
+              <h2 className="text-sm font-semibold text-neutral-400 mb-3 flex items-center gap-2">
+                <Users className="w-4 h-4 text-brand-cyan" /> القيادة التنفيذية
+                <span className="text-[10px] text-white/25">
+                  {org.executives.length} أدوار — مقروءة من نفس الهيكل
+                </span>
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {org.executives.map((exec) => (
+                  <div key={exec.role} className="glass-panel rounded-2xl p-4">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-brand-cyan/70">
+                        {exec.role}
+                      </span>
+                      {exec.directReports?.length > 0 && (
+                        <span className="text-[10px] text-white/25">
+                          {exec.directReports.length} تقارير مباشرة
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-sm font-bold text-white">{exec.nameAr}</p>
+                    <p className="text-[11px] text-neutral-500 mb-2">{exec.titleAr}</p>
+                    <p className="text-[11px] text-text-secondary leading-relaxed line-clamp-3">
+                      {exec.mandate}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -313,15 +357,17 @@ export default function DepartmentsPage() {
               <Network className="w-5 h-5 text-brand-indigo" />
               <div>
                 <p className="text-sm font-bold text-white">الهيكل التنظيمي الكامل</p>
-                <p className="text-xs text-text-secondary">عرض مرئي لجميع الوكلاء والعلاقات بينهم</p>
+                <p className="text-xs text-text-secondary">
+                  نفس البيانات متاحة كـ JSON على <span className="font-mono">/api/org-chart</span>
+                </p>
               </div>
             </div>
-            <Link
-              href="/company-builder"
+            <a
+              href="#leadership"
               className="flex items-center gap-1.5 text-xs font-semibold text-brand-cyan hover:gap-2.5 transition-all"
             >
-              عرض المخطط <ArrowLeft className="w-3.5 h-3.5" />
-            </Link>
+              القيادة التنفيذية <ArrowLeft className="w-3.5 h-3.5" />
+            </a>
           </motion.div>
         </div>
       </ErrorBoundary>
