@@ -13,6 +13,7 @@ import { IntakeSchema } from "@/src/lib/company/intake";
 import { founderModel } from "@/src/lib/company/models";
 import { consumeGuestQuota } from "@/src/lib/plan/guest-cap";
 import { buildContextBlock } from "@/src/lib/company/context";
+import { withTransientRetry } from "@/src/lib/llm/transient-retry";
 
 export const runtime = "nodejs";
 /** Role runs take 20-60 s with the model; the platform default can cut them off. */
@@ -70,11 +71,15 @@ export async function POST(req: NextRequest) {
   let modelError = '';
   const generate: Generate = async (system, prompt) => {
     try {
-      const r = await ai.models.generateContent({
-        model: founderModel(isGuest),
-        contents: prompt,
-        config: { systemInstruction: system, responseMimeType: "application/json" },
-      });
+      // A 503 from the model is not the visitor's fault and usually clears in a
+      // second; retry before turning the role step into an error.
+      const r = await withTransientRetry(() =>
+        ai.models.generateContent({
+          model: founderModel(isGuest),
+          contents: prompt,
+          config: { systemInstruction: system, responseMimeType: "application/json" },
+        }),
+      );
       return r.text || "";
     } catch (err) {
       modelError = `${(err as Error)?.name ?? 'Error'}: ${String((err as Error)?.message ?? err).slice(0, 160)}`;

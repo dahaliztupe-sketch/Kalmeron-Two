@@ -7,6 +7,7 @@ import { adminAuth } from '@/src/lib/firebase-admin';
 import { logger } from '@/src/lib/logger';
 import xss from 'xss';
 import { consumeGuestQuota } from '@/src/lib/plan/guest-cap';
+import { withTransientRetry } from '@/src/lib/llm/transient-retry';
 import {
   parseValidatedPlan,
   planToMarkdown,
@@ -131,14 +132,16 @@ export async function POST(request: NextRequest) {
       let useSchema = true;
       for (let attempt = 1; attempt <= 2; attempt++) {
         try {
-          const resp = await ai.models.generateContent({
-            model,
-            contents: COMPACT_PLAN_PROMPT(ideaDesc, industry, startup_stage) + feedback,
-            config: {
-              responseMimeType: 'application/json',
-              ...(useSchema ? { responseJsonSchema: COMPACT_JSON_SCHEMA } : {}),
-            },
-          });
+          const resp = await withTransientRetry(() =>
+            ai.models.generateContent({
+              model,
+              contents: COMPACT_PLAN_PROMPT(ideaDesc, industry, startup_stage) + feedback,
+              config: {
+                responseMimeType: 'application/json',
+                ...(useSchema ? { responseJsonSchema: COMPACT_JSON_SCHEMA } : {}),
+              },
+            }),
+          );
           const raw = (resp.text || '').trim();
           let parsedJson: unknown;
           try {
