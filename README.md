@@ -35,38 +35,38 @@
 
 ## 🇪🇬 بالعربية
 
-**كلميرون** هو مقرّ عمليات ذكي مصمم خصيصاً للمؤسّسين العرب. بدلاً من إنفاق آلاف الجنيهات شهرياً على مستشار مالي، محامٍ، ومحلّل سوق — يعمل لديك **٥٧ مساعداً ذكياً** كفريق مؤسّس متكامل، بالعربية الأصيلة، على مدار الساعة.
+**كلميرون** هو مقرّ عمليات ذكي مصمم خصيصاً للمؤسّسين العرب. بدلاً من إنفاق آلاف الجنيهات شهرياً على مستشار مالي، محامٍ، ومحلّل سوق — يعمل لديك **٦٠ تعريف مساعد** في السجل كفريق مؤسّس متكامل، بالعربية الأصيلة، على مدار الساعة.
 
 ### ما الذي يميّز كلميرون؟
 
 | الميزة | التفاصيل |
 |--------|----------|
-| 🤖 **٥٧ مساعداً ذكياً** | مالي، قانوني، تسويق، منتج، عمليات، سوق، استراتيجية |
-| 🇪🇬 **عربية أصيلة + لهجة مصرية** | دعم كامل RTL، خطوط IBM Plex Arabic + Cairo |
+| 🤖 **٦٠ تعريف مساعد** | مالي، قانوني، تسويق، منتج، عمليات، سوق، استراتيجية (الجودة لكل مساعد غير مُقيَّمة بشكل مستقل) |
+| 🇪🇬 **عربية أصيلة + لهجة مصرية** | دعم كامل RTL، خطوط IBM Plex Sans Arabic + Plus Jakarta Sans |
 | ⚖️ **محرك قانوني مصري** | قاعدة بيانات للتشريعات والأحكام والنماذج القانونية |
 | 🧮 **حاسبة Egypt Calc** | ضريبة دخل، قيمة مضافة، تأمينات اجتماعية مصرية |
 | 📄 **معالجة PDF عربي** | استخراج، تلخيص، توقيع رقمي، تقارير بالعربية |
 | 🔍 **بحث دلالي متعدد اللغات** | embeddings محلية سريعة بدون اتصال خارجي |
 | 💳 **مدفوعات مدمجة** | Fawry للسوق المصري + Stripe للسوق العالمي (الكود جاهز ويعمل بعد ضبط مفاتيح التاجر) |
-| 🛡️ **فحوص أمان في CI** | CodeQL، Semgrep، Trivy، OSV، Scorecard، Gitleaks |
+| 🛡️ **فحوص أمان في CI** | CodeQL، OSV-Scanner، Gitleaks، dependency-review، lockfile-lint |
 | 📊 **مراقبة (تحتاج ضبط مفاتيح)** | Sentry + Langfuse + OpenTelemetry |
 
 ---
 
 ## 🌍 English
 
-**Kalmeron** is an early-stage AI operations hub purpose-built for Arabic-speaking founders. Instead of paying thousands per month for separate advisors, you get **57 AI agent definitions** (the number in the code; quality per agent is not independently evaluated) — in fluent Modern Standard Arabic and Egyptian dialect, 24/7.
+**Kalmeron** is an early-stage AI operations hub purpose-built for Arabic-speaking founders. Instead of paying thousands per month for separate advisors, you get **60 AI agent definitions** in the registry, 53 of them with their own prompt folder (the number is what the code contains; quality per agent is not independently evaluated) — in fluent Modern Standard Arabic and Egyptian dialect, 24/7.
 
 ### Core Features
 
-- **57 specialized AI agents** — finance, legal, marketing, product, ops, market research, and strategy
+- **60 specialized AI agent definitions** — finance, legal, marketing, product, ops, market research, and strategy
 - **Arabic-first design** — full RTL, IBM Plex Sans Arabic, optical refinements for Arabic typography
 - **Egyptian legal corpus** — searchable database of laws, rulings, and contract templates
 - **Egypt Calc** — income tax, VAT, and social insurance calculator tuned for Egyptian law
 - **Arabic PDF pipeline** — extract, summarize, sign, and generate reports natively in Arabic
 - **Multilingual semantic search** — local embeddings with no external round-trips
 - **Integrated payments** — Fawry (Egypt) + Stripe (global), code-complete and gated behind merchant keys
-- **Security scanning in CI** — CodeQL, Semgrep, Trivy, OSV-Scanner, Gitleaks, OpenSSF Scorecard
+- **Security scanning in CI** — CodeQL, OSV-Scanner, Gitleaks, dependency-review, lockfile-lint
 - **Observability (needs keys configured)** — Sentry error tracking, Langfuse LLM tracing, OpenTelemetry metrics
 
 ---
@@ -78,7 +78,7 @@
 │         Next.js 16 (App Router) · React 19 · Tailwind CSS 4        │
 │  ─────────────────────────────────────────────────────────────────  │
 │  next-intl (ar/en) · Motion · Shadcn UI · Radix Primitives  │
-│  LangGraph · Mastra · Vercel AI SDK 6 · Google Gemini 2.5 Flash    │
+│  LangGraph · Vercel AI SDK 7 · Google Gemini 2.5 Flash             │
 │  Firebase Auth + Firestore + Storage · TanStack Query · Sentry      │
 └──────────────┬──────────────────────────────────────┬──────────────┘
                │  Internal HTTP (localhost)            │
@@ -98,12 +98,12 @@
 | Layer | Technologies |
 |-------|-------------|
 | **Frontend** | Next.js 16, React 19, TypeScript 5.9, Tailwind CSS 4, Shadcn UI |
-| **AI / Agents** | Google Gemini 2.5, Vercel AI SDK 6, LangGraph, Mastra, Mem0 |
+| **AI / Agents** | Google Gemini 2.5 (via Vercel AI SDK 7), LangGraph |
 | **Backend** | Next.js API Routes, FastAPI microservices (Python 3.12), Temporal |
-| **Database** | Firebase Firestore, Neo4j, DuckDB, pgvector |
+| **Database** | Firebase Firestore (app data); DuckDB only inside the data-warehouse service |
 | **Payments** | Fawry (Egypt), Stripe (international) |
-| **Observability** | Sentry, Langfuse, OpenTelemetry, Traceloop, Lighthouse CI |
-| **Security** | CodeQL, Semgrep, Trivy, OSV-Scanner, Gitleaks, OpenSSF Scorecard |
+| **Observability** | Sentry and Langfuse (configs present, need keys) |
+| **Security** | CodeQL, OSV-Scanner, Gitleaks, dependency-review, lockfile-lint |
 | **Testing** | Vitest, Playwright, promptfoo, Kitab Bench (Arabic LLM eval) |
 
 ---
@@ -168,7 +168,7 @@ npm run lint         # ESLint (Next.js + security rules)
 npm test             # Unit tests (Vitest)
 npm run test:e2e     # End-to-end tests (Playwright)
 npm run eval         # LLM evaluation suite (promptfoo)
-npm run qa:smoke     # Smoke QA harness
+npm run audit:fast   # QA audit runner (security, auth, frontend, a11y, i18n)
 node scripts/check-audit.mjs audit-report.json  # npm audit gate
 ```
 
@@ -180,11 +180,11 @@ node scripts/check-audit.mjs audit-report.json  # npm audit gate
 | Lint | ESLint | push, PR |
 | Unit tests | Vitest | push, PR |
 | E2E tests | Playwright | push, PR |
-| SAST | Semgrep + CodeQL | push, PR |
-| Dependency audit | npm audit + custom gate | push |
-| Container scan | Trivy | push |
+| SAST | CodeQL | push, PR |
+| Dependency audit | OSV-Scanner + dependency-review | push, PR |
+| Lockfile lint | lockfile-lint | push, PR |
 | Secret scan | Gitleaks | push |
-| Scorecard | OpenSSF | weekly |
+| Dependency updates | Dependabot | weekly |
 
 ---
 
@@ -211,7 +211,7 @@ node scripts/check-audit.mjs audit-report.json  # npm audit gate
 │   ├── llm-judge/          # LLM output quality evaluation
 │   └── embeddings-worker/  # Multilingual embedding service
 ├── src/
-│   ├── ai/agents/          # 57 specialized AI agent definitions
+│   ├── ai/agents/          # 60 specialized AI agent definitions
 │   ├── lib/                # Core domain logic & utilities
 │   └── components/         # Domain-specific components
 ├── public/brand/           # Logo SVGs, favicons, OG images
@@ -231,11 +231,12 @@ Security is a first-class concern. If you discover a vulnerability, please follo
 Our automated security pipeline runs on every push:
 
 - **CodeQL** — semantic analysis for JavaScript/TypeScript
-- **Semgrep** — custom SAST rules for Next.js & API security
-- **Trivy** — container and dependency CVE scanning
 - **OSV-Scanner** — open-source vulnerability database
 - **Gitleaks** — secret scanning (API keys, credentials)
-- **OpenSSF Scorecard** — supply-chain security posture
+- **dependency-review** — blocks new vulnerable dependencies in PRs
+- **lockfile-lint** — package-lock integrity and registry checks
+
+Not wired up yet, though earlier drafts of this file listed them: Semgrep, Trivy, Lighthouse CI, OpenSSF Scorecard in CI.
 
 ---
 
