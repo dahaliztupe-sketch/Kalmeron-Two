@@ -1,0 +1,32 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "1fhzDrWmuwamvdzEYGmnT"
+uri = "file://docs/PROJECT_ASSESSMENT_AND_HUMAN_TASKS.md"
+type = "text"
+title = "تقييم Kalmeron الشامل + التسعير المصري + المهام البشريّة"
+
+[[outputs]]
+id = "JdPpeMuNpXG41DWrC0ufB"
+uri = "file://docs/REMAINING_HUMAN_TASKS.pdf"
+type = "pdf"
+title = "كلميرون — المهام المتبقّية للمؤسس (PDF)"
+
+[[outputs]]
+id = "G4ZpNBM7U-KEl9CssXeSc"
+uri = "file://UX_AUDIT_REPORT.md"
+type = "text"
+title = "تقرير تدقيق تجربة المستخدم — كلميرون"
+
+[[outputs]]
+id = "hFIxqT9MnQbQeJAPXhEJq"
+uri = "file://docs/plans/LEARNINGS_FROM_EMERGENT_2026-04-30.md"
+type = "text"
+title = "دروس من Emergent.sh — خطة تطوير لكلميرون"
+
+[[outputs]]
+id = "ulfLc1ojlpolOK4VQWwgR"
+uri = "file://.local/tasks/kalmeron-comprehensive-analysis.md"
+type = "text"
+title = "التقرير الشامل لمشروع Kalmeron"
