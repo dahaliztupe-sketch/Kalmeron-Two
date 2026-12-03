@@ -86,14 +86,15 @@ export default function BenchmarkingPage() {
                 <BarChart3 className="text-cyan-400" size={24} />
                 قارن شركتك (Benchmarking)
               </h1>
-              <p className="text-slate-400 text-sm mt-1">قارن مؤشراتك بأفضل الشركات المماثلة في مصر والمنطقة</p>
+              <p className="text-slate-400 text-sm mt-1">قارن مؤشراتك بنطاقات إرشادية للشركات المماثلة في مصر والمنطقة</p>
+              <p className="text-[11px] text-slate-500 mt-1">النطاقات داخلية وتقريبية، وليست بيانات منشورة من جهة بحث. استخدمها كإشارة، وقارنها ببياناتك الفعلية.</p>
             </div>
           </motion.div>
 
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}
             className="grid grid-cols-3 gap-3">
             {[
-              { icon: Activity, label: "بيانات MENA", color: "text-cyan-400", desc: "معايير الشركات الناشئة المصرية والعربية" },
+              { icon: Activity, label: "نطاقات MENA", color: "text-cyan-400", desc: "نطاقات إرشادية تقريبية للسوق المحلي" },
               { icon: TrendingUp, label: "تحليل مقارن", color: "text-emerald-400", desc: "نقاط القوة والضعف الحقيقية" },
               { icon: BarChart3, label: "توصيات عملية", color: "text-violet-400", desc: "خطوات تحسين قابلة للتطبيق" },
             ].map(({ icon: Icon, label, color, desc }) => (
