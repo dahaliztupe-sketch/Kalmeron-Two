@@ -9,3 +9,30 @@ export const CONTACT_EMAIL = "abdalrahman32008@gmail.com";
 export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || "https://kalmeron-two.vercel.app"
 ).replace(/\/+$/, "");
+
+/**
+ * The base URL the site should call itself.
+ *
+ * Order matters, and the old order was wrong: next.config.ts used to inject
+ * NEXT_PUBLIC_APP_URL from a hardcoded 'https://kalmeron.app' fallback, which
+ * does not resolve. That value then overrode the correct fallbacks in
+ * robots.ts and sitemap.ts, so robots.txt advertised a dead Host and Sitemap
+ * and every canonical pointed at a domain nobody owns.
+ *
+ *   1. REPLIT_DEV_DOMAIN  - the dev host, when running on Replit.
+ *   2. NEXT_PUBLIC_APP_URL - explicit owner choice, once a domain exists.
+ *   3. Vercel's own production host - what the deployment actually serves.
+ *   4. The known live host, so a local build is never wrong by default.
+ */
+export function resolveBaseUrl(env: Record<string, string | undefined> = process.env): string {
+  const replit = env.REPLIT_DEV_DOMAIN?.trim();
+  if (replit) return `https://${replit}`;
+
+  const explicit = env.NEXT_PUBLIC_APP_URL?.trim();
+  if (explicit) return explicit.replace(/\/+$/, "");
+
+  const vercelHost = (env.VERCEL_PROJECT_PRODUCTION_URL || env.VERCEL_URL || "").trim();
+  if (vercelHost) return `https://${vercelHost}`.replace(/\/+$/, "");
+
+  return "https://kalmeron-two.vercel.app";
+}

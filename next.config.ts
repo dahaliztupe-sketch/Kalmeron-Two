@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { resolveBaseUrl } from './src/lib/site';
 import withBundleAnalyzer from '@next/bundle-analyzer';
 import createNextIntlPlugin from 'next-intl/plugin';
 
@@ -74,10 +75,7 @@ const securityHeaders = [
 // correct regardless of which Replit cluster the Repl is running on.
 // In production (deployed), NEXT_PUBLIC_APP_URL is expected to be set manually
 // to the canonical domain (e.g. https://kalmeron.app).
-const replitDevDomain = process.env.REPLIT_DEV_DOMAIN;
-const resolvedBaseUrl = replitDevDomain
-  ? `https://${replitDevDomain}`
-  : process.env.NEXT_PUBLIC_APP_URL || 'https://kalmeron.app';
+const resolvedBaseUrl = resolveBaseUrl();
 
 const nextConfig: NextConfig = {
   // ── Inject NEXT_PUBLIC vars dynamically at build/startup time ──────────
