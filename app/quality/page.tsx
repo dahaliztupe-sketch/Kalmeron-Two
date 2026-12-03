@@ -67,7 +67,7 @@ export default async function QualityPage() {
             {summary.source === "baseline" && (
               <>
                 {" "}
-                • <span className="text-amber-300">خط أساس مُعلَن (سيُحدَّث بقياس CI)</span>
+                • <span className="text-amber-300">خط أساس مُعلَن (سيُحدَّث عند توصيل القياس الآلي)</span>
               </>
             )}
           </p>
