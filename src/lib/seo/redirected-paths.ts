@@ -13,7 +13,6 @@ export const REDIRECTED_PATHS: readonly string[] = [
   '/cfo',
   '/cities',
   '/compare',
-  '/competitor-watch',
   '/contract-review',
   '/crews',
   '/customer-discovery',
