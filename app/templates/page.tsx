@@ -43,7 +43,7 @@ export default function TemplatesIndexPage() {
     <SeoLandingShell
       eyebrow={`${TEMPLATES.length} قالب احترافي`}
       title="مكتبة القوالب"
-      description="قوالب جاهزة، قابلة للتعديل، بمعايير عالمية. وفّر أسابيع من العمل."
+      description="قوالب مكتوبة بالعربية، والمخرَج الآن نص عربي تنسخه إلى أداتك. تنزيل ملف DOCX أو PPTX أو XLSX غير متاح بعد، وكل قالب يحتاج مراجعة قبل الاستخدام."
       breadcrumbs={[{ label: "القوالب" }]}
     >
       {Object.entries(grouped).map(([cat, items]) => (
@@ -60,8 +60,8 @@ export default function TemplatesIndexPage() {
                   <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-cyan-500/20 to-indigo-600/20 flex items-center justify-center">
                     <FileText className="w-5 h-5 text-cyan-400" />
                   </div>
-                  <span className="text-[10px] uppercase tracking-wider text-zinc-400 mt-2">
-                    {t.format}
+                  <span className="text-[10px] tracking-wider text-zinc-400 mt-2">
+                    المخرج المقترح {t.format.toUpperCase()}
                   </span>
                 </div>
                 <h3 className="text-base font-semibold text-white mb-2 group-hover:text-cyan-300">
@@ -70,7 +70,7 @@ export default function TemplatesIndexPage() {
                 <p className="text-sm text-zinc-400 mb-4 line-clamp-2">{t.metaDescriptionAr}</p>
                 <div className="flex items-center gap-3 text-xs text-zinc-400">
                   <span className="flex items-center gap-1">
-                    <Clock className="w-3 h-3" /> {t.estimatedTimeMinutes} د
+                    <Clock className="w-3 h-3" /> وقت مقترح {t.estimatedTimeMinutes} د
                   </span>
                   <span className="flex items-center gap-1">
                     <Award className="w-3 h-3" /> {DIFFICULTY_AR[t.difficulty]}
