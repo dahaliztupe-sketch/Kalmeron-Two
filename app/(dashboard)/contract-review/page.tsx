@@ -323,6 +323,7 @@ export default function ContractReviewPage() {
                 rows={10}
                 className="w-full rounded-xl bg-white/[0.04] border border-white/[0.07] text-white/90 placeholder:text-white/20 p-4 text-sm resize-y focus:outline-none focus:border-amber-500/40 transition-colors font-mono leading-relaxed"
               />
+              <p className="text-[11px] text-white/30 mt-2">{t("dataNote")}</p>
               {contractText.length < 50 && contractText.length > 0 && (
                 <p className="text-xs text-rose-400 mt-2">{t("tooShortError")}</p>
               )}
