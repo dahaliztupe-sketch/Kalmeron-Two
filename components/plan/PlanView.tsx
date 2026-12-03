@@ -1,4 +1,5 @@
 import type { ValidatedPlan } from "@/src/lib/plan/validated-plan";
+import { verificationLinks } from "@/src/lib/plan/verification-links";
 
 const VERDICT = {
   proceed: { label: "مضي", cls: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" },
@@ -69,9 +70,22 @@ export function PlanView({ plan }: { plan: ValidatedPlan }) {
       {plan.toVerify.length > 0 && (
         <section className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-5">
           <h3 className="font-bold text-white mb-3">تحقق منها قبل أي إنفاق</h3>
+          <p className="text-xs text-neutral-400 mb-3">
+            الروابط بحث جاهز على كل نقطة. التحليل نفسه لا يملك وصولاً للإنترنت، فالناتج افتراضات تحتاج تأكيداً منك.
+          </p>
           <ul className="space-y-2 text-sm text-neutral-300 list-disc pr-5">
-            {plan.toVerify.map((t, i) => (
-              <li key={i}>{t}</li>
+            {verificationLinks(plan.toVerify).map((v, i) => (
+              <li key={i}>
+                {v.fact}{" "}
+                <a
+                  href={v.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-cyan-300 underline whitespace-nowrap"
+                >
+                  ابحث للتحقق
+                </a>
+              </li>
             ))}
           </ul>
         </section>
