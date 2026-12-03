@@ -62,11 +62,18 @@ Sign-in is Google-only, so the signed-in half of the product (dashboard, company
 
 Partly mitigated on 2026-12-03 in #190: a visitor's last plan now survives the sign-in reload, and the draft is keyed to the account that made it so a shared browser cannot show one person's idea to another. What stays unverified is everything after that click: whether the plan saves to the account, whether the share link works, and the dashboard itself. That code path is covered by unit tests only.
 
-## 14. Template pages advertise a file format nothing produces
+## 14. Template pages advertised a file format nothing produces (resolved in copy)
 
-Every template page is labelled with a format (`DOCX`, `XLSX`, `PPTX`) and the legal library page used to say the templates are "editable and downloadable". Nothing in the repo makes or serves those files: there are no `.docx` assets under `public/`, no docx library in `package.json`, and no download route. What actually exists is text: the free NDA generator on `/legal-templates` (downloads `.md`) and `/api/arabic-templates` (returns generated Arabic text, and its own page is still frozen).
+Resolved on 2026-12-03 in #192, as a copy change, not a build. No `.docx`,
+`.xlsx` or `.pptx` is produced or served anywhere in the repo. Template pages
+used to say "قالب DOCX" and the button said "احصل على القالب الآن", so a founder
+could expect a download and find only text. The pages now say "المخرج المقترح"
+(the intended output), state that no file downloads yet, and the CTA is about
+building a copy with the assistant.
 
-The one false promise on the page I am responsible for is fixed: `/legal-templates` now says the NDA generator works now and the rest of the cards show their content for guidance. The wider question is a product one: build real file downloads, or relabel the format on 30+ template pages as the intended output rather than a file you get today. It matters more for the legal and financial templates, where a founder may expect a signed-ready document.
+Open product question, unchanged: whether to build real file downloads. That is
+a feature, not a fix, and it is worth doing for the legal and financial
+templates first, where a founder may expect a document ready to sign.
 
 ## 15. The free guest allowance is shared by every visitor
 
