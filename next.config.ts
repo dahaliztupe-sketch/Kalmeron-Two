@@ -145,7 +145,6 @@ const nextConfig: NextConfig = {
       { source: '/labs',                 destination: '/lab', permanent: true },
       // ── Frozen (2026-12): outside the single validate-your-idea path. Code kept; remove the line to restore. ──
       { source: '/cap-table',              destination: '/dashboard', permanent: false },
-      { source: '/benchmarking',           destination: '/dashboard', permanent: false },
       { source: '/investor',               destination: '/dashboard', permanent: false },
       { source: '/workflows-runner',       destination: '/dashboard', permanent: false },
       { source: '/whatsapp-agent',         destination: '/dashboard', permanent: false },
