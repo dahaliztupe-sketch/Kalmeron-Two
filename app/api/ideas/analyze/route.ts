@@ -12,6 +12,7 @@ import {
   planToMarkdown,
   CompactPlanSchema,
   compactToPlan,
+  extractJson,
 } from '@/src/lib/plan/validated-plan';
 
 const PLAN_PROMPT = (idea: string, industry: string, stage: string) => `You are validating a startup idea for the Egyptian market. Be critical, not flattering.
@@ -33,6 +34,42 @@ Industry: ${industry || 'unspecified'}. Stage: ${stage || 'unspecified'}.
 Return ONLY one JSON object with exactly these keys:
 {"verdict":"proceed"|"refine"|"stop","verdictReason":string,"risks":[{"text":string,"basis":"assumption"|"user_fact"|"needs_check"}],"toVerify":[string],"nextSteps":[{"action":string,"days":integer}]}
 Rules: all text in Arabic. 1 to 3 risks, 1 to 3 toVerify items (concrete facts the founder must check before spending money), 1 to 3 next steps, each doable in under 30 days. Use basis "user_fact" only for things stated in the idea. Do not invent statistics, market sizes, prices or competitor revenue. You have no web access. No text outside the JSON object.`;
+
+/**
+ * The compact shape as a JSON Schema, handed to Gemini as structured output.
+ * The prompt alone was not enough: the guest model answered in fluent Arabic
+ * prose on roughly half the live runs, and both attempts failed the same way.
+ * With the schema the API constrains the tokens, so "no text outside the JSON"
+ * stops being something the model has to remember.
+ */
+const COMPACT_JSON_SCHEMA = {
+  type: 'object',
+  properties: {
+    verdict: { type: 'string', enum: ['proceed', 'refine', 'stop'] },
+    verdictReason: { type: 'string' },
+    risks: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          text: { type: 'string' },
+          basis: { type: 'string', enum: ['assumption', 'user_fact', 'needs_check'] },
+        },
+        required: ['text', 'basis'],
+      },
+    },
+    toVerify: { type: 'array', items: { type: 'string' } },
+    nextSteps: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { action: { type: 'string' }, days: { type: 'integer' } },
+        required: ['action', 'days'],
+      },
+    },
+  },
+  required: ['verdict', 'verdictReason', 'risks', 'toVerify', 'nextSteps'],
+};
 
 /**
  * Soft auth: same pattern as /api/council. Guests get a stricter rate
@@ -83,17 +120,24 @@ export async function POST(request: NextRequest) {
     if (body.format === 'plan' && isGuest) {
       // Smaller shape first for guests: easier to satisfy, same honesty fields.
       let feedback = '';
+      // First attempt constrains the output with a JSON Schema. If the API rejects
+      // the schema (an older model id, a shape it will not take), the retry runs
+      // without it rather than losing the call.
+      let useSchema = true;
       for (let attempt = 1; attempt <= 2; attempt++) {
         try {
           const resp = await ai.models.generateContent({
             model,
             contents: COMPACT_PLAN_PROMPT(ideaDesc, industry, startup_stage) + feedback,
-            config: { responseMimeType: 'application/json' },
+            config: {
+              responseMimeType: 'application/json',
+              ...(useSchema ? { responseJsonSchema: COMPACT_JSON_SCHEMA } : {}),
+            },
           });
           const raw = (resp.text || '').trim();
           let parsedJson: unknown;
           try {
-            parsedJson = JSON.parse(raw.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim());
+            parsedJson = extractJson(raw);
           } catch {
             // Unparseable text is a retry, not a dead end: the call itself worked.
             logger.warn({ event: 'ideas_compact_plan_not_json', attempt }, 'ideas_compact_plan_not_json');
@@ -117,7 +161,15 @@ export async function POST(request: NextRequest) {
           );
           feedback = '\n\nThe previous answer was not valid JSON for the required shape. Return only one JSON object with the exact keys, double-quoted, no text outside it.';
         } catch (err) {
-          logger.warn({ err, event: 'ideas_compact_plan_call_failed', attempt }, 'ideas_compact_plan_call_failed');
+          logger.warn(
+            { err, event: 'ideas_compact_plan_call_failed', attempt, schema: useSchema },
+            'ideas_compact_plan_call_failed',
+          );
+          if (useSchema) {
+            useSchema = false;
+            feedback = '';
+            continue;
+          }
           break;
         }
       }
