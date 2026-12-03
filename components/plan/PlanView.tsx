@@ -33,6 +33,15 @@ function Points({ title, items }: { title: string; items: ValidatedPlan["risks"]
 
 export function PlanView({ plan }: { plan: ValidatedPlan }) {
   const v = VERDICT[plan.verdict];
+  const swotEmpty =
+    plan.swot.strengths.length === 0 &&
+    plan.swot.weaknesses.length === 0 &&
+    plan.swot.opportunities.length === 0 &&
+    plan.swot.threats.length === 0;
+  // The compact plan (guests) leaves the long sections empty on purpose. Rendering
+  // four "none" boxes and an empty customer paragraph makes the page look broken,
+  // so say once that this is the short version instead.
+  const compact = swotEmpty && plan.competitors.length === 0 && !plan.targetCustomer.trim();
   return (
     <div className="space-y-5 plan-print" data-testid="plan-view">
       <style>{`@media print{body{background:#fff!important}header,footer,nav{display:none!important}.plan-print,.plan-print *{color:#111!important;background:transparent!important;border-color:#bbb!important}}`}</style>
@@ -41,16 +50,33 @@ export function PlanView({ plan }: { plan: ValidatedPlan }) {
         <div className="text-2xl font-bold mb-2">{v.label}</div>
         <p className="text-sm leading-7">{plan.verdictReason}</p>
       </div>
-      <section className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">
-        <h3 className="font-bold text-white mb-2">العميل المستهدف</h3>
-        <p className="text-sm text-neutral-300 leading-7">{plan.targetCustomer}</p>
-      </section>
-      <div className="grid md:grid-cols-2 gap-5">
-        <Points title="نقاط القوة" items={plan.swot.strengths} />
-        <Points title="نقاط الضعف" items={plan.swot.weaknesses} />
-        <Points title="الفرص" items={plan.swot.opportunities} />
-        <Points title="التهديدات" items={plan.swot.threats} />
-      </div>
+      {compact ? (
+        <section className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">
+          <h3 className="font-bold text-white mb-2">نسخة مختصرة</h3>
+          <p className="text-sm text-neutral-300 leading-7">
+            هذا تحليل مختصر: الحكم والمخاطر ونقاط التحقق والخطوات التالية. تفاصيل
+            السوق والعميل المستهدف والمنافسين تُبنى في النسخة الكاملة، وهي متاحة
+            بعد تسجيل الدخول.
+          </p>
+        </section>
+      ) : (
+        <>
+          {plan.targetCustomer.trim() && (
+            <section className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">
+              <h3 className="font-bold text-white mb-2">العميل المستهدف</h3>
+              <p className="text-sm text-neutral-300 leading-7">{plan.targetCustomer}</p>
+            </section>
+          )}
+          {!swotEmpty && (
+            <div className="grid md:grid-cols-2 gap-5">
+              <Points title="نقاط القوة" items={plan.swot.strengths} />
+              <Points title="نقاط الضعف" items={plan.swot.weaknesses} />
+              <Points title="الفرص" items={plan.swot.opportunities} />
+              <Points title="التهديدات" items={plan.swot.threats} />
+            </div>
+          )}
+        </>
+      )}
       <section className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">
         <h3 className="font-bold text-white mb-3">المنافسون</h3>
         {plan.competitors.length === 0 ? (
