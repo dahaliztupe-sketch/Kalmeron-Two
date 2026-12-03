@@ -81,3 +81,33 @@ export function isRedirectedPath(pathname: string): boolean {
   const p = pathname.replace(/\/+$/, "") || "/";
   return REDIRECTED_PATHS.some((b) => p === b || p.startsWith(b + "/"));
 }
+
+/**
+ * Redirected routes whose destination is a live page doing the same job.
+ *
+ * A frozen feature redirects to /dashboard, which is a dead end for a link:
+ * there is nothing to point at, so the UI hides it. These are the other kind:
+ * the route moved rather than disappeared, so a link should follow the move
+ * instead of vanishing. Only destinations that are real pages are listed here.
+ */
+export const REDIRECT_DESTINATIONS: Readonly<Record<string, string>> = {
+  '/brain': '/chat',
+  '/experts': '/chat',
+  '/departments': '/company-builder',
+  '/hr': '/company-builder',
+  '/org-chart': '/company-builder',
+  '/supply-chain': '/company-builder',
+  '/system-health': '/admin',
+  '/usage': '/settings/usage',
+  '/mistake-shield': '/validate',
+  '/legal-templates': '/validate',
+  '/market-lab': '/ideas/analyze',
+  '/trending-tools': '/ideas/analyze',
+  '/setup-egypt': '/onboarding',
+};
+
+/** Where a redirected path should point instead, or null when it is a dead end. */
+export function redirectTarget(pathname: string): string | null {
+  const p = pathname.replace(/\/+$/, "") || "/";
+  return REDIRECT_DESTINATIONS[p] ?? null;
+}
