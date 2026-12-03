@@ -12,8 +12,8 @@ const PLAN_PROMPT = (idea: string, industry: string, stage: string) => `You are 
 Idea: "${idea}"
 Industry: ${industry || 'unspecified'}. Stage: ${stage || 'unspecified'}.
 Return ONLY one JSON object, no prose, with exactly these keys:
-{"idea":string,"verdict":"proceed"|"refine"|"stop","verdictReason":string,"swot":{"strengths":[{"text":string,"basis":"assumption"|"user_fact"|"needs_check"}],"weaknesses":[...],"opportunities":[...],"threats":[...]},"targetCustomer":string,"competitors":[{"name":string,"note":string}],"risks":[{"text":string,"basis":...}],"nextSteps":[{"action":string,"costEgp":number|null,"days":integer}]}
-Rules: all text in Arabic. Use basis "user_fact" only for things stated in the idea text, otherwise "assumption" or "needs_check". Do not invent statistics, market sizes or competitor revenue. 1 to 7 next steps, each doable in under 30 days.`;
+{"idea":string,"verdict":"proceed"|"refine"|"stop","verdictReason":string,"swot":{"strengths":[{"text":string,"basis":"assumption"|"user_fact"|"needs_check"}],"weaknesses":[...],"opportunities":[...],"threats":[...]},"targetCustomer":string,"competitors":[{"name":string,"note":string,"basis":"needs_check"}],"risks":[{"text":string,"basis":...}],"toVerify":[string],"nextSteps":[{"action":string,"costEgp":number|null,"days":integer}]}
+Rules: all text in Arabic. Use basis "user_fact" only for things stated in the idea text, otherwise "assumption" or "needs_check". Do not invent statistics, market sizes, prices or competitor revenue. You have no web access: name only competitors you are confident exist and mark them needs_check. toVerify lists 2 to 5 concrete facts the founder must check themselves before spending money (for example a license, a price, a competitor's current offer). 1 to 7 next steps, each doable in under 30 days.`;
 
 /**
  * Soft auth: same pattern as /api/council. Guests get a stricter rate
@@ -91,6 +91,7 @@ export async function POST(request: NextRequest) {
         Idea: "${ideaDesc}"
         My Target Industry is: ${industry} and Phase is ${startup_stage}.
         
+        You have no web access. Do not invent statistics, market sizes, prices or competitor figures; say when something is an assumption and list what the founder must verify.
         Respond in professional, formal Arabic (الفصحى المعاصرة). Structure your response beautifully with Markdown:
         1. SWOT Analysis (نقاط القوة، الضعف، الفرص، التهديدات)
         2. Market Fit in Egypt (حجم السوق واحتياجاته)

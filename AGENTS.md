@@ -122,7 +122,7 @@ npm run embeddings-worker:dev   # 8099
 
 ## 8. حوكمة الوكلاء (Agent Governance)
 
-ارجع إلى `docs/AGENT_GOVERNANCE.md` لتفاصيل تطبيق Microsoft Agent Governance Toolkit (أبريل 2026) ومخاطر OWASP العشر للوكلاء على وكلائنا الـ 16. أهم القواعد:
+ارجع إلى `docs/archive/AGENT_GOVERNANCE.md` لتفاصيل تطبيق Microsoft Agent Governance Toolkit (أبريل 2026) ومخاطر OWASP العشر للوكلاء على وكلائنا الـ 16. أهم القواعد:
 
 - كل وكيل لازم يكون له **System Card** في `docs/agents/<agent>.md` (مُتَّبِع `_TEMPLATE.md`).
 - أدوات الوكيل (`tools`) تمرّ عبر **plan-guard** (`src/ai/safety/plan-guard.ts`) قبل التنفيذ.
@@ -233,7 +233,7 @@ npx skills remove <name> -a replit  # إزالة
 
 ## 11. خريطة Harness Engineering (مرجع سريع)
 
-كل آليّة سلامة لها مكان واحد في الكود — راجع `docs/HARNESS.md` للجدول الكامل. أهم النقاط:
+كل آليّة سلامة لها مكان واحد في الكود — راجع `docs/archive/HARNESS.md` للجدول الكامل. أهم النقاط:
 
 - **حلقات تحقّق**: `test/eval/`, `services/llm-judge/`, `.github/workflows/eval.yml` (بوّابة ≥ 0.80 pass-rate)، `vitest.config.ts` (عتبات تغطية).
 - **Tracing**: `src/lib/logger.ts` (pino + redact) + `X-Request-ID` يمرّ من `route-guard` إلى Sentry/Langfuse/audit.

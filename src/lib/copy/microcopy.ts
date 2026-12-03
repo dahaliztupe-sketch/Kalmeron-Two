@@ -13,13 +13,13 @@ import { LEXICON } from "./lexicon";
 // ────────────── CTAs الأساسية ──────────────
 export const CTA = {
   /** Hero رئيسي — Friction Reduction */
-  primarySignup: "جرّب كلميرون مجاناً — بدون بطاقة ائتمان",
+  primarySignup: "جرّب كلميرون — النسخة التجريبية مجانية حالياً",
   /** Hero ثانوي — Curiosity Gap */
   watchDemo: "شاهد كلميرون يعمل (دقيقتان)",
   /** نهاية الصفحة — Goal-Gradient */
   buildFirstDept: "ابنِ قسمك الأوّل خلال 5 دقائق",
-  /** التسعير — Endowment + Trial Anchor */
-  startTrial: `خُذ ${LEXICON.brand.canonical} نمو 14 يوماً — تجربة كاملة`,
+  /** التسعير */
+  startTrial: `جرّب ${LEXICON.brand.canonical} — النسخة الحالية مجانية`,
   /** استرجاع المستخدم — Loss Aversion */
   returnLogin: "عملك بانتظارك في كلميرون",
   /** نموذج الاتصال — Specificity */
@@ -44,14 +44,14 @@ export const BADGE = {
   popular: "الأكثر اختياراً",
   recommended: "موصى به",
   pivotalFeature: "ميزة محورية",
-  free: "مجاناً",
+  free: "مجاني حالياً",
 } as const;
 
 // ────────────── Trust Bar ──────────────
 export const TRUST = {
   label: "صُمِّم لروّاد الأعمال في مصر والخليج",
-  noCard: "بدون بطاقة ائتمان",
-  cancelAnytime: "ألغِ متى شئت",
+  noCard: "لا مدفوعات حالياً",
+  cancelAnytime: "بدون التزام",
   arabicNative: "عربي أصيل، لا ترجمة",
   privateData: "بياناتك خاصّة بك وحدك",
   gdprReady: "مسودات تراعي مبادئ حماية البيانات (ليست شهادة امتثال)",

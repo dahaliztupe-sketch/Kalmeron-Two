@@ -16,7 +16,7 @@ interface SeoLandingShellProps {
   description: string;
   /** رابط الـ CTA الرئيسي (افتراضي: التسجيل) */
   ctaHref?: string;
-  /** نص الـ CTA الرئيسي (افتراضي: «جرّب كلميرون مجاناً ...») */
+  /** نص الـ CTA الرئيسي (افتراضي من مكتبة microcopy) */
   ctaLabel?: string;
   /** نص الـ CTA الثانوي (افتراضي: «اطّلع على الأسعار») */
   secondaryCtaLabel?: string;
@@ -78,7 +78,7 @@ export function SeoLandingShell({
             href={ctaHref}
             className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white text-sm font-medium hover:opacity-90 transition"
           >
-            ابدأ مجاناً
+            ابدأ الآن
           </Link>
         </div>
       </header>
@@ -141,7 +141,7 @@ export function SeoLandingShell({
             ابنِ قسمك الأوّل خلال 5 دقائق
           </h2>
           <p className="text-zinc-300 mb-8 max-w-2xl mx-auto leading-relaxed">
-            جرّب مشروعاً تجريبياً مجانياً، بدون بطاقة ائتمان. المخرجات مسودات غير مراجعة بشرياً.
+            جرّب مشروعاً تجريبياً — مجاني حالياً ولا توجد مدفوعات. المخرجات مسودات غير مراجعة بشرياً.
           </p>
           <PrimaryCTA href={ctaHref} size="lg">
             {ctaLabel}
@@ -160,8 +160,8 @@ export function SeoLandingShell({
           <div className="md:col-span-1">
             <BrandLogo size={28} showWordmark href={null} />
             <p className="text-zinc-400 mt-3 text-xs leading-relaxed">
-              مقرّ عمليات شركتك الذكي. سبعة أقسام، خمسون مساعداً، فريق
-              متكامل لرائد الأعمال العربي.
+              مقرّ عمليات شركتك الذكي. تحقق من فكرتك وابنِ مسوداتها
+              بمساعدة أدوار تجريبية — المخرجات مسودات غير مراجعة بشرياً.
             </p>
           </div>
           <div>

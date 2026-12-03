@@ -11,10 +11,10 @@ import Image from "next/image";
 import { ReferralCapture, attributeReferralIfAny } from "@/components/auth/ReferralCapture";
 
 const PERKS = [
-  "وصول مجاني للأبد للأفكار الأولى",
+  "وصول مجاني في النسخة التجريبية الحالية",
   "مساعدون بالذكاء الاصطناعي لأدوار الشركة (تجريبي)",
   "تحليل أسواق وخطط مالية جاهزة",
-  "بدون بطاقة ائتمان",
+  "لا مدفوعات حالياً — الأسعار لم تُحدَّد بعد",
 ];
 
 export default function SignUpPage() {

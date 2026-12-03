@@ -46,9 +46,9 @@ const VALUES = [
 ];
 
 const STATS = [
-  { value: "مجاناً", label: "ابدأ بدون بطاقة ائتمان", icon: Users },
+  { value: "مجاني حالياً", label: "الأسعار لم تُحدَّد بعد", icon: Users },
   { value: "١٠", label: "أدوار تشغيلية (تجريبي)", icon: Bot },
-  { value: "٧", label: "أقسام تشغيلية", icon: Target },
+  { value: "تحقّق", label: "من فكرتك قبل الإنفاق", icon: Target },
   { value: "مسودات", label: "غير مراجعة بشرياً", icon: Zap },
 ];
 
@@ -183,7 +183,7 @@ export default function AboutPage() {
               href="/auth/signup"
               className="inline-flex items-center gap-2 btn-primary rounded-full px-6 py-3 text-sm font-bold"
             >
-              جرّب المنصة مجاناً <ArrowLeft className="w-4 h-4" />
+              جرّب المنصة الآن <ArrowLeft className="w-4 h-4" />
             </Link>
             <Link
               href="/contact"

@@ -44,10 +44,10 @@ paths = [
   # All user-uploaded reference material — never shipped, never executed.
   '''attached_assets/.*''',
   # Audit / threat-model docs that document the public Firebase key.
-  '''docs/PROJECT_ASSESSMENT_AND_HUMAN_TASKS\.md''',
+  '''docs/archive/PROJECT_ASSESSMENT_AND_HUMAN_TASKS\.md''',
   '''docs/SECRETS_ROTATION\.md''',
-  '''docs/AUDIT_SWEEP_FINAL_REPORT\.md''',
-  '''docs/INVESTOR_READINESS_AUDIT_2026_04_25\.md''',
+  '''docs/archive/AUDIT_SWEEP_FINAL_REPORT\.md''',
+  '''docs/archive/INVESTOR_READINESS_AUDIT_2026_04_25\.md''',
   # CHANGELOG entries that reference the rotation history.
   '''CHANGELOG\.md''',
   # Historical files (removed from HEAD) that contain only the public

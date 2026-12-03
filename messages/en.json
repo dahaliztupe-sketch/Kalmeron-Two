@@ -1,7 +1,7 @@
 {
   "Index": {
     "title": "Kalmeron — Your Complete AI Founding Team",
-    "description": "57 specialised AI assistants across 7 departments work as your complete founding team — analysing your market, building your financial models, and guiding every decision. Start today, free."
+    "description": "Kalmeron is an experimental Arabic tool that helps you validate your idea and draft early versions with experimental AI roles. Outputs are unreviewed drafts. Start today — free while in beta."
   },
   "Common": {
     "appName": "Kalmeron",
@@ -36,7 +36,7 @@
   },
   "Nav": {
     "primary": "Home",
-    "departments": "7 Departments",
+    "departments": "Departments",
     "tools": "Strategic Tools",
     "dashboard": "Dashboard",
     "chat": "AI Assistant",
@@ -45,7 +45,7 @@
     "roadmap": "Roadmap",
     "plan": "Business Plan",
     "inbox": "Pending Decisions",
-    "agents": "57 AI Agents",
+    "agents": "Experimental assistants",
     "marketLab": "Market Lab",
     "opportunities": "Opportunity Radar",
     "cfo": "AI CFO",
@@ -56,10 +56,10 @@
     "profile": "My Account"
   },
   "CTA": {
-    "primarySignup": "Start free",
+    "primarySignup": "Get started",
     "watchDemo": "Explore the platform",
     "buildFirstDept": "Build your first department in 5 minutes",
-    "startTrial": "Start free",
+    "startTrial": "Get started",
     "returnLogin": "Welcome back",
     "bookCall": "Talk to our team",
     "learnMore": "Learn more",
@@ -68,20 +68,20 @@
   },
   "Trust": {
     "label": "Built for founders in Egypt and the Gulf",
-    "noCard": "No credit card",
-    "cancelAnytime": "Cancel anytime",
+    "noCard": "No payments yet",
+    "cancelAnytime": "No commitment",
     "arabicNative": "Deep local context — Egypt & Gulf",
     "privateData": "Your data is yours alone",
-    "gdprReady": "GDPR-ready & international data protection compliant"
+    "gdprReady": "Privacy principles respected (not a compliance certification)"
   },
   "Landing": {
     "topNav": {
       "openDashboard": "Dashboard",
       "login": "Sign in",
-      "signupFree": "Start free",
+      "signupFree": "Get started",
       "loginCta": "Sign in",
       "links": {
-        "departments": "7 Departments",
+        "departments": "Departments",
         "demo": "Live demo",
         "compare": "Why Kalmeron?",
         "pricing": "Pricing"
@@ -92,19 +92,19 @@
       "titleLine1": "Everything you need to build your company",
       "titleLine2": "in one place",
       "subtitleLead": "From financial modelling to legal contracts —",
-      "subtitleHighlight": "seven operational departments",
+      "subtitleHighlight": "experimental assistants for your company roles",
       "subtitleTail": "working together in one platform built for founders.",
       "inputPlaceholder": "Ask a question or share your idea…",
       "submitLabel": "Analyse",
-      "primaryCta": "Start free",
+      "primaryCta": "Get started",
       "secondaryCta": "Explore the platform",
       "scrollHint": "Learn about the platform"
     },
     "trustBadges": {
       "lawCompliant": "Your data stays yours: self-serve export and deletion",
       "arabicNative": "Deep local context — Egypt & Gulf",
-      "founderCount": "7 operational departments in one platform",
-      "freeStart": "Free to start"
+      "founderCount": "Validate your idea + experimental roles",
+      "freeStart": "Free while in beta"
     },
     "suggestions": {
       "platform": "Analyse a learning platform idea for freelancers in my market",
@@ -115,14 +115,14 @@
     "socialProof": {
       "rating": "Start in minutes",
       "founderCount": "No technical team needed",
-      "noCard": "No card required"
+      "noCard": "No payments yet"
     }
   },
   "Chat": {
     "sidebar": {
       "newConversation": "New conversation",
       "noConversations": "No conversations yet — ask your first question",
-      "secureFooter": "Your conversations are fully protected and encrypted",
+      "secureFooter": "Chats are private to your account — standard transport/storage encryption, not end-to-end",
       "deleteThread": "Delete conversation",
       "searchPlaceholder": "Search conversations..."
     },
@@ -154,7 +154,7 @@
     },
     "emptyState": {
       "greeting": "Hi, I'm Kalmeron",
-      "description": "57 specialised AI assistants across 7 departments at your service — they analyse your ideas, build your financial plans, and guide every strategic decision. Ask me anything.",
+      "description": "Experimental assistants with different roles at your service — they draft early versions of your ideas and plans, and you review them before any decision. Ask me anything.",
       "suggestions": {
         "pharmacy": "Analyse my pharmacy-delivery app idea for my market",
         "marketing": "Build a marketing plan for a new product I want to launch",

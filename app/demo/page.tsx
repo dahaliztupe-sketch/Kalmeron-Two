@@ -6,12 +6,12 @@ import { DemoTabs } from "@/components/demo/DemoTabs";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 
 export const metadata: Metadata = {
-  title: "تجربة كلميرون المباشرة",
+  title: "تجربة كلميرون — أمثلة توضيحية",
   description:
-    "شاهد كيف يعمل كلميرون على 3 سيناريوهات حقيقية لرواد أعمال مصريين.",
+    "شاهد كيف يعمل كلميرون على 3 أمثلة توضيحية مُعدّة مسبقاً لرواد أعمال مصريين.",
   alternates: { canonical: "/demo" },
   openGraph: {
-    title: "تجربة كلميرون المباشرة — 3 سيناريوهات لرواد أعمال مصريين",
+    title: "تجربة كلميرون — 3 أمثلة توضيحية لرواد أعمال مصريين",
     description: "كافيه في المعادي، متجر إلكتروني للسعودية، وتأسيس شركة قانونية.",
     url: "/demo",
   },
@@ -34,7 +34,7 @@ export default function DemoPage() {
               href="/auth/signup"
               className="rounded-xl bg-white text-black px-4 py-2 text-sm font-bold hover:bg-neutral-100 transition"
             >
-              ابدأ مجاناً
+              ابدأ الآن
             </Link>
           </div>
         </div>
@@ -45,19 +45,24 @@ export default function DemoPage() {
         <div className="absolute inset-0 bg-gradient-to-b from-indigo-950/30 via-transparent to-transparent pointer-events-none" />
         <div className="relative max-w-4xl mx-auto px-4 md:px-8 pt-16 pb-10 text-center">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-cyan-500/30 bg-cyan-500/5 text-[11px] uppercase tracking-[0.2em] text-cyan-200 font-bold mb-5">
-            تجربة مباشرة
+            أمثلة توضيحية
           </div>
           <h1 className="font-display text-3xl md:text-5xl font-extrabold leading-tight mb-4">
             شوف <span className="brand-gradient-text">كلميرون</span> بيشتغل قدّامك
           </h1>
           <p className="text-neutral-300 text-base md:text-lg max-w-2xl mx-auto leading-relaxed">
-            3 سيناريوهات حقيقية لرواد أعمال مصريين. كل سيناريو يستغرق دقيقتين تقريباً
-            ويُريك كيف يعمل النظام قبل تسليم توصية قابلة للتنفيذ.
+            3 أمثلة توضيحية مُعدّة مسبقاً تحاكي جلسات مع مساعدي كلميرون.
+            كل مثال يستغرق دقيقتين تقريباً ويُريك شكل التجربة وطبيعة التوصيات.
           </p>
         </div>
       </section>
 
       <section className="max-w-4xl mx-auto px-4 md:px-8 pb-20">
+        <div className="mb-8 rounded-2xl border border-amber-500/30 bg-amber-500/[0.06] px-5 py-4 text-sm leading-relaxed text-amber-200/90">
+          تنبيه: هذه أمثلة توضيحية مكتوبة مسبقاً، وليست تحليلاً حقيقياً ولا
+          بيانات سوق مُتحقَّقاً منها. الأرقام والنِّسب فيها لشرح طريقة العمل
+          فقط — تحقّق بنفسك قبل أي قرار أو إنفاق.
+        </div>
         <DemoTabs scenarios={SCENARIOS} />
       </section>
 
@@ -67,13 +72,13 @@ export default function DemoPage() {
             عجبتك التجربة؟
           </h2>
           <p className="text-neutral-300 mb-7">
-            ابدأ بفكرتك إنت دلوقتي — مجاني للأبد، بدون بطاقة ائتمان.
+            ابدأ بفكرتك إنت دلوقتي — النسخة الحالية تجريبية ومجانية، ولم تُحدَّد الأسعار بعد.
           </p>
           <Link
             href="/auth/signup"
             className="inline-flex items-center gap-2 rounded-2xl bg-white text-black px-6 py-3.5 text-sm font-bold hover:bg-neutral-100 transition"
           >
-            ابدأ بفكرتك مجاناً
+            ابدأ بفكرتك الآن
             <ArrowLeft className="w-4 h-4" />
           </Link>
         </div>

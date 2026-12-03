@@ -6,7 +6,7 @@ import { CompanyDashboard } from "@/components/company/CompanyDashboard";
 const plan = {
   idea: "x", verdict: "proceed", verdictReason: "r",
   swot: { strengths: [], weaknesses: [], opportunities: [], threats: [] },
-  targetCustomer: "t", competitors: [], risks: [], nextSteps: [{ action: "a", days: 3, costEgp: null }],
+  targetCustomer: "t", toVerify: [], competitors: [], risks: [], nextSteps: [{ action: "a", days: 3, costEgp: null }],
 } as never;
 
 describe("CompanyDashboard guest mode", () => {
