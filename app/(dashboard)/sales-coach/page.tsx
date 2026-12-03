@@ -80,7 +80,7 @@ export default function SalesCoachPage() {
                 <TrendingUp className="text-green-400" size={24} />
                 مدرّب المبيعات الذكي
               </h1>
-              <p className="text-slate-400 text-sm mt-1">سكريبتات مبيعات، التغلب على الاعتراضات، وإغلاق الصفقات في السوق المصري</p>
+              <p className="text-slate-400 text-sm mt-1">سكريبتات مبيعات، التغلب على الاعتراضات، وإغلاق الصفقات في السوق المصري. المخرجات مسودة من نموذج ذكاء اصطناعي — راجعها قبل استخدامها مع عميل.</p>
             </div>
           </motion.div>
 
