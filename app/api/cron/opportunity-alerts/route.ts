@@ -20,7 +20,9 @@ const cronLogger = logger.child({ cron: 'opportunity-alerts' });
 
 function verifyCronSecret(req: NextRequest): boolean {
   const secret = process.env.CRON_SECRET;
-  if (!secret) return true; // dev: skip
+  // Fail closed. A missing secret must never mean "open to the internet": this
+  // route sends email, and an open endpoint is a free way to spam every user.
+  if (!secret) return false;
   // Vercel Cron sends `Authorization: Bearer <CRON_SECRET>`; Replit scheduled
   // deploys send `x-cron-secret`. Accept both, or the Vercel schedule 401s.
   if (req.headers.get('authorization') === `Bearer ${secret}`) return true;
@@ -69,6 +71,9 @@ function formatOpportunitiesEmail(
 }
 
 export async function GET(req: NextRequest) {
+  if (!process.env.CRON_SECRET) {
+    return NextResponse.json({ error: 'cron_disabled_no_secret' }, { status: 503 });
+  }
   if (!verifyCronSecret(req)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
