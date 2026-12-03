@@ -36,7 +36,7 @@ export const REDIRECTED_PATHS: readonly string[] = [
   '/operations',
   '/org-chart',
   '/real-estate',
-  '/recipes',
+
   '/roadmap',
   '/roi',
   '/sales',
