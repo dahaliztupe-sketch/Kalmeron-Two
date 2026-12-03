@@ -137,3 +137,36 @@
 ## What didn't
 ## Action items (owner, due date, P0/P1)
 ```
+
+---
+
+## 8. Dependency alerts that cannot be fixed yet (checked 2026-12-04)
+
+GitHub's Dependabot banner on `main` reports 18 vulnerabilities (15 high, 3
+moderate). `npm audit` locally reports 14 (1 high, 13 moderate). Both describe
+the same thing:
+
+- Every one is transitive inside the **firebase-tools** dev dependency. None is
+  in the production bundle; `npm audit --omit=dev` is clean.
+- The single high is `node-tar`. The installed version is 7.5.24 and the
+  advisory covers `<= 8.0.1`, so no released version clears it today. npm
+  reports a fix as available, then leaves the count unchanged after
+  `npm audit fix` — there is nothing to upgrade to.
+- The rest (`@google-cloud/pubsub`, `@opentelemetry/core`, `archiver`,
+  `gaxios`, `google-gax`, `glob`, `minimatch`, `rimraf`, `exegesis`) come from
+  the same CLI's dependency tree and need breaking upgrades inside it.
+
+What that means in practice: `tar` here only parses archives the Firebase CLI
+downloads or builds during a deploy. It does not touch user input at runtime.
+
+Re-check with:
+
+```
+npm audit --omit=dev          # should stay clean; this is the one that matters
+npm audit                     # the dev-only count above
+npm ls tar                    # what is actually installed
+```
+
+Revisit when `firebase-tools` publishes a tree with a patched `tar`. Do not add
+an `overrides` entry to force a `tar` major: the CLI's internals are not tested
+against it, and a broken deploy is a worse outcome than an unreachable advisory.
