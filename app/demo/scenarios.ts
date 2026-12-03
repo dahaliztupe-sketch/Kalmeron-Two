@@ -13,6 +13,7 @@
  * ILLUSTRATIVE. It exists to show the format of an answer, not to report
  * verified data. The /demo page labels these scenarios as examples and tells
  * visitors to verify any number before acting on it — keep both in sync.
+ */
 
 export type DemoAgent =
   | "idea-validator"
