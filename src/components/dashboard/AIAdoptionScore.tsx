@@ -33,8 +33,8 @@ function computeAdoptionScore(metrics: UsageMetrics): { score: number; level: st
   const tips: string[] = [];
   if (conversations < 5) tips.push("جرّب المساعد الذكي لتحليل أسئلة عملك اليومية");
   if (agentsUsed < 3) tips.push("استكشف وكلاء متخصصين: المالي، القانوني، التسويقي");
-  if (agentsUsed < 7) tips.push("جرّب كانفاس الأعمال أو اكتشاف العملاء");
-  if (score < 50) tips.push("استخدم دفتر القرارات لتوثيق قراراتك الأسبوعية");
+  if (agentsUsed < 7) tips.push("جرّب كانفاس الأعمال أو النموذج المالي");
+  if (score < 50) tips.push("استخدم الأهداف والخطة لتوثيق قراراتك الأسبوعية");
 
   const level =
     score >= 80 ? "متقدم" :
