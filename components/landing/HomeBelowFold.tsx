@@ -197,7 +197,7 @@ function CompCell({ value, kalmeron = false }: { value: boolean | string; kalmer
 
 function StatsStrip() {
   const stats = [
-    { value: "مجاني حالياً",  label: "الأسعار لم تُحدَّد بعد",        gradient: "from-cyan-400 to-sky-300",      border: "border-cyan-500/12",    glow: "rgba(56,189,248,0.08)"  },
+    { value: "لا مدفوعات حالياً",  label: "الأسعار لم تُحدَّد بعد",        gradient: "from-cyan-400 to-sky-300",      border: "border-cyan-500/12",    glow: "rgba(56,189,248,0.08)"  },
     { value: "تحقّق",       label: "من فكرتك قبل الإنفاق",    gradient: "from-indigo-400 to-violet-400", border: "border-indigo-500/12",  glow: "rgba(99,102,241,0.08)"  },
     { value: "١٠",      label: "أدوار تشغيلية (تجريبي)",    gradient: "from-fuchsia-400 to-pink-400",  border: "border-fuchsia-500/12", glow: "rgba(217,70,239,0.08)"  },
     { value: "تجريبي", label: "مسودات غير مراجعة بشرياً",  gradient: "from-emerald-400 to-teal-300",  border: "border-emerald-500/12", glow: "rgba(16,185,129,0.08)"  },
@@ -575,7 +575,7 @@ function FinalCTA() {
           </form>
 
           <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-neutral-400">
-            <span className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-emerald-400" /> مجاني حالياً</span>
+            <span className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-emerald-400" /> لا مدفوعات حالياً</span>
             <span className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-emerald-400" /> الأسعار لم تُحدَّد بعد</span>
             <span className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-emerald-400" /> بياناتك تحت تحكمك</span>
           </div>

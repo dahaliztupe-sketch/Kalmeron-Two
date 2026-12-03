@@ -141,7 +141,7 @@ export function SeoLandingShell({
             ابنِ قسمك الأوّل خلال 5 دقائق
           </h2>
           <p className="text-zinc-300 mb-8 max-w-2xl mx-auto leading-relaxed">
-            جرّب مشروعاً تجريبياً — مجاني حالياً ولا توجد مدفوعات. المخرجات مسودات غير مراجعة بشرياً.
+            جرّب مشروعاً تجريبياً — لا مدفوعات حالياً. المخرجات مسودات غير مراجعة بشرياً.
           </p>
           <PrimaryCTA href={ctaHref} size="lg">
             {ctaLabel}

@@ -158,7 +158,7 @@ const jsonLd = {
         "width": 200,
         "height": 50,
       },
-      "description": "نظام تشغيل المؤسسين — منصة موحّدة للمالية، القانون، التسويق، المبيعات، الموارد البشرية، والعمليات.",
+      "description": "أداة تجريبية بالعربية تساعد صاحب الفكرة على فحص فكرته وتجهيز مسودات أولية، بمخرجات تحتاج مراجعة بشرية.",
       "foundingLocation": {
         "@type": "Place",
         "address": { "@type": "PostalAddress", "addressCountry": "EG", "addressLocality": "Cairo" },

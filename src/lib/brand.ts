@@ -14,7 +14,7 @@ export const BRAND = {
   /** Legal-ish / organisation display name */
   orgName: "Kalmeron AI",
   /** Short Arabic descriptor shown in titles */
-  taglineAr: "نظام تشغيل المؤسّس العربي بالذكاء الاصطناعي",
+  taglineAr: "تحقق من فكرتك وجهّز مسوداتها الأولى (تجريبي)",
   /** Logo files, relative to /public */
   logo: {
     full: "/brand/kalmeron-logo.png",
