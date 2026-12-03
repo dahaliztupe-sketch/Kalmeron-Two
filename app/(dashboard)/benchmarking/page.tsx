@@ -86,15 +86,15 @@ export default function BenchmarkingPage() {
                 <BarChart3 className="text-cyan-400" size={24} />
                 قارن شركتك (Benchmarking)
               </h1>
-              <p className="text-slate-400 text-sm mt-1">قارن مؤشراتك بأفضل الشركات المماثلة في مصر والمنطقة</p>
+              <p className="text-slate-400 text-sm mt-1">تقديرات من نموذج لغوي لمؤشرات شركات مشابهة — ليست بيانات سوق مجمّعة</p>
             </div>
           </motion.div>
 
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}
             className="grid grid-cols-3 gap-3">
             {[
-              { icon: Activity, label: "بيانات MENA", color: "text-cyan-400", desc: "معايير الشركات الناشئة المصرية والعربية" },
-              { icon: TrendingUp, label: "تحليل مقارن", color: "text-emerald-400", desc: "نقاط القوة والضعف الحقيقية" },
+              { icon: Activity, label: "تقديرات النموذج", color: "text-cyan-400", desc: "أرقام يقدّرها النموذج، لا مجموعة بيانات من شركات حقيقية" },
+              { icon: TrendingUp, label: "تحليل مقارن", color: "text-emerald-400", desc: "نقاط القوة والضعف كما يراها النموذج" },
               { icon: BarChart3, label: "توصيات عملية", color: "text-violet-400", desc: "خطوات تحسين قابلة للتطبيق" },
             ].map(({ icon: Icon, label, color, desc }) => (
               <div key={label} className="bg-slate-800/40 border border-slate-700/40 rounded-xl p-3">
@@ -149,7 +149,7 @@ export default function BenchmarkingPage() {
               <button onClick={handleAnalyze} disabled={loading}
                 className="flex items-center gap-2 bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500 text-white px-5 py-2.5 rounded-xl text-sm font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed">
                 {loading ? <Loader2 size={16} className="animate-spin" /> : <BarChart3 size={16} />}
-                {loading ? "جاري المقارنة..." : "قارن مؤشراتي بالسوق"}
+                {loading ? "جاري المقارنة..." : "قارن مؤشراتي بتقديرات السوق"}
               </button>
               {result && (
                 <button onClick={() => { setResult(""); setMetrics({}); }}
