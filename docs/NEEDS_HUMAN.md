@@ -16,9 +16,11 @@ Deploying is the owner's word ("ننشر"). Nothing in the repo needs to change 
 
 Options: add a "billing not enabled" guard to the checkout routes, or keep them dormant until merchant keys and prices are real. Three unused billing components (`components/billing/*`) are held in the repo pending this.
 
-## 3. Age requirement
+## 3. Age requirement — resolved for the account holder, one residual rule
 
-The project depends on the Gemini API. Google's terms require the account holder to be 18 or older. The owner is 17. This blocks a public paid launch until the account is held by someone 18+, or the provider is changed.
+Google's Gemini API terms say: "You must be 18 years of age or older to use the APIs." The account holder meets that requirement, so the account itself is fine.
+
+The same paragraph adds a second rule: the service must not be "directed towards or is likely to be accessed by individuals under the age of 18". Kalmeron is a founder tool, not a product aimed at minors, but marketing copy and any school or student outreach should stay clear of that line. Reviewed 2026-12-03 against https://ai.google.dev/gemini-api/terms.
 
 ## 4. Code scanning configuration
 
