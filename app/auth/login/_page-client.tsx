@@ -12,7 +12,7 @@ import Image from "next/image";
 const REMEMBER_KEY = "kal_remember_session";
 
 export default function LoginPage() {
-  const { user, dbUser, loading, dbUserLoading, signInWithGoogle } = useAuth();
+  const { user, dbUser, loading, dbUserLoading, signInWithGoogle, signInWithRedirectFlow } = useAuth();
   const router = useRouter();
   const reduce = useReducedMotion();
   const [signingIn, setSigningIn] = useState(false);
@@ -127,6 +127,14 @@ export default function LoginPage() {
                 تسجيل الدخول باستخدام Google
               </>
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => { void signInWithRedirectFlow(remember); }}
+            className="text-xs text-neutral-400 underline underline-offset-4 hover:text-neutral-200 transition-colors"
+          >
+            الزر لا يعمل؟ جرّب تسجيل الدخول بصفحة كاملة بدل النافذة المنبثقة
           </button>
 
           <label
