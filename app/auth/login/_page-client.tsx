@@ -180,7 +180,7 @@ export default function LoginPage() {
               }}
               className="text-cyan-300 hover:text-cyan-200 hover:underline font-bold"
             >
-              سجل الآن مجاناً
+              سجّل الآن
             </Link>
           </p>
 
