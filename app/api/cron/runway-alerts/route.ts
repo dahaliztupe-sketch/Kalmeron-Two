@@ -11,6 +11,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/src/lib/firebase-admin";
 import { sendEmail, isEmailEnabled } from "@/src/lib/notifications/email";
+import { sendPushToUser } from "@/src/lib/notifications/push";
 import { logger } from "@/src/lib/logger";
 import {
   buildRecommendations,
@@ -112,6 +113,8 @@ export async function GET(req: NextRequest) {
     alertsSkippedNotBelow: 0,
     alertsSkippedDismissed: 0,
     alertsSkippedNoEmail: 0,
+    pushSent: 0,
+    pushSkipped: 0,
     errors: 0,
   };
 
@@ -183,6 +186,25 @@ export async function GET(req: NextRequest) {
         cronLogger.error(
           { uid, err: notifErr instanceof Error ? notifErr.message : String(notifErr) },
           "runway-alert-notification-error",
+        );
+      }
+
+      // ── Step 1b: Push to the devices the user switched on.
+      // Until this call existed, the push toggle stored a token and nothing
+      // ever sent to it. A missing token set is not an error: the user simply
+      // has not enabled push on any device.
+      try {
+        const pushed = await sendPushToUser(uid, {
+          title: `تنبيه: تبقّى ${monthsLabel} فقط من السيولة`,
+          body: `رصيدك النقدي تحت عتبة ${inputs.thresholdMonths} أشهر.`,
+          url: "/free-tools/cash-runway",
+        });
+        if (pushed.sent > 0) summary.pushSent++;
+        else summary.pushSkipped++;
+      } catch (pushErr) {
+        cronLogger.error(
+          { uid, err: pushErr instanceof Error ? pushErr.message : String(pushErr) },
+          "runway-alert-push-error",
         );
       }
 

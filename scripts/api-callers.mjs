@@ -111,6 +111,8 @@ const INTENTIONAL = {
   "/api/user/plan": "admin-only support override, called by hand with an admin token",
   "/api/org-chart": "public org metadata for external consumers",
   "/api/social-proof": "public stats endpoint for external consumers",
+  "/api/notifications/send":
+    "support tool: sends one push to one user, called by hand with that user's token",
 };
 function classify({ route, cron }) {
   if (INTENTIONAL[route]) return "intentional";
