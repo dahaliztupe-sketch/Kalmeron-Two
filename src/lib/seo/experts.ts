@@ -7,7 +7,15 @@
  */
 
 export interface Expert {
+  /** URL slug. Kept stable for SEO even where it does not match an agent id. */
   slug: string;
+  /**
+   * The real agent behind this page, as registered in AgentRegistry.
+   * `test/experts.test.ts` asserts every one of these exists, so a renamed or
+   * deleted agent fails CI instead of leaving a page selling a capability that
+   * is no longer there.
+   */
+  agentId: string;
   nameAr: string;
   roleAr: string;
   emoji: string;
@@ -26,6 +34,7 @@ export interface Expert {
 export const EXPERTS: Expert[] = [
   {
     slug: 'cfo-agent',
+    agentId: 'cfo-agent',
     nameAr: 'الـ CFO الافتراضي',
     roleAr: 'مدير مالي ذكي',
     emoji: '📊',
@@ -56,6 +65,7 @@ export const EXPERTS: Expert[] = [
   },
   {
     slug: 'legal-guide',
+    agentId: 'legal-guide',
     nameAr: 'الحارس القانوني',
     roleAr: 'مستشار قانوني للأعمال',
     emoji: '⚖️',
@@ -86,6 +96,7 @@ export const EXPERTS: Expert[] = [
   },
   {
     slug: 'idea-validator',
+    agentId: 'idea-validator',
     nameAr: 'مدقق الأفكار',
     roleAr: 'محلل فكرة العمل',
     emoji: '💡',
@@ -116,6 +127,7 @@ export const EXPERTS: Expert[] = [
   },
   {
     slug: 'marketing-orchestrator',
+    agentId: 'cmo-agent',
     nameAr: 'مدير التسويق',
     roleAr: 'استراتيجي تسويق',
     emoji: '📣',
@@ -146,6 +158,7 @@ export const EXPERTS: Expert[] = [
   },
   {
     slug: 'opportunity-radar',
+    agentId: 'opportunity-radar',
     nameAr: 'رادار الفرص',
     roleAr: 'محلل فرص ومستجدات',
     emoji: '🔭',
@@ -176,6 +189,7 @@ export const EXPERTS: Expert[] = [
   },
   {
     slug: 'mistake-shield',
+    agentId: 'mistake-shield',
     nameAr: 'درع الأخطاء',
     roleAr: 'حامي من القرارات الخاطئة',
     emoji: '🛡️',
@@ -206,6 +220,7 @@ export const EXPERTS: Expert[] = [
   },
   {
     slug: 'success-museum',
+    agentId: 'success-museum',
     nameAr: 'متحف النجاحات',
     roleAr: 'محلل قصص نجاح',
     emoji: '🏆',
@@ -235,6 +250,7 @@ export const EXPERTS: Expert[] = [
   },
   {
     slug: 'plan-builder',
+    agentId: 'plan-builder',
     nameAr: 'باني الخطط',
     roleAr: 'مهندس خطط عمل',
     emoji: '📋',
@@ -265,6 +281,7 @@ export const EXPERTS: Expert[] = [
   },
   {
     slug: 'hr-orchestrator',
+    agentId: 'chro-agent',
     nameAr: 'مدير الموارد البشرية',
     roleAr: 'مستشار توظيف وثقافة',
     emoji: '👥',
@@ -295,6 +312,7 @@ export const EXPERTS: Expert[] = [
   },
   {
     slug: 'compliance-officer',
+    agentId: 'clo-agent',
     nameAr: 'مسؤول الامتثال',
     roleAr: 'خبير KYC/AML/GDPR',
     emoji: '🔐',
@@ -325,6 +343,7 @@ export const EXPERTS: Expert[] = [
   },
   {
     slug: 'seo-manager',
+    agentId: 'seo-manager',
     nameAr: 'مدير الـ SEO',
     roleAr: 'استراتيجي SEO عربي',
     emoji: '🔍',
@@ -355,6 +374,7 @@ export const EXPERTS: Expert[] = [
   },
   {
     slug: 'content-creator',
+    agentId: 'content-creator',
     nameAr: 'صانع المحتوى',
     roleAr: 'كاتب محتوى احترافي',
     emoji: '✍️',
