@@ -76,7 +76,7 @@ export default function CofounderHealthPage() {
     <AppShell>
       <div dir="rtl" className="max-w-4xl mx-auto space-y-6 pb-16">
         {/* lexicon-allow */}
-        <div className="flex items-start justify-between flex-wrap gap-4"><div><div className="flex items-center gap-2 mb-2"><Users className="w-4 h-4 text-violet-400" /><span className="text-xs text-violet-400 font-medium uppercase tracking-wide">Co-Founder Health</span></div><h1 className="font-display text-3xl md:text-4xl font-extrabold text-white mb-2">فحص صحة فريق المؤسسين</h1><p className="text-white/50 max-w-xl text-sm">٦٥٪ من فشل الستارت أبس سببه خلافات المؤسسين — اكشف المشكلات قبل أن تتفاقم.</p></div><Link href="/dashboard" className="flex items-center gap-1.5 text-sm text-white/40 hover:text-white/70 transition-colors"><ArrowLeft className="w-4 h-4" /> لوحة القيادة</Link></div>
+        <div className="flex items-start justify-between flex-wrap gap-4"><div><div className="flex items-center gap-2 mb-2"><Users className="w-4 h-4 text-violet-400" /><span className="text-xs text-violet-400 font-medium uppercase tracking-wide">Co-Founder Health</span></div><h1 className="font-display text-3xl md:text-4xl font-extrabold text-white mb-2">فحص صحة فريق المؤسسين</h1><p className="text-white/50 max-w-xl text-sm">خلافات المؤسسين من أكثر أسباب توقف الشركات الناشئة — اكشف المشكلات قبل أن تتفاقم. المخرجات مسودة من نموذج ذكاء اصطناعي، لا تشخيص.</p></div><Link href="/dashboard" className="flex items-center gap-1.5 text-sm text-white/40 hover:text-white/70 transition-colors"><ArrowLeft className="w-4 h-4" /> لوحة القيادة</Link></div>
 
         {!result ? (
           <div className="space-y-5">
