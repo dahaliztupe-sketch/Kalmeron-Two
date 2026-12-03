@@ -37,7 +37,7 @@ const TEMPLATES: Template[] = [
   {
     id: "employment",
     title: "عقد العمل",
-    desc: "عقد عمل احترافي وفق قانون العمل المصري رقم 12 لسنة 2003",
+    desc: "عقد عمل احترافي وفق قانون العمل المصري رقم 14 لسنة 2025",
     icon: Briefcase,
     color: "text-blue-400",
     bg: "bg-blue-500/10 border-blue-500/30",
