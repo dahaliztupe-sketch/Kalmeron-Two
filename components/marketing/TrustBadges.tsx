@@ -15,8 +15,8 @@ const BADGES = [
   },
   {
     icon: ShieldCheck,
-    title: "تشفير في السكون",
-    subtitle: "افتراضي لدى مزوّد السحابة (Google Cloud)",
+    title: "تشفير عند التخزين",
+    subtitle: "يوفّره Google Cloud؛ لم نتحقق منه بتدقيق مستقل",
   },
   {
     icon: FileCheck2,
