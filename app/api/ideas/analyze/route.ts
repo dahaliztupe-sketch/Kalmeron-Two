@@ -117,9 +117,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'ideaDesc is required' }, { status: 400 });
     }
 
+    let guestFailReason = '';
     if (body.format === 'plan' && isGuest) {
       // Smaller shape first for guests: easier to satisfy, same honesty fields.
       let feedback = '';
+      // Why the structured path gave up, carried into the degraded response so the
+      // failure can be diagnosed from outside: the three causes need different fixes
+      // and look identical to a caller.
+      let failReason = '';
       // First attempt constrains the output with a JSON Schema. If the API rejects
       // the schema (an older model id, a shape it will not take), the retry runs
       // without it rather than losing the call.
@@ -140,6 +145,7 @@ export async function POST(request: NextRequest) {
             parsedJson = extractJson(raw);
           } catch {
             // Unparseable text is a retry, not a dead end: the call itself worked.
+            failReason = `not_json:${raw.slice(0, 1) === '{' ? 'brace_unclosed' : 'prose'}`;
             logger.warn({ event: 'ideas_compact_plan_not_json', attempt }, 'ideas_compact_plan_not_json');
             feedback = '\n\nThe previous answer was not valid JSON. Return only one JSON object with the exact keys, double-quoted, no text outside it.';
             continue;
@@ -155,12 +161,14 @@ export async function POST(request: NextRequest) {
               verification: verificationLinks(plan.toVerify),
             });
           }
+          failReason = `shape:${compact.error.issues[0]?.path?.join('.') ?? ''}:${compact.error.issues[0]?.message ?? ''}`;
           logger.warn(
             { event: 'ideas_compact_plan_parse_failed', attempt, issues: compact.error.issues.slice(0, 5) },
             'ideas_compact_plan_parse_failed',
           );
           feedback = '\n\nThe previous answer was not valid JSON for the required shape. Return only one JSON object with the exact keys, double-quoted, no text outside it.';
         } catch (err) {
+          failReason = `call:${useSchema ? 'schema' : 'plain'}:${String((err as Error)?.message ?? err).slice(0, 100)}`;
           logger.warn(
             { err, event: 'ideas_compact_plan_call_failed', attempt, schema: useSchema },
             'ideas_compact_plan_call_failed',
@@ -173,7 +181,8 @@ export async function POST(request: NextRequest) {
           break;
         }
       }
-      logger.warn({ event: 'ideas_compact_plan_failed', fallback: 'prose' }, 'ideas_compact_plan_failed');
+      guestFailReason = failReason;
+      logger.warn({ event: 'ideas_compact_plan_failed', fallback: 'prose', failReason }, 'ideas_compact_plan_failed');
     }
 
     if (body.format === 'plan' && !isGuest) {
@@ -223,7 +232,13 @@ export async function POST(request: NextRequest) {
     // The structured plan did not survive parsing. Say so instead of letting the
     // prose read like the structured result: the prose has no basis labels and no
     // verification list, and a founder should not have to notice that themselves.
-    return NextResponse.json({ result: resultText, plan: null, degraded: 'plan_not_structured' });
+    return NextResponse.json({
+      result: resultText,
+      plan: null,
+      degraded: 'plan_not_structured',
+      // Diagnostic only, never rendered: which step of the structured path failed.
+      degradedReason: guestFailReason || undefined,
+    });
   } catch (error) {
     const { logger } = await import('@/src/lib/logger');
     logger.error({ err: error }, '[ideas/analyze] error');
