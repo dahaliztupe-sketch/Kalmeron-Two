@@ -9,6 +9,7 @@ import {
 import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/contexts/AuthContext";
+import { isRedirectedPath } from "@/src/lib/seo/redirected-paths";
 
 const INDUSTRIES = [
   "تقنية المعلومات والبرمجيات", "التجارة الإلكترونية", "الصحة والرعاية الطبية",
@@ -198,7 +199,7 @@ export default function CompetitorWatchPage() {
                   { href: "/ideas/analyze", label: "حلّل فكرتك", icon: Target, color: "border-cyan-500/20 hover:border-cyan-500/40 text-cyan-400" },
                   { href: "/customer-discovery", label: "اكتشف عملاءك", icon: Zap, color: "border-violet-500/20 hover:border-violet-500/40 text-violet-400" },
                   { href: "/ideas/canvas", label: "كانفاس الأعمال", icon: TrendingUp, color: "border-fuchsia-500/20 hover:border-fuchsia-500/40 text-fuchsia-400" },
-                ].map(({ href, label, icon: Icon, color }) => (
+                ].filter(({ href }) => !isRedirectedPath(href)).map(({ href, label, icon: Icon, color }) => (
                   <Link key={href} href={href}
                     className={`flex items-center gap-3 rounded-xl border bg-white/[0.03] p-3.5 transition-all ${color}`}>
                     <Icon className="w-4 h-4 shrink-0" />

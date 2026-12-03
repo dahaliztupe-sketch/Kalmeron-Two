@@ -192,7 +192,7 @@ export async function GET(req: NextRequest) {
       icon: "🚨",
       title: `${criticalAlerts.length} تنبيه حرج يحتاج اهتمامك`,
       detail: "اطّلع على التنبيهات الحرجة قبل بدء الأسبوع الجديد",
-      href: "/system-health",
+      href: "/admin",
       priority: "high",
     });
   }
@@ -201,7 +201,7 @@ export async function GET(req: NextRequest) {
       icon: "🎯",
       title: "أهدافك OKR تحتاج دفعة",
       detail: `أكملت ${okrCompletionRate}% فقط من أهداف الأسبوع — راجع الخطة`,
-      href: "/okr",
+      href: "/plan",
       priority: "medium",
     });
   }

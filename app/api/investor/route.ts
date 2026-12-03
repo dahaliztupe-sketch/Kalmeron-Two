@@ -54,14 +54,14 @@ const DEMO_AGENTS = [
   { slug: 'plan-builder',        displayNameAr: 'بانٍ خطط العمل',     pitchAr: 'يولّد خطة عمل كاملة مخصصة للسوق العربي',   readiness: 'ready', order: 2, href: '/chat' },
   { slug: 'mistake-shield',      displayNameAr: 'درع الأخطاء القاتلة', pitchAr: 'يكشف الأخطاء القاتلة الشائعة قبل وقوعها', readiness: 'ready', order: 3, href: '/chat' },
   { slug: 'opportunity-radar',   displayNameAr: 'رادار الفرص',         pitchAr: 'يرصد فرص التمويل والفعاليات في MENA',       readiness: 'ready', order: 4, href: '/opportunities' },
-  { slug: 'cfo-agent',           displayNameAr: 'المستشار المالي',     pitchAr: 'تحليل مالي عميق مع نموذج EgyptCalc',       readiness: 'ready', order: 5, href: '/cash-runway' },
-  { slug: 'market-lab',          displayNameAr: 'مختبر السوق',         pitchAr: 'اختبر فرضياتك مع شخصيات عملاء افتراضية',  readiness: 'ready', order: 6, href: '/market-lab' },
+  { slug: 'cfo-agent',           displayNameAr: 'المستشار المالي',     pitchAr: 'تحليل مالي عميق مع نموذج EgyptCalc',       readiness: 'ready', order: 5, href: '/free-tools/cash-runway' },
+  { slug: 'market-lab',          displayNameAr: 'مختبر السوق',         pitchAr: 'اختبر فرضياتك مع شخصيات عملاء افتراضية',  readiness: 'ready', order: 6, href: '/ideas/analyze' },
   { slug: 'legal-guide',         displayNameAr: 'المستشار القانوني',   pitchAr: 'قانون الشركات المصري وعقود المؤسسين',      readiness: 'ready', order: 7, href: '/chat' },
-  { slug: 'brand-voice',         displayNameAr: 'صوت العلامة التجارية','pitchAr': 'يبني هوية صوتية متسقة عبر القنوات',      readiness: 'ready', order: 8, href: '/brand-voice' },
-  { slug: 'daily-brief',         displayNameAr: 'إيجاز الصباح',       pitchAr: 'تقرير يومي ذكي في 5 دقائق',                readiness: 'ready', order: 9, href: '/daily-brief' },
-  { slug: 'okr-agent',           displayNameAr: 'مدير OKR',            pitchAr: 'يولّد أهداف أسبوعية قابلة للقياس',         readiness: 'ready', order: 10, href: '/okr' },
+  { slug: 'brand-voice',         displayNameAr: 'صوت العلامة التجارية','pitchAr': 'يبني هوية صوتية متسقة عبر القنوات',      readiness: 'ready', order: 8, href: '/chat' },
+  { slug: 'daily-brief',         displayNameAr: 'إيجاز الصباح',       pitchAr: 'تقرير يومي ذكي في 5 دقائق',                readiness: 'ready', order: 9, href: '/chat' },
+  { slug: 'okr-agent',           displayNameAr: 'مدير OKR',            pitchAr: 'يولّد أهداف أسبوعية قابلة للقياس',         readiness: 'ready', order: 10, href: '/plan' },
   { slug: 'company-builder',     displayNameAr: 'محاكي الشركات',       pitchAr: 'يبني شركة افتراضية كاملة بوكلاء متخصصين', readiness: 'ready', order: 11, href: '/company-builder' },
-  { slug: 'launchpad',           displayNameAr: 'منصة الإطلاق',        pitchAr: 'تحوّل الفكرة إلى خطة إطلاق كاملة',         readiness: 'ready', order: 12, href: '/launchpad' },
+  { slug: 'launchpad',           displayNameAr: 'منصة الإطلاق',        pitchAr: 'تحوّل الفكرة إلى خطة إطلاق كاملة',         readiness: 'ready', order: 12, href: '/company-builder' },
 ];
 
 const SIDECARS = [

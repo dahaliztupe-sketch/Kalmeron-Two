@@ -10,6 +10,7 @@ import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/contexts/AuthContext";
 import ReactMarkdown from "react-markdown";
+import { isRedirectedPath } from "@/src/lib/seo/redirected-paths";
 
 const SECTORS = [
   "SaaS / برمجيات", "تجارة إلكترونية", "Fintech / مالية", "EdTech / تعليم",
@@ -193,7 +194,7 @@ export default function BenchmarkingPage() {
               { href: "/financial-model", label: "النموذج المالي", icon: "📈" },
               { href: "/cash-runway", label: "المدرج المالي", icon: "🛫" },
               { href: "/growth-lab", label: "مختبر النمو", icon: "🚀" },
-            ].map(({ href, label, icon }) => (
+            ].filter(({ href }) => !isRedirectedPath(href)).map(({ href, label, icon }) => (
               <Link key={href} href={href}
                 className="bg-slate-800/40 border border-slate-700/30 hover:border-slate-600/50 rounded-xl p-4 text-center transition-all group">
                 <div className="text-2xl mb-1">{icon}</div>

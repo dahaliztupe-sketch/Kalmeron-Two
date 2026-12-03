@@ -27,6 +27,7 @@ import { AIAdoptionScore } from "@/src/components/dashboard/AIAdoptionScore";
 import { KalmeronAreaChart } from "@/src/components/charts";
 import Link from "next/link";
 import { cn } from "@/src/lib/utils";
+import { isRedirectedPath } from "@/src/lib/seo/redirected-paths";
 
 const STAGE_KEY_MAP: Record<string, string> = {
   idea: "idea",
@@ -637,7 +638,7 @@ export default function DashboardPage() {
                     { href: "/market-intelligence", label: "استخبارات السوق", desc: "تحليل السوق المصري والعربي", color: "from-cyan-500/10 to-teal-500/5 border-cyan-500/20", icon: "🌍" },
                     { href: "/email-ai", label: "كاتب البريد الذكي", desc: "Cold outreach + متابعة + عروض", color: "from-purple-500/10 to-indigo-500/5 border-purple-500/20", icon: "📧" },
                     { href: "/sales-coach", label: "مدرّب المبيعات", desc: "سكريبتات + اعتراضات + إغلاق", color: "from-green-500/10 to-emerald-500/5 border-green-500/20", icon: "💼" },
-                  ].map(({ href, label, desc, color, icon }) => (
+                  ].filter(({ href }) => !isRedirectedPath(href)).map(({ href, label, desc, color, icon }) => (
                     <Link key={href} href={href} className={`group relative overflow-hidden rounded-2xl border bg-gradient-to-br ${color} p-4 hover:scale-[1.02] transition-all`}>
                       <div className="text-2xl mb-2">{icon}</div>
                       <div className="text-xs font-bold text-white mb-0.5">{label}</div>
@@ -676,16 +677,18 @@ export default function DashboardPage() {
                   </div>
                   <ArrowLeft className="w-4 h-4 text-neutral-400 group-hover:text-white transition-colors flex-shrink-0" />
                 </Link>
-                <Link href="/brand-voice" className="group glass-panel rounded-2xl p-5 hover:border-pink-500/30 transition-all flex items-center gap-4">
-                  <div className="w-10 h-10 rounded-xl bg-pink-500/10 border border-pink-500/25 flex items-center justify-center flex-shrink-0">
-                    <Mic className="w-5 h-5 text-pink-400" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-bold text-white">{tDiscover("brandVoice.title")}</div>
-                    <div className="text-xs text-neutral-400 mt-0.5">{tDiscover("brandVoice.desc")}</div>
-                  </div>
-                  <ArrowLeft className="w-4 h-4 text-neutral-400 group-hover:text-white transition-colors flex-shrink-0" />
-                </Link>
+                {!isRedirectedPath("/brand-voice") && (
+<Link href="/brand-voice" className="group glass-panel rounded-2xl p-5 hover:border-pink-500/30 transition-all flex items-center gap-4">
+                                  <div className="w-10 h-10 rounded-xl bg-pink-500/10 border border-pink-500/25 flex items-center justify-center flex-shrink-0">
+                                    <Mic className="w-5 h-5 text-pink-400" />
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <div className="text-sm font-bold text-white">{tDiscover("brandVoice.title")}</div>
+                                    <div className="text-xs text-neutral-400 mt-0.5">{tDiscover("brandVoice.desc")}</div>
+                                  </div>
+                                  <ArrowLeft className="w-4 h-4 text-neutral-400 group-hover:text-white transition-colors flex-shrink-0" />
+                                </Link>
+                )}
               </div>
               </ErrorBoundary>
             </motion.div>

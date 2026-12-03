@@ -16,7 +16,7 @@ const GOAL_META: Record<string, {
   cta: string;
 }> = {
   idea_analysis:  { label: "تحليل الفكرة",          icon: Brain,        href: "/ideas/analyze",        color: "cyan",    cta: "ابدأ التحليل" },
-  business_plan:  { label: "خطة عمل للمستثمر",       icon: Briefcase,    href: "/workflows-runner",     color: "indigo",  cta: "ابنِ خطتك" },
+  business_plan:  { label: "خطة عمل للمستثمر",       icon: Briefcase,    href: "/plan",     color: "indigo",  cta: "ابنِ خطتك" },
   market_research:{ label: "بحث سوقي",              icon: FlaskConical,  href: "/ideas/analyze",        color: "fuchsia", cta: "استكشف السوق" },
   legal:          { label: "تأسيس قانوني",           icon: Scale,         href: "/chat?q=ما+وثائق+التأسيس", color: "amber", cta: "استشر المحامي" },
   funding:        { label: "إيجاد تمويل",            icon: Radar,         href: "/opportunities",        color: "emerald", cta: "اكتشف الفرص" },

@@ -18,7 +18,7 @@ describe("formatRunwayEmail", () => {
     // 60k / 30k = 2 months
     expect(out.subject).toMatch(/شهر|mo|2/);
     expect(out.text).toContain("أهلاً أحمد");
-    expect(out.text).toContain("https://kalmeron-two.vercel.app/cash-runway");
+    expect(out.text).toContain("https://kalmeron-two.vercel.app/free-tools/cash-runway");
   });
 
   it("uses neutral greeting when name is missing", () => {
@@ -47,7 +47,7 @@ describe("formatRunwayEmail", () => {
     });
     expect(out.html).toContain('dir="rtl"');
     expect(out.html).toContain(`افتح لوحة ${BRAND.nameAr}`);
-    expect(out.html).toMatch(/href="https:\/\/kalmeron-two\.vercel\.app\/cash-runway"/);
+    expect(out.html).toMatch(/href="https:\/\/kalmeron-two\.vercel\.app\/free-tools\/cash-runway"/);
   });
 
   it("emits the user's threshold inside the message body", () => {

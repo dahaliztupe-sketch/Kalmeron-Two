@@ -37,8 +37,8 @@ const DIM_HREFS: Record<string, string> = {
   profile: "/settings",
   activity: "/chat",
   businessPlan: "/chat?q=" + encodeURIComponent("ساعدني في بناء خطة عمل احترافية"),
-  finance: "/cash-runway",
-  okrs: "/okr",
+  finance: "/free-tools/cash-runway",
+  okrs: "/plan",
 };
 
 function getScoreLabel(score: number) {

@@ -130,7 +130,7 @@ const GOAL_MISSIONS: Record<string, GoalMissionBase> = {
     title: "استكشف سوقك",
     description: "تحليل عميق للسوق والمنافسين وحجم الفرصة المتاحة لمشروعك.",
     primaryLabel: "افتح مختبر السوق",
-    baseHref: "/market-lab",
+    baseHref: "/ideas/analyze",
     chatPromptByStage: {
       idea:       "أحتاج بحثاً سوقياً شاملاً لفكرة مشروعي: حجم السوق، الجمهور المستهدف، والمنافسون في مصر",
       validation: "حلّل منافسيّ وأعطني خريطة وضعي التنافسي مقارنةً بالبدائل المتاحة في السوق",

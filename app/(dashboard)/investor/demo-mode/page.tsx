@@ -293,7 +293,7 @@ export default function DemoModePage() {
               { label: "فحص جاهزية الخدمات والمتغيّرات", href: "/investor/health" },
               { label: "مراجعة نبضة المنصّة (المؤشّرات)", href: "/investor" },
               { label: "تجربة المسار الموصى به من بدايته إلى نهايته", href: "/chat" },
-              { label: "إعداد حساب نموذجي ببيانات شركة واقعية", href: "/brand-voice" },
+              { label: "إعداد حساب نموذجي ببيانات شركة واقعية", href: "/chat" },
               { label: "تجهيز بصفحة عرض المستثمر التفاعلية", href: "/investor-deck" },
             ].map((s, i) => (
               <li

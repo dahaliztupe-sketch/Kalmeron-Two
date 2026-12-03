@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/src/lib/utils";
+import { isRedirectedPath } from "@/src/lib/seo/redirected-paths";
 
 interface OpsFeed {
   summary?: { pending?: number; executed?: number; failed?: number };
@@ -27,7 +28,8 @@ interface Brief {
   signals?: { pendingApprovals: number; actionsLast24h: number; activeRecipes: number; topPriority?: string };
 }
 
-const METRIC_CARDS = (pending: number, executed: number, recipesLen: number, briefReady: boolean, briefLoading: boolean) => [
+const METRIC_CARDS = (pending: number, executed: number, recipesLen: number, briefReady: boolean, briefLoading: boolean) => ([
+  // Cards whose route is redirected away are hidden instead of shown as dead links.
   {
     href: "/operations",
     label: "بانتظار موافقتك",
@@ -77,7 +79,7 @@ const METRIC_CARDS = (pending: number, executed: number, recipesLen: number, bri
     textColor: "text-cyan-200",
     valueColor: "text-cyan-100",
   },
-];
+]).filter((c) => !isRedirectedPath(c.href));
 
 export function SmartHubSection() {
   const { user } = useAuth();
