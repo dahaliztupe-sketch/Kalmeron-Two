@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { parseValidatedPlan, planToMarkdown, extractJson } from "@/src/lib/plan/validated-plan";
+import {
+  parseValidatedPlan,
+  planToMarkdown,
+  extractJson,
+  compactToPlan,
+  ValidatedPlanSchema,
+} from "@/src/lib/plan/validated-plan";
 
 const good = {
   idea: "تطبيق لتوصيل الأدوية",
@@ -68,5 +74,22 @@ describe("validated plan evidence fields", () => {
       expect(md).toContain("تأكد من ترخيص الصيدليات");
       expect(md).toContain("وجهة: تطبيق قائم (يحتاج تحقق)");
     }
+  });
+
+  it("maps a compact plan into something the full schema accepts", () => {
+    // Regression: compactToPlan() left targetCustomer empty while the full
+    // schema required at least one character, so every guest plan failed
+    // server-side validation and /api/company/role answered 400.
+    const plan = compactToPlan(
+      {
+        verdict: "refine",
+        verdictReason: "تحتاج تحققاً من الطلب قبل البناء.",
+        risks: [{ text: "لا يوجد دليل على الطلب", basis: "needs_check" }],
+        toVerify: ["هل يدفع التجار مقدماً؟"],
+        nextSteps: [{ action: "اعمل 20 مقابلة عميل", days: 14 }],
+      },
+      "فكرة",
+    );
+    expect(ValidatedPlanSchema.safeParse(plan).success).toBe(true);
   });
 });

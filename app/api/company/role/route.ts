@@ -64,6 +64,10 @@ export async function POST(req: NextRequest) {
   }
 
   const brief = briefFromPlan(parsed.data.plan, parsed.data.constraints ?? {}, parsed.data.intake ?? {});
+  // The model call can fail for reasons the caller cannot see (a model id the API
+  // does not serve, a bad request). Keep the reason so the 502 says which, instead
+  // of a bare "model_error" that needs a log hunt to explain.
+  let modelError = '';
   const generate: Generate = async (system, prompt) => {
     try {
       const r = await ai.models.generateContent({
@@ -73,6 +77,7 @@ export async function POST(req: NextRequest) {
       });
       return r.text || "";
     } catch (err) {
+      modelError = `${(err as Error)?.name ?? 'Error'}: ${String((err as Error)?.message ?? err).slice(0, 160)}`;
       // Log the cause (no keys or prompts) so a failing model call can be diagnosed from runtime logs.
       logger.warn(
         { event: "company_role_model_call_failed", role: parsed.data.role, name: (err as Error)?.name, message: String((err as Error)?.message ?? "").slice(0, 300) },
@@ -87,7 +92,10 @@ export async function POST(req: NextRequest) {
     const run = await runRole(spec as never, brief, generate, 2, ctx.block, ROLE_TIME_BUDGET_MS);
     if (!run.ok) {
       logger.warn({ event: "company_role_failed", role: parsed.data.role, error: run.error }, "company_role_failed");
-      return NextResponse.json({ error: run.error, issues: run.issues }, { status: run.error === "time_budget" ? 504 : 502 });
+      return NextResponse.json(
+        { error: run.error, issues: run.issues, reason: run.error === "model_error" ? modelError || "unknown" : undefined },
+        { status: run.error === "time_budget" ? 504 : 502 },
+      );
     }
     return NextResponse.json({ role: spec.id, titleAr: spec.titleAr, output: run.output, issues: run.issues, quality: run.quality, outOfScope: spec.outOfScope });
   } catch (err) {
