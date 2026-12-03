@@ -15,7 +15,6 @@ export const REDIRECTED_PATHS: readonly string[] = [
   '/compare',
   '/contract-review',
   '/crews',
-  '/customer-discovery',
   '/daily-brief',
   '/decision-journal',
   '/departments',
