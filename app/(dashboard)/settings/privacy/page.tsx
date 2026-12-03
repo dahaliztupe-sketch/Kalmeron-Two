@@ -99,14 +99,26 @@ export default function PrivacyPage() {
   }
 
   async function deleteAccount() {
-    if (!confirm("سيُسجَّل طلب حذف حسابك. لا توجد مهمة آلية تنفّذه بعد، فالتنفيذ يدوي. هل أنت متأكد؟")) return;
+    // Say exactly what the endpoint does. The old text described a recorded
+    // request with a manual follow-up; the endpoint it calls erases the data
+    // immediately, and the difference matters before someone taps confirm.
+    const ok = confirm(
+      "هيتحذف فورًا: كل بياناتك في المنصة (المحادثات، الخطط، الأفكار، الذاكرة، مساحة الشركة). " +
+        "اللي مش هيتحذف: حساب الدخول نفسه، وسجل الموافقات وسجلات الأمان (بتتحفظ كسجلات قانونية). " +
+        "الحذف مش قابل للتراجع. نكمل؟",
+    );
+    if (!ok) return;
     setDeleting(true);
     try {
-      const r = await apiJson<{ scheduledFor: string }>("/api/account/delete", {
-        method: "POST",
-        body: JSON.stringify({ confirm: true }),
-      });
-      toast.success(`تم الجدولة حتى ${new Date(r.scheduledFor).toLocaleDateString("ar")}`);
+      const r = await apiJson<{ success: boolean; complete: boolean; message: string }>(
+        "/api/account/delete",
+        { method: "POST", body: JSON.stringify({ confirm: true }) },
+      );
+      // The endpoint reports what it actually removed. The page used to expect a
+      // `scheduledFor` date it never sent, so it toasted "Invalid Date" and hid
+      // the one thing the user needs to read.
+      if (r.complete) toast.success(r.message);
+      else toast.error(r.message);
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : "فشل حذف الحساب");
     } finally {
