@@ -93,6 +93,13 @@ interface AuthContextType {
    * Defaults to `true` (persistent across browser restarts).
    */
   signInWithGoogle: (remember?: boolean) => Promise<void>;
+  /**
+   * Sign in with a full-page redirect instead of a popup. Some browsers and
+   * in-app webviews open the popup but never hand the credential back, which
+   * leaves the visitor on the login page with nothing to click. This is the
+   * manual escape hatch for that case.
+   */
+  signInWithRedirectFlow: (remember?: boolean) => Promise<void>;
   signOut: () => Promise<void>;
   refreshDBUser: () => Promise<void>;
   mergeDBUser: (patch: Partial<DBUser>) => void;
@@ -151,6 +158,7 @@ function MockAuthProvider({ children }: { children: React.ReactNode }) {
     loading: false,
     dbUserLoading: false,
     signInWithGoogle: async () => {},
+    signInWithRedirectFlow: async () => {},
     signOut: async () => {},
     refreshDBUser: async () => {},
     mergeDBUser: () => {},
@@ -362,6 +370,23 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const signInWithRedirectFlow = async (remember: boolean = true) => {
+    if (!FIREBASE_READY) return;
+    try {
+      await setPersistence(
+        auth,
+        remember ? browserLocalPersistence : browserSessionPersistence
+      );
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(REMEMBER_KEY, remember ? "1" : "0");
+      }
+    } catch (persistErr) {
+      console.warn("Failed to set auth persistence:", persistErr);
+    }
+    // The page reloads; getRedirectResult() above completes the sign-in on return.
+    await signInWithRedirect(auth, googleProvider);
+  };
+
   const signOut = async () => {
     if (!FIREBASE_READY) {
       setUser(null);
@@ -400,7 +425,8 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, dbUser, loading, dbUserLoading, signInWithGoogle, signOut, refreshDBUser, mergeDBUser }}>
+    <AuthContext.Provider value={{ user, dbUser, loading, dbUserLoading, signInWithGoogle,
+      signInWithRedirectFlow, signOut, refreshDBUser, mergeDBUser }}>
       {children}
     </AuthContext.Provider>
   );
