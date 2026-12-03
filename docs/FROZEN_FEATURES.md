@@ -33,7 +33,6 @@ route. Checked against the tree on 2026-12-03.
 | `/cap-table` | 533 | `/api/cap-table`, `/api/cap-table/save` |
 | `/contract-review` | 514 | `/api/contract-review`, `/api/extract-pdf` |
 | `/whatsapp-agent` | 446 | `/api/whatsapp/conversations`, `/api/whatsapp/register-phone` |
-| `/brand-voice` | 394 | `/api/brand-book`, `/api/brand-voice` |
 | `/hr-ai` | 314 | `/api/extract-pdf`, `/api/hr-ai` |
 | `/term-sheet-analyzer` | 310 | `/api/extract-pdf`, `/api/term-sheet-analyzer` |
 | `/legal-ai` | 308 | `/api/legal-ai` |
@@ -56,6 +55,7 @@ route. Checked against the tree on 2026-12-03.
 | `/growth-lab` | 2026-12-03 | Page and API read: guest 3/min, user 15/min, xss-sanitised, no numeric claims. Subtitle now says the growth strategies are model suggestions that need testing and measurement before a founder relies on them. |
 | `/customer-discovery` | 2026-12-03 | Page and API read: guest 3/min, user 10/min. Dropped an unsourced «٩٠٪ من الستارت أبس تفشل» line; the subtitle now says building something nobody wants is the most repeated reason startups fail, with no invented number, and that the output is an AI draft rather than interview results. |
 | `/arabic-templates` | 2026-12-03 | Page and API read: guest 3/min, user 15/min. It generates Arabic legal and commercial documents and had no legal disclaimer anywhere; the subtitle promised "نماذج احترافية جاهزة" with no review warning. Before restoring, the subtitle (Arabic and English) now says these are drafts, not legal advice, to be reviewed with a lawyer before use or signature. |
+| `/brand-voice` | 2026-12-03 | Page and API read. It claimed «سيطبّقها كل مساعد تلقائياً على كل مخرجاته» — that every assistant applies the brand voice to all its output. Nothing reads `users/{uid}/settings/brand_voice` except this page and the investor demo seeder, so the claim was false; the page now says the voice is saved as a brand file you download, and that automatic injection into assistant output is not wired yet. |
 Restoring any row above is the two steps under "How to restore one", not a
 rewrite. What each one still needs is a read-through for output quality and
 honest copy before it faces a user — the reason they were frozen in the first
