@@ -28,7 +28,6 @@ const ALLOWED_FILES = new Set([
   // to "مساعد" — a brand decision documented in copy guidelines.
   'app/ai-experts/page.tsx',
   'app/ai-experts/[slug]/page.tsx',
-  'app/(dashboard)/experts/page.tsx',
 ]);
 const SKIP_DIRS = new Set(['node_modules', '.next', 'dist', 'build', '.local']);
 /** Generic English words that overlap with JS identifiers, Tailwind classes,
