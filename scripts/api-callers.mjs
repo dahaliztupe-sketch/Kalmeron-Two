@@ -37,7 +37,9 @@ async function walk(dir, out = []) {
 
 async function routes(dir, out = []) {
   const entries = await readdir(dir, { withFileTypes: true });
-  if (entries.some((e) => e.isFile() && e.name === "route.ts")) {
+  // Next serves both route.ts and route.tsx. Only looking for .ts hid
+  // app/api/og, so that route could never appear in this inventory at all.
+  if (entries.some((e) => e.isFile() && (e.name === "route.ts" || e.name === "route.tsx"))) {
     out.push("/" + path.relative(path.join(ROOT, "app"), dir).split(path.sep).join("/"));
   }
   for (const e of entries) {
