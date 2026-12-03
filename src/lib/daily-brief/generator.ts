@@ -32,24 +32,14 @@ export interface DailyBrief {
   };
 }
 
+// Honest fallback: when LLM generation fails we must NOT invent business
+// metrics (sales drops, supplier names, amounts) and present them as the
+// user's real data. A single generic block says the brief is unavailable.
 const STUB_LIBRARY: BriefBlock[][] = [
   [
-    { type: 'anomaly', title: 'مبيعات الأمس انخفضت 12 % عن متوسط الأسبوع',
-      body: 'الانخفاض مركّز في فئة المنتج "B" — بقية الفئات مستقرة. السبب الأرجح: تأخّر شحنة المورد X.' },
-    { type: 'decision', title: 'حدّد بديلاً مؤقتاً للمورد X خلال 24 ساعة',
-      body: 'المورد Y لديه نفس العنصر بسعر أعلى 6 % لكنه يضمن توصيل خلال 36 ساعة.' },
-    { type: 'message', title: 'رسالة جاهزة للمورد Y',
-      body: 'السلام عليكم، نحتاج 200 وحدة من المنتج B خلال 36 ساعة. السعر مقبول. هل يمكن التأكيد قبل 4 عصراً اليوم؟ شكراً.',
-      ctaLabel: 'افتح المحادثة لتحرير الرسالة' },
-  ],
-  [
-    { type: 'anomaly', title: 'تذاكر الدعم ارتفعت 28 % خلال 48 ساعة',
-      body: 'معظم التذاكر الجديدة عن "مشكلة تحميل صفحة المنتج" على المتصفحات القديمة.' },
-    { type: 'decision', title: 'انشر إعلاناً مؤقتاً + أصلح خلال 72 ساعة',
-      body: 'شريط أعلى الموقع يطلب من المستخدمين تحديث المتصفح، مع تكليف مهندس بمراجعة polyfills.' },
-    { type: 'message', title: 'إعلان مقترح للمستخدمين',
-      body: 'نلاحظ أن بعض العملاء يواجهون مشكلة في التحميل بمتصفحات قديمة. نُصلح الأمر خلال 3 أيام. شكراً لصبركم.',
-      ctaLabel: 'استخدم الإعلان كما هو' },
+    { type: 'message', title: 'تعذّر توليد إيجاز اليوم',
+      body: 'لم نتمكن من توليد إيجاز مخصص من بياناتك الآن. ابدأ محادثة مع مساعدك مباشرة، أو أعد المحاولة لاحقاً.',
+      ctaLabel: 'افتح المحادثة' },
   ],
 ];
 
