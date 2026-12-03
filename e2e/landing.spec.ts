@@ -1,13 +1,13 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Landing & SEO', () => {
-  test('homepage shows hero, CTA, and 16-agent showcase', async ({ page }) => {
+  test('homepage shows hero and a clear primary CTA', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByText(/كلميرون|Kalmeron/i).first()).toBeVisible();
     // Should have a clear primary CTA above the fold.
-    const cta = page.getByRole('link', { name: /ابدأ مجاناً|ابدأ الآن|انضم|Sign up/i }).first();
+    const cta = page.getByRole('link', { name: /ابدأ الآن|انضم|Sign up/i }).first();
     await expect(cta).toBeVisible();
-    // 7-department block.
+    // A department-style grid still names the business areas it covers.
     await expect(page.getByText(/استراتيجية|تمويل|قانوني|تسويق/i).first()).toBeVisible();
   });
 

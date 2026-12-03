@@ -3,7 +3,7 @@ import PageClient from "./_page-client";
 
 export const metadata: Metadata = {
   title: "الوكلاء الذكيون",
-  description: "استكشف ٥٧ مساعداً ذكياً متخصّصاً للأعمال عبر ٧ أقسام",
+  description: "الوكلاء المتخصّصون المتاحون في كلميرون، بأدوارهم ونطاق عملهم",
 };
 
 export default function Page() {
