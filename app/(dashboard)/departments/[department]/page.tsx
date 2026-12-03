@@ -9,6 +9,7 @@ import Link from "next/link";
 import { cn } from "@/src/lib/utils";
 import { ENTERPRISE_DEPARTMENTS, ENTERPRISE_EXECUTIVES } from "@/src/ai/organization/enterprise/hierarchy";
 import { AgentRegistry } from "@/src/ai/agents/registry";
+import { connectorNames, type ConnectorId } from "@/src/lib/integrations/catalog";
 
 const DEPARTMENTS = {
   marketing: {
@@ -21,7 +22,7 @@ const DEPARTMENTS = {
       { icon: "🎯", title: "تعريف العميل المثالي (ICP)", desc: "يبني بروفايل دقيق لعميلك المثالي من بيانات السوق المصري والخليجي.", prompt: "حلّل وعرّف العميل المثالي لشركتي" },
       { icon: "📝", title: "محتوى يولّد عملاء", desc: "يكتب مقالات، منشورات، وسكريبتات فيديو تحوّل الزوار لعملاء.", prompt: "اكتب محتوى تسويقي لمنتجي يولّد عملاء جدد" },
     ],
-    integrations: ["Meta Ads", "Google Analytics", "LinkedIn"],
+    connectors: ["google-ads", "meta-ads", "tiktok-ads", "web-search"] as ConnectorId[],
   },
   sales: {
     name: "المبيعات",
@@ -33,7 +34,7 @@ const DEPARTMENTS = {
       { icon: "💼", title: "عرض تقديمي للعميل", desc: "يبني Pitch Deck مخصّصاً لكل عميل محتمل بدراسة احتياجاته مسبقاً.", prompt: "ساعدني في بناء عرض تقديمي بيعي لعميل محتمل" },
       { icon: "🔍", title: "تأهيل وفلترة الليدز", desc: "يصمّم معايير BANT مخصصة ويصنّف الليدز حسب الأولوية.", prompt: "ساعدني في تأهيل وترتيب الليدز حسب الأولوية" },
     ],
-    integrations: ["HubSpot", "Google Sheets", "WhatsApp Business"],
+    connectors: ["web-search", "omnichannel"] as ConnectorId[],
   },
   operations: {
     name: "العمليات",
@@ -45,7 +46,7 @@ const DEPARTMENTS = {
       { icon: "⚙️", title: "تصميم عمليات الشركة", desc: "يوثّق ويحسّن الإجراءات التشغيلية ويقترح أدوات للأتمتة.", prompt: "ساعدني في تصميم وتوثيق العمليات التشغيلية" },
       { icon: "🧪", title: "خطة اختبار MVP", desc: "يصمّم خطة اختبار شاملة وأسئلة Validation للمستخدمين الأوائل.", prompt: "ساعدني في وضع خطة اختبار لـ MVP الخاص بي" },
     ],
-    integrations: ["Notion", "Jira", "GitHub"],
+    connectors: ["web-search", "omnichannel"] as ConnectorId[],
   },
   finance: {
     name: "المالية",
@@ -57,7 +58,7 @@ const DEPARTMENTS = {
       { icon: "💰", title: "تقييم شركتك الناشئة", desc: "يحسب Valuation بـ ٣ طرق (DCF, Comparables, Berkus) ويبرر الرقم.", prompt: "ساعدني في تقييم شركتي الناشئة" },
       { icon: "📋", title: "Term Sheet Analysis", desc: "يشرح بنود Term Sheet بالعربية ويحدّد البنود القابلة للتفاوض.", prompt: "فسّر لي هذا الـ Term Sheet وما يجب التفاوض عليه" },
     ],
-    integrations: ["QuickBooks", "Excel", "Fawry"],
+    connectors: ["omnichannel"] as ConnectorId[],
   },
   hr: {
     name: "الموارد البشرية",
@@ -69,7 +70,7 @@ const DEPARTMENTS = {
       { icon: "🏢", title: "هيكل تنظيمي للمرحلة القادمة", desc: "يقترح الهيكل المناسب لمرحلة نموّك مع خطة التوظيف.", prompt: "ساعدني في تصميم الهيكل التنظيمي لشركتي" },
       { icon: "✨", title: "ثقافة وقيم الشركة", desc: "يصيغ القيم الجوهرية والثقافة بطريقة قابلة للتطبيق لا للاقتباس.", prompt: "ساعدني في صياغة قيم وثقافة شركتي" },
     ],
-    integrations: ["Bayt.com", "LinkedIn Jobs", "Slack"],
+    connectors: ["omnichannel", "web-search"] as ConnectorId[],
   },
   support: {
     name: "خدمة العملاء",
@@ -81,7 +82,7 @@ const DEPARTMENTS = {
       { icon: "💬", title: "ردود جاهزة للشكاوى", desc: "يكتب مكتبة ردود احترافية للحالات الأكثر شيوعاً بنبرة إيجابية.", prompt: "اكتب لي ردوداً جاهزة للشكاوى الشائعة" },
       { icon: "📈", title: "مقاييس رضا العملاء", desc: "يصمّم نظام CSAT/NPS مناسب لحجم شركتك ويفسّر النتائج.", prompt: "ساعدني في قياس وتحليل رضا عملائي" },
     ],
-    integrations: ["Zendesk", "WhatsApp Business", "Freshdesk"],
+    connectors: ["omnichannel", "web-search"] as ConnectorId[],
   },
   legal: {
     name: "القانونية",
@@ -93,7 +94,7 @@ const DEPARTMENTS = {
       { icon: "📜", title: "مراجعة عقد تجاري", desc: "يحلّل العقد، يستخرج البنود الخطرة، ويقترح تعديلات.", prompt: "راجع هذا العقد واستخرج البنود الخطرة" },
       { icon: "🔒", title: "الامتثال لقانون ١٥١", desc: "يحدّد متطلبات حماية البيانات الواجبة على شركتك في مصر.", prompt: "ما متطلبات الامتثال لقانون ١٥١ لشركتي؟" },
     ],
-    integrations: ["قانون ١٥١", "PDPL", "حماية الملكية الفكرية"],
+    connectors: ["docusign", "web-search"] as ConnectorId[],
   },
   technology: {
     name: "التقنية",
@@ -105,7 +106,7 @@ const DEPARTMENTS = {
       { icon: "🚀", title: "خطة إطلاق تقنية", desc: "يحدّد ما يُبنى أولاً، وما يُشترى جاهزاً، وما يُؤجل.", prompt: "ساعدني في وضع خطة إطلاق تقنية لنسخة MVP" },
       { icon: "🔍", title: "مراجعة جودة", desc: "يراجع قراراتك التقنية ويشير إلى المخاطر قبل أن تكلّفك وقتاً.", prompt: "راجع قراري التقني ده وقول لي المخاطر" },
     ],
-    integrations: ["GitHub", "Vercel", "Firebase"],
+    connectors: ["web-search"] as ConnectorId[],
   },
   strategy: {
     name: "الاستراتيجية",
@@ -116,7 +117,7 @@ const DEPARTMENTS = {
       { icon: "🧭", title: "تحديد الوجهة", desc: "يوضح ما تسعى إليه الشركة في ١٢ شهراً وما لن تفعله.", prompt: "ساعدني في تحديد وجهة شركتي للسنة القادمة" },
       { icon: "🎯", title: "أولويات الربع", desc: "يحوّل الوجهة إلى ثلاث أولويات قابلة للقياس.", prompt: "حوّل أهدافي لأولويات قابلة للقياس لهذا الربع" },
     ],
-    integrations: ["Notion", "Google Sheets"],
+    connectors: ["web-search"] as ConnectorId[],
   },
   monitoring: {
     name: "المتابعة",
@@ -127,7 +128,7 @@ const DEPARTMENTS = {
       { icon: "📈", title: "مؤشرات أسبوعية", desc: "يختار المؤشرات التي تستحق المتابعة ويرفض الباقي.", prompt: "اختار لي المؤشرات اللي أتابعها أسبوعياً" },
       { icon: "🚨", title: "تنبيه مبكر", desc: "يحدّد عتبات التنبيه قبل أن تصبح المشكلة أزمة.", prompt: "حدّد لي عتبات تنبيه للمؤشرات الحرجة" },
     ],
-    integrations: ["Sentry", "Vercel Analytics"],
+    connectors: ["omnichannel"] as ConnectorId[],
   },
 } as const;
 
@@ -197,9 +198,11 @@ export default async function DepartmentPage({ params }: { params: Promise<{ dep
                     ? `${members.length} مساعدين متخصصون`
                     : "لا يوجد وكلاء متخصصون بعد"}
                 </span>
-                <span className="flex items-center gap-1.5">
-                  <Link2 className="w-3.5 h-3.5" /> مصمّم للتكامل مع: {dep.integrations.join(" · ")}
-                </span>
+                {connectorNames(dep.connectors).length > 0 && (
+                  <span className="flex items-center gap-1.5">
+                    <Link2 className="w-3.5 h-3.5" /> مصمّم للتكامل مع: {connectorNames(dep.connectors).join(" · ")}
+                  </span>
+                )}
                 {head && (
                   <Link
                     href={`/chat?q=${encodeURIComponent(`تحدث مع ${head.nameAr} بخصوص ${dep.name}`)}`}
