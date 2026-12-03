@@ -33,12 +33,15 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
   const [fromDraft, setFromDraft] = useState(false);
   // A guest who signs in loses component state on the reload. Keep their last
   // plan in this browser so the "sign in to save it" button tells the truth.
+  // Runs for guests and for signed-in visitors: signing in reloads the page, and
+  // the draft they made before signing in is theirs either way. The draft is
+  // keyed to the account that made it, so a shared browser cannot leak it.
   useEffect(() => {
-    if (user) return;
+    const uid = user?.uid ?? null;
     // Read after the first paint so server HTML and the hydrated tree agree
     // (localStorage does not exist on the server).
     const id = window.setTimeout(() => {
-      const draft = loadLocalDraft();
+      const draft = loadLocalDraft({ uid });
       if (!draft) return;
       setPlan(draft.plan);
       setIdea(draft.idea || initialIdea);
@@ -164,7 +167,7 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
       if (data.plan) {
         setPlan(data.plan as ValidatedPlan);
         setFromDraft(false);
-        saveLocalDraft({ plan: data.plan as ValidatedPlan, idea, industry });
+        saveLocalDraft({ plan: data.plan as ValidatedPlan, idea, industry, uid: user?.uid ?? null });
       }
       else {
         setDegraded(data.degraded === "plan_not_structured");
@@ -246,7 +249,9 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
           </div>
           {fromDraft && (
             <p className="mb-5 text-xs text-neutral-400 print:hidden">
-              هذه آخر خطة أنشأتها من هذا المتصفح، وليست محفوظة على حساب.{" "}
+              {user
+                ? "هذه آخر خطة أنشأتها من هذا المتصفح، ولم تُحفظ على حسابك بعد — احفظها من الزر أعلاه."
+                : "هذه آخر خطة أنشأتها من هذا المتصفح، وليست محفوظة على حساب."}{" "}
               <button
                 type="button"
                 onClick={() => {
