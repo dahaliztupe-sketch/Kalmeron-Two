@@ -9,6 +9,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { CookieBanner } from "@/components/cookie-banner";
 import { ServiceWorkerRegistrar } from "@/components/pwa/ServiceWorkerRegistrar";
 import { WebVitals } from "@/components/analytics/WebVitals";
+import { BRAND, BRAND_FULL_AR } from "@/src/lib/brand";
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages } from 'next-intl/server';
 import { sanitizeJsonLd } from "@/src/lib/security/safe-json-ld";
@@ -49,10 +50,10 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: new URL(siteUrl),
     title: {
-      default: "كلميرون | نظام تشغيل المؤسّس العربي بالذكاء الاصطناعي",
-      template: "%s | كلميرون Kalmeron"
+      default: `${BRAND.nameAr} | ${BRAND.taglineAr}`,
+      template: `%s | ${BRAND_FULL_AR}`
     },
-    description: "نظام تشغيل المؤسسين — سبعة أقسام تشغيلية مترابطة في منصة واحدة. تحليل السوق، النمذجة المالية، التأسيس القانوني، والتخطيط الاستراتيجي — كل شيء في مكان واحد.",
+    description: "أداة تجريبية بالعربية تساعد صاحب الفكرة على فحص فكرته وتجهيز مسودات أولية. المخرجات مسودات من نموذج ذكاء اصطناعي وتحتاج مراجعة بشرية.",
     keywords: [
       "ذكاء اصطناعي", "ريادة أعمال", "خطط عمل", "تمويل ناشئ",
       "Kalmeron", "كلميرون", "startup AI", "AI business", "مستشار ذكي",
@@ -76,7 +77,7 @@ export async function generateMetadata(): Promise<Metadata> {
       alternateLocale: ["en_US", "ar_SA", "ar_AE"],
       type: "website",
       url: siteUrl,
-      siteName: "كلميرون Kalmeron",
+      siteName: BRAND_FULL_AR,
     },
     twitter: {
       card: "summary_large_image",
@@ -103,10 +104,10 @@ export async function generateMetadata(): Promise<Metadata> {
       },
     },
     category: "business",
-    applicationName: "Kalmeron",
-    authors: [{ name: "Kalmeron AI", url: siteUrl }],
-    creator: "Kalmeron AI",
-    publisher: "Kalmeron AI",
+    applicationName: BRAND.name,
+    authors: [{ name: BRAND.orgName, url: siteUrl }],
+    creator: BRAND.orgName,
+    publisher: BRAND.orgName,
     formatDetection: {
       email: false,
       address: false,
@@ -121,12 +122,12 @@ const jsonLd = {
     {
       "@type": "SoftwareApplication",
       "@id": `${siteUrl}/#software`,
-      "name": "Kalmeron",
-      "alternateName": ["كلميرون", "Kalmeron AI"],
+      "name": BRAND.name,
+      "alternateName": [BRAND.nameAr, BRAND.orgName],
       "applicationCategory": "BusinessApplication",
       "applicationSubCategory": "Artificial Intelligence Platform",
       "operatingSystem": "Web, iOS, Android (PWA)",
-      "description": "نظام تشغيل المؤسسين — سبعة أقسام تشغيلية مترابطة في منصة واحدة. تحليل السوق، النمذجة المالية، التأسيس القانوني، والتخطيط الاستراتيجي — كل شيء في مكان واحد.",
+      "description": "أداة تجريبية بالعربية تساعد صاحب الفكرة على فحص فكرته وتجهيز مسودات أولية. المخرجات مسودات من نموذج ذكاء اصطناعي وتحتاج مراجعة بشرية.",
       "url": siteUrl,
       "image": `${siteUrl}/brand/og-cover.png`,
       "inLanguage": ["ar", "en"],
@@ -143,13 +144,13 @@ const jsonLd = {
         "Workflows automation engine",
         "Company builder with org chart",
       ],
-      "author": { "@type": "Organization", "@id": `${siteUrl}/#org`, "name": "Kalmeron AI" },
+      "author": { "@type": "Organization", "@id": `${siteUrl}/#org`, "name": BRAND.orgName },
     },
     {
       "@type": "Organization",
       "@id": `${siteUrl}/#org`,
-      "name": "Kalmeron AI",
-      "alternateName": "كلميرون",
+      "name": BRAND.orgName,
+      "alternateName": BRAND.nameAr,
       "url": siteUrl,
       "logo": {
         "@type": "ImageObject",
@@ -168,7 +169,7 @@ const jsonLd = {
       "@type": "WebSite",
       "@id": `${siteUrl}/#website`,
       "url": siteUrl,
-      "name": "كلميرون — Kalmeron",
+      "name": `${BRAND.nameAr} — ${BRAND.name}`,
       "inLanguage": ["ar", "en"],
       "potentialAction": {
         "@type": "SearchAction",
@@ -182,34 +183,34 @@ const jsonLd = {
       "mainEntity": [
         {
           "@type": "Question",
-          "name": "ما هو كلميرون؟",
+          "name": `ما هو ${BRAND.nameAr}؟`,
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "كلميرون هو نظام تشغيل للمؤسّس يضمّ سبعة أقسام تشغيلية مترابطة — المالية، القانون، التسويق، المبيعات، الموارد البشرية، العمليات، والاستراتيجية — مصمّم للسوق المصري والخليجي.",
+            "text": `${BRAND.nameAr} أداة تجريبية بالعربية تساعد صاحب الفكرة على فحصها وإعداد مسودات أولية. المخرجات من نموذج ذكاء اصطناعي وتحتاج مراجعة بشرية.`,
           },
         },
         {
           "@type": "Question",
-          "name": "هل كلميرون مجاني؟",
+          "name": `هل ${BRAND.nameAr} مجاني؟`,
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "نعم، كلميرون يتيح ٢٠٠ رسالة يومياً و٣٠٠٠ رسالة شهرياً مجاناً بدون بطاقة ائتمان. الخطط المدفوعة متاحة بأسعار تنافسية تناسب كل مؤسّس.",
+            "text": `${BRAND.nameAr} تجريبي حالياً ولا توجد بوابة دفع مفعّلة. لم تُحدَّد الأسعار بعد، ولن يُطلب منك أي مبلغ قبل الإعلان عنها.`,
           },
         },
         {
           "@type": "Question",
-          "name": "هل كلميرون يدعم اللغة العربية؟",
+          "name": `هل ${BRAND.nameAr} يدعم اللغة العربية؟`,
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "نعم، كلميرون يدعم العربية والإنجليزية. يفهم السياق المصري والخليجي ويردّ بأسلوب طبيعي يعكس بيئة السوق المحلي.",
+            "text": `${BRAND.nameAr} مبني بالعربية أولاً. قد تحتوي الردود على أخطاء في الأرقام أو السياق المحلي، فتحقق منها قبل الاعتماد عليها.`,
           },
         },
         {
           "@type": "Question",
-          "name": "كيف يختلف كلميرون عن ChatGPT؟",
+          "name": `كيف يختلف ${BRAND.nameAr} عن ChatGPT؟`,
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "كلميرون مبني خصيصاً للمؤسسين، بعكس ChatGPT العام. يضمّ سبعة أقسام تشغيلية متخصصة في ريادة الأعمال، قانون الشركات، والنمذجة المالية — منصة متخصصة لا أداة عامة.",
+            "text": `${BRAND.nameAr} موجّه لصاحب الفكرة بخطوات منظمة وأدوار متخصصة، لكنه يعتمد على نموذج ذكاء اصطناعي مثل غيره، ولا يغني عن مراجعة خبير.`,
           },
         },
       ],

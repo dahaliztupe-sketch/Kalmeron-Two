@@ -1,5 +1,6 @@
 "use client";
 
+import { BRAND } from "@/src/lib/brand";
 import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/src/lib/utils";
@@ -46,7 +47,7 @@ export function BrandLogo({
         )}
         style={{ width: size, height: size }}
       >
-        <Image alt="Kalmeron AI"
+        <Image alt={BRAND.orgName}
           src="/brand/kalmeron-mark.svg"
           width={size}
           height={size}
