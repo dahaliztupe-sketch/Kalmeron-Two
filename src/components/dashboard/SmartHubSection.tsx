@@ -31,7 +31,7 @@ interface Brief {
 const METRIC_CARDS = (pending: number, executed: number, recipesLen: number, briefReady: boolean, briefLoading: boolean) => ([
   // Cards whose route is redirected away are hidden instead of shown as dead links.
   {
-    href: "/operations",
+    href: "/inbox",
     label: "بانتظار موافقتك",
     value: pending,
     sub: "طلب يحتاج قرارك",
@@ -44,7 +44,7 @@ const METRIC_CARDS = (pending: number, executed: number, recipesLen: number, bri
     valueColor: "text-amber-100",
   },
   {
-    href: "/operations",
+    href: "/inbox",
     label: "مكتمل اليوم",
     value: executed,
     sub: "إجراء نُفّذ",
@@ -68,7 +68,7 @@ const METRIC_CARDS = (pending: number, executed: number, recipesLen: number, bri
     valueColor: "text-violet-100",
   },
   {
-    href: "/daily-brief",
+    href: "/notifications",
     label: "إيجاز اليوم",
     value: briefReady ? "جاهز" : briefLoading ? "…" : "—",
     sub: "قرار + تحليل",
@@ -154,11 +154,11 @@ export function SmartHubSection() {
         </div>
         <div className="flex items-center gap-1.5">
           <Link
-            href="/operations"
+            href="/inbox"
             className="text-[11px] font-medium rounded-lg px-2.5 py-1.5 transition-colors text-neutral-300 hover:text-white"
             style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}
           >
-            <span className="flex items-center gap-1"><Activity className="w-3 h-3" /> العمليات</span>
+            <span className="flex items-center gap-1"><Activity className="w-3 h-3" /> الموافقات</span>
           </Link>
           <Link
             href="/recipes"
