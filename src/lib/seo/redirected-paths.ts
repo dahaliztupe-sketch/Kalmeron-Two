@@ -6,7 +6,7 @@
 export const REDIRECTED_PATHS: readonly string[] = [
 
   '/brain',
-  '/cap-table',
+
   '/cash-runway',
   '/cfo',
   '/cities',
