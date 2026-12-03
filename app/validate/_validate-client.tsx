@@ -9,6 +9,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import type { ValidatedPlan } from "@/src/lib/plan/validated-plan";
 import { PlanView } from "@/components/plan/PlanView";
 import { CompanyDashboard } from "@/components/company/CompanyDashboard";
+import { saveLocalDraft, loadLocalDraft, clearLocalDraft } from "@/src/lib/plan/local-draft";
 
 export default function ValidateClient({ initialIdea = "" }: { initialIdea?: string }) {
   const { user } = useAuth();
@@ -28,6 +29,25 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
   type Saved = { plan: ValidatedPlan; intake: Intake; state: CompanyState };
   const [saved, setSaved] = useState<Saved | null>(null);
   const [restored, setRestored] = useState<Saved | null>(null);
+  // Set when the plan on screen came back from this browser, not from this visit.
+  const [fromDraft, setFromDraft] = useState(false);
+  // A guest who signs in loses component state on the reload. Keep their last
+  // plan in this browser so the "sign in to save it" button tells the truth.
+  useEffect(() => {
+    if (user) return;
+    // Read after the first paint so server HTML and the hydrated tree agree
+    // (localStorage does not exist on the server).
+    const id = window.setTimeout(() => {
+      const draft = loadLocalDraft();
+      if (!draft) return;
+      setPlan(draft.plan);
+      setIdea(draft.idea || initialIdea);
+      setIndustry(draft.industry);
+      setFromDraft(true);
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [user, initialIdea]);
+
   useEffect(() => {
     if (!user) return;
     let off = false;
@@ -93,6 +113,8 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
         const d = await res.json();
         setShareUrl(d.url as string);
         setSavedId(d.id as string);
+        clearLocalDraft();
+        setFromDraft(false);
       }
     } catch {
       setSaveMsg("تعذّر الحفظ. حاول مرة أخرى.");
@@ -139,7 +161,11 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
         return;
       }
       const data = await res.json();
-      if (data.plan) setPlan(data.plan as ValidatedPlan);
+      if (data.plan) {
+        setPlan(data.plan as ValidatedPlan);
+        setFromDraft(false);
+        saveLocalDraft({ plan: data.plan as ValidatedPlan, idea, industry });
+      }
       else {
         setDegraded(data.degraded === "plan_not_structured");
         setFallbackText(String(data.result ?? ""));
@@ -218,6 +244,23 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
             </button>
             {saveMsg && <span role="alert" className="text-sm text-rose-300">{saveMsg}</span>}
           </div>
+          {fromDraft && (
+            <p className="mb-5 text-xs text-neutral-400 print:hidden">
+              هذه آخر خطة أنشأتها من هذا المتصفح، وليست محفوظة على حساب.{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  clearLocalDraft();
+                  setFromDraft(false);
+                  setPlan(null);
+                  setFallbackText(null);
+                }}
+                className="underline hover:text-neutral-200"
+              >
+                امسحها من المتصفح
+              </button>
+            </p>
+          )}
           {shareUrl && (
             <div className="mb-5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-200 print:hidden">
               رابط المشاركة (أي شخص معه الرابط يقدر يشوف الخطة):{" "}
