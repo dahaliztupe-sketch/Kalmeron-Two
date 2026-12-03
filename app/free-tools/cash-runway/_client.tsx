@@ -86,7 +86,7 @@ export default function PublicRunwayPage() {
             className="text-xs sm:text-sm font-bold btn-primary px-4 py-2 rounded-full flex items-center gap-2"
           >
             <Rocket className="w-3.5 h-3.5" />
-            ابدأ مجاناً
+            ابدأ الآن
           </Link>
         </div>
       </header>

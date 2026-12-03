@@ -34,7 +34,7 @@ export default function DemoPage() {
               href="/auth/signup"
               className="rounded-xl bg-white text-black px-4 py-2 text-sm font-bold hover:bg-neutral-100 transition"
             >
-              ابدأ مجاناً
+              ابدأ الآن
             </Link>
           </div>
         </div>
@@ -72,13 +72,13 @@ export default function DemoPage() {
             عجبتك التجربة؟
           </h2>
           <p className="text-neutral-300 mb-7">
-            ابدأ بفكرتك إنت دلوقتي — مجاني للأبد، بدون بطاقة ائتمان.
+            ابدأ بفكرتك إنت دلوقتي — النسخة الحالية تجريبية ومجانية، ولم تُحدَّد الأسعار بعد.
           </p>
           <Link
             href="/auth/signup"
             className="inline-flex items-center gap-2 rounded-2xl bg-white text-black px-6 py-3.5 text-sm font-bold hover:bg-neutral-100 transition"
           >
-            ابدأ بفكرتك مجاناً
+            ابدأ بفكرتك الآن
             <ArrowLeft className="w-4 h-4" />
           </Link>
         </div>

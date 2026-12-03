@@ -87,7 +87,7 @@ export default function TermsPage() {
           <section className="glass p-8 rounded-3xl border-r-2 border-amber-500/40">
             <h2 className="text-xl font-bold text-white mb-3">5. الخطط والفوترة والاسترداد</h2>
             <p className="mb-3">
-              تُقدَّم المنصة بخطط مجانية ومدفوعة. تخضع الخطط المدفوعة لشروط الدفع التالية:
+              المنصة حالياً في نسخة تجريبية مجانية، ولا توجد خطط مدفوعة أو بوابة دفع مفعّلة. عند إعلان خطط مدفوعة مستقبلاً ستخضع لشروط الدفع التالية:
             </p>
             <ul className="list-disc list-inside space-y-1 text-sm mb-3">
               <li>تُجدَّد الاشتراكات الشهرية والسنوية تلقائياً ما لم يتم إلغاؤها قبل موعد التجديد بـ 24 ساعة.</li>

@@ -197,7 +197,7 @@ function CompCell({ value, kalmeron = false }: { value: boolean | string; kalmer
 
 function StatsStrip() {
   const stats = [
-    { value: "مجاناً",  label: "ابدأ بدون بطاقة ائتمان",        gradient: "from-cyan-400 to-sky-300",      border: "border-cyan-500/12",    glow: "rgba(56,189,248,0.08)"  },
+    { value: "مجاني حالياً",  label: "الأسعار لم تُحدَّد بعد",        gradient: "from-cyan-400 to-sky-300",      border: "border-cyan-500/12",    glow: "rgba(56,189,248,0.08)"  },
     { value: "٧",       label: "أقسام تشغيلية",    gradient: "from-indigo-400 to-violet-400", border: "border-indigo-500/12",  glow: "rgba(99,102,241,0.08)"  },
     { value: "١٠",      label: "أدوار تشغيلية (تجريبي)",    gradient: "from-fuchsia-400 to-pink-400",  border: "border-fuchsia-500/12", glow: "rgba(217,70,239,0.08)"  },
     { value: "تجريبي", label: "مسودات غير مراجعة بشرياً",  gradient: "from-emerald-400 to-teal-300",  border: "border-emerald-500/12", glow: "rgba(16,185,129,0.08)"  },
@@ -446,7 +446,7 @@ function DepartmentsSection() {
             href="/auth/signup"
             className="inline-flex items-center gap-2 btn-primary rounded-full px-7 py-3.5 text-sm font-bold"
           >
-            ابدأ مجاناً الآن <ArrowLeft className="w-4 h-4" />
+            ابدأ الآن <ArrowLeft className="w-4 h-4" />
           </Link>
         </motion.div>
       </div>
@@ -543,7 +543,7 @@ function FinalCTA() {
           transition={{ duration: 0.5 }}
         >
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/[0.06] text-xs text-indigo-300 mb-6">
-            <Sparkles className="w-3.5 h-3.5" /> ابدأ مجاناً
+            <Sparkles className="w-3.5 h-3.5" /> ابدأ الآن
           </div>
 
           <h2 className="font-display text-3xl sm:text-4xl md:text-5xl font-extrabold text-white mb-5 leading-tight">
@@ -575,8 +575,8 @@ function FinalCTA() {
           </form>
 
           <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-neutral-400">
-            <span className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-emerald-400" /> مجاني للبداية</span>
-            <span className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-emerald-400" /> بدون بطاقة ائتمان</span>
+            <span className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-emerald-400" /> مجاني حالياً</span>
+            <span className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-emerald-400" /> الأسعار لم تُحدَّد بعد</span>
             <span className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-emerald-400" /> بياناتك تحت تحكمك</span>
           </div>
         </motion.div>
@@ -598,7 +598,7 @@ function SiteFooter() {
         { href: "#departments", label: "الأقسام" },
         { href: "/pricing", label: "الأسعار" },
         { href: "#compare", label: "المقارنة" },
-        { href: "/auth/signup", label: "ابدأ مجاناً" },
+        { href: "/auth/signup", label: "ابدأ الآن" },
       ],
     },
     {
