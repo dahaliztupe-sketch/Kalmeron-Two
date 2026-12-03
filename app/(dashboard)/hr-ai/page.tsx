@@ -162,6 +162,7 @@ export default function HRAIPage() {
 
                 <div>
                   <label className="text-slate-400 text-xs block mb-1.5">ملف السيرة الذاتية (PDF)</label>
+                  <p className="text-[11px] text-slate-500 mb-2">يُستخرج النص من الملف ويُرسل إلى النموذج لتقييمه.</p>
                   <input ref={fileInputRef} type="file" accept=".pdf,application/pdf" className="hidden"
                     onChange={e => { const f = e.target.files?.[0]; if (f) handleCvUpload(f); }} />
                   {!cvFile ? (
