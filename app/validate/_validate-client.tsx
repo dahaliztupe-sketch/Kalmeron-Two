@@ -124,7 +124,14 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
         body: JSON.stringify({ ideaDesc: idea, industry, format: "plan" }),
       });
       if (res.status === 429) {
-        setError("وصلت للحد المسموح مؤقتاً. انتظر دقيقة وحاول مرة أخرى، أو سجّل الدخول لحد أعلى.");
+        // Two different 429s land here: the per-IP burst limit (wait a minute)
+        // and the app-wide daily free quota (waiting will not help today).
+        const cap = await res.json().catch(() => null);
+        if (cap?.error === "guest_cap") {
+          setError("انتهى الحد المجاني لليوم. سجّل الدخول للمتابعة، أو عد غداً.");
+        } else {
+          setError("وصلت للحد المسموح مؤقتاً. انتظر دقيقة وحاول مرة أخرى، أو سجّل الدخول لحد أعلى.");
+        }
         return;
       }
       if (!res.ok) {
