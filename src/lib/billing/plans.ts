@@ -200,6 +200,14 @@ export function getPlan(id: string | null | undefined): Plan {
   return PLANS[id as PlanId] || PLANS.free;
 }
 
+/**
+ * The EGP/USD numbers on the paid plans below are proposals, not prices anyone
+ * can pay. Checkout is disabled (`/api/billing/checkout` returns 503 until
+ * `STRIPE_SECRET_KEY` exists), and `/pricing` says the product is experimental.
+ * The signed-in Billing tab therefore shows a "prices are not final" line
+ * instead of a number — see docs/NEEDS_HUMAN.md item 2. Before any merchant key
+ * is added: settle the real prices here first, then the copy.
+ */
 export function getPlanPrice(plan: Plan, cycle: BillingCycle, currency: 'egp' | 'usd' = 'egp'): number {
   if (cycle === 'annual') {
     return currency === 'egp' ? plan.priceAnnualMonthlyEgp : plan.priceAnnualMonthlyUsd;
