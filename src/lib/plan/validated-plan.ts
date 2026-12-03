@@ -27,8 +27,19 @@ export const ValidatedPlanSchema = z.object({
     threats: z.array(Point).max(6),
   }),
   targetCustomer: z.string().min(1).max(400),
-  competitors: z.array(z.object({ name: z.string().min(1).max(120), note: z.string().max(300) })).max(8),
+  competitors: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(120),
+        note: z.string().max(300),
+        // A competitor named from model memory is unverified until the founder checks it.
+        basis: Basis.default("needs_check"),
+      }),
+    )
+    .max(8),
   risks: z.array(Point).max(8),
+  /** What the founder must check on their own before spending money (no sources were searched). */
+  toVerify: z.array(z.string().min(1).max(300)).max(8).default([]),
   nextSteps: z
     .array(
       z.object({
@@ -84,11 +95,14 @@ export function planToMarkdown(plan: ValidatedPlan): string {
     `### نقاط الضعف\n${list(plan.swot.weaknesses)}`,
     `### الفرص\n${list(plan.swot.opportunities)}`,
     `### التهديدات\n${list(plan.swot.threats)}`,
-    `### المنافسون\n${plan.competitors.length ? plan.competitors.map((c) => `- ${c.name}: ${c.note}`).join("\n") : "- لم يُحدَّد"}`,
+    `### المنافسون\n${plan.competitors.length ? plan.competitors.map((c) => `- ${c.name}: ${c.note} (${BASIS_AR[c.basis]})`).join("\n") : "- لم يُحدَّد"}`,
     `### المخاطر\n${list(plan.risks)}`,
+    plan.toVerify.length ? `### تحقق منها قبل أي إنفاق\n${plan.toVerify.map((t) => `- ${t}`).join("\n")}` : "",
     `### الخطوات التالية\n${plan.nextSteps
       .map((s, i) => `${i + 1}. ${s.action} (${s.days} يوم${s.costEgp === null ? "" : `، ${s.costEgp} جنيه`})`)
       .join("\n")}`,
     `_هذه نتيجة تحليل آلي مبني على وصفك وافتراضات النموذج، وليست دراسة سوق موثّقة._`,
-  ].join("\n\n");
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }

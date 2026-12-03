@@ -49,3 +49,24 @@ describe("validated plan", () => {
     expect(md).toContain("ليست دراسة سوق موثّقة");
   });
 });
+
+describe("validated plan evidence fields", () => {
+  it("defaults competitor basis to needs_check and toVerify to empty", () => {
+    const r = parseValidatedPlan(JSON.stringify(good));
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.plan.competitors[0].basis).toBe("needs_check");
+      expect(r.plan.toVerify).toEqual([]);
+    }
+  });
+  it("renders toVerify and competitor basis in markdown", () => {
+    const r = parseValidatedPlan(JSON.stringify({ ...good, toVerify: ["تأكد من ترخيص الصيدليات"] }));
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      const md = planToMarkdown(r.plan);
+      expect(md).toContain("تحقق منها قبل أي إنفاق");
+      expect(md).toContain("تأكد من ترخيص الصيدليات");
+      expect(md).toContain("وجهة: تطبيق قائم (يحتاج تحقق)");
+    }
+  });
+});
