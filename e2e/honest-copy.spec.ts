@@ -51,7 +51,14 @@ function visibleText(html: string): string {
 test.describe('rendered pages', () => {
   for (const route of ['/departments', '/departments/marketing', '/agents', '/notifications']) {
     test(`${route} renders no raw JavaScript values`, async ({ request }) => {
-      const res = await request.get(route, { maxRedirects: 0, timeout: 30_000 });
+      // The server-side guard only checks that the session cookie exists;
+      // real authorization happens in the API routes. Sending the marker lets
+      // the page chrome render so its copy can be checked.
+      const res = await request.get(route, {
+        maxRedirects: 0,
+        timeout: 30_000,
+        headers: { Cookie: 'kal_session=1' },
+      });
       expect(res.status(), `${route} status`).toBe(200);
       const text = visibleText(await res.text());
       for (const leak of VALUE_LEAKS) {
