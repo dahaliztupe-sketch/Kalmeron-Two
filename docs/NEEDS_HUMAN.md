@@ -2,7 +2,7 @@
 
 Things the code cannot settle: accounts, settings, money, legal exposure, or a judgement call about what the product is. Each item says what is blocked, what I checked, and what the smallest decision looks like.
 
-Last reviewed: 2026-12-03 (afternoon, against the live site and the tree).
+Last reviewed: 2026-12-03 (evening, against the live site and the tree).
 
 ## 1. Deploys are manual (resolved as a process, not as an integration)
 
@@ -60,6 +60,8 @@ That is a live, public, personal address, so it is the owner's call, not mine. O
 
 Sign-in is Google-only, so the signed-in half of the product (dashboard, company roles, saved plans) has never been clicked through by an agent. That needs an account the owner is willing to have used for QA. Until he says which, every signed-in check stays unverified, and that limit belongs in any claim about the product working end to end.
 
+Partly mitigated on 2026-12-03 in #190: a visitor's last plan now survives the sign-in reload, and the draft is keyed to the account that made it so a shared browser cannot show one person's idea to another. What stays unverified is everything after that click: whether the plan saves to the account, whether the share link works, and the dashboard itself. That code path is covered by unit tests only.
+
 ## 14. Template pages advertise a file format nothing produces
 
 Every template page is labelled with a format (`DOCX`, `XLSX`, `PPTX`) and the legal library page used to say the templates are "editable and downloadable". Nothing in the repo makes or serves those files: there are no `.docx` assets under `public/`, no docx library in `package.json`, and no download route. What actually exists is text: the free NDA generator on `/legal-templates` (downloads `.md`) and `/api/arabic-templates` (returns generated Arabic text, and its own page is still frozen).
@@ -78,8 +80,17 @@ Fixed so far, each checked against the tree: the frozen-features inventory, the 
 
 Still unread by a person: the dashboard pages, which are only reachable signed in. `/benchmarking` in particular presents model output as "MENA data" and "how comparable companies perform", and its backend is a model call, not a dataset. It is frozen today (307 to /dashboard), so nobody sees it, but if it is ever unfrozen the copy needs the same treatment as the workflows page.
 
-## 13. `/api/health` says "degraded", and that word should mean something
+## 13. `/api/health` (resolved in code)
 
-The health check reports `pdfWorker`, `egyptCalc`, `llmJudge` and `embeddingsWorker` unreachable, and WhatsApp, Telegram, email, Stripe and Fawry unconfigured. Those services are not deployed and mostly not needed for the validate-your-idea path, so the endpoint reads as a permanent alarm and hides real breakage.
+Resolved on 2026-12-03 in #189. The four Python sidecars used to default to
+localhost URLs and report "unreachable" on every request, so the endpoint said
+"degraded" permanently and a real outage would have hidden in the noise. They
+are now pinged only when an operator sets their URL and report `not_deployed`
+otherwise; the four in-app modules that claimed `connected` with nothing behind
+them report `not_checked`. Only Firestore, Firebase Admin, the LLM providers, or
+a sidecar someone configured and is down can make the status degraded. `/status`
+colours the new states neutral instead of red.
 
-Options: drop the unused checks, or mark them optional and keep `degraded` for things a visitor actually touches. That is a scope decision about what the product is, so it is the owner's.
+Residual, and it is item 11: `/status` reads the summary written by the
+`health-probe` cron, so until `CRON_SECRET` is set the public page still says no
+measurement has arrived, and nothing watches the site overnight.
