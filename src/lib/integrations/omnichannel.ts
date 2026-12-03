@@ -83,6 +83,28 @@ export async function sendMessage(
   return result;
 }
 
+/**
+ * Which channels this deployment can actually deliver on.
+ *
+ * The delivery settings page let a founder switch on WhatsApp or email while
+ * neither provider had credentials on the server, so a channel could be
+ * enabled, saved, and never deliver. The page now asks this before promising
+ * anything.
+ */
+export interface ChannelReadiness {
+  whatsapp: boolean;
+  telegram: boolean;
+  email: boolean;
+}
+
+export function channelReadiness(): ChannelReadiness {
+  return {
+    whatsapp: Boolean(process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID),
+    telegram: Boolean(process.env.TELEGRAM_BOT_TOKEN),
+    email: Boolean(process.env.RESEND_API_KEY || process.env.SENDGRID_API_KEY),
+  };
+}
+
 /* ---------- WhatsApp (Cloud API) ---------- */
 
 async function sendWhatsApp(to: string, text: string): Promise<OutboundResult> {

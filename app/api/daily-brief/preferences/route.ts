@@ -5,6 +5,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/src/lib/firebase-admin';
+import { channelReadiness } from '@/src/lib/integrations/omnichannel';
 
 export const runtime = 'nodejs';
 
@@ -39,9 +40,9 @@ export async function GET(req: NextRequest) {
       .doc('daily_brief')
       .get();
     const data = snap.exists ? { ...DEFAULTS, ...(snap.data() ?? {}) } : DEFAULTS;
-    return NextResponse.json({ preferences: data });
+    return NextResponse.json({ preferences: data, channels: channelReadiness() });
   } catch {
-    return NextResponse.json({ preferences: DEFAULTS });
+    return NextResponse.json({ preferences: DEFAULTS, channels: channelReadiness() });
   }
 }
 

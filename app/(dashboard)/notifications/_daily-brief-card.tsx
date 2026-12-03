@@ -17,6 +17,8 @@ interface DailyBriefPrefs {
   timezone: string;
 }
 
+type Channels = { whatsapp: boolean; telegram: boolean; email: boolean };
+
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 
 function hourLabel(h: number): string {
@@ -36,6 +38,12 @@ export function DailyBriefCard() {
   const { user } = useAuth();
   const accountEmail = user?.email ?? "";
   const [prefs, setPrefs] = useState<DailyBriefPrefs | null>(null);
+  /**
+   * Which channels the server can actually deliver on. A toggle that is on
+   * while its provider has no credentials is a promise the deployment cannot
+   * keep, so the card says so instead of staying quiet until the first miss.
+   */
+  const [channels, setChannels] = useState<Channels | null>(null);
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
   const [previewing, setPreviewing] = useState(false);
@@ -43,7 +51,10 @@ export function DailyBriefCard() {
 
   const load = useCallback(async () => {
     try {
-      const res = await apiJson<{ preferences: DailyBriefPrefs }>("/api/daily-brief/preferences");
+      const res = await apiJson<{ preferences: DailyBriefPrefs; channels?: Channels }>(
+        "/api/daily-brief/preferences",
+      );
+      setChannels(res.channels ?? null);
       // Default the delivery address to the account email: the server only
       // sends when an explicit address is stored, and an empty field would
       // look like a broken feature rather than an unset one.
@@ -205,6 +216,18 @@ export function DailyBriefCard() {
               <span className="ms-auto text-[10px] opacity-70">{prefs.whatsapp ? "مفعّل" : "متوقف"}</span>
             </button>
           </div>
+
+          {channels &&
+            ((prefs.email && !channels.email) || (prefs.whatsapp && !channels.whatsapp)) && (
+            <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.06] px-3 py-2 text-[11px] leading-relaxed text-amber-200/90">
+              {prefs.email && !channels.email && (
+                <p>البريد مفعّل، لكن السيرفر لسه مش مهيّأ لإرسال الإيميل. الإعداد بيتحفظ، والإرسال هيبدأ لما القناة تتظبط.</p>
+              )}
+              {prefs.whatsapp && !channels.whatsapp && (
+                <p>واتساب مفعّل، لكن السيرفر لسه مش مهيّأ لإرسال واتساب. الإعداد بيتحفظ، والإرسال هيبدأ لما القناة تتظبط.</p>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="block">
