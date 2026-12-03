@@ -19,6 +19,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import {
   ArrowLeft, Users, Loader2, UserPlus, Trash2, AlertTriangle, ShieldCheck,
 } from "lucide-react";
+import { WorkspaceInsights } from "./_workspace-insights";
 
 type Role = "owner" | "finance" | "ops" | "viewer";
 
@@ -270,6 +271,8 @@ export default function TeamPage() {
 
               {inviteNote && <p className="mt-3 text-xs text-emerald-400">{inviteNote}</p>}
             </section>
+
+            <WorkspaceInsights workspaceId={workspaceId} />
           </>
         )}
       </main>
