@@ -42,7 +42,7 @@ import {
   MessageSquare,
 } from "lucide-react";
 
-import { isRedirectedPath } from "@/src/lib/seo/redirected-paths";
+import { isRedirectedPath, redirectTarget } from "@/src/lib/seo/redirected-paths";
 
 export type NavItem = {
   href: string;
@@ -128,13 +128,22 @@ export const NAV_SECTIONS: NavSection[] = ([
   },
 ] as NavSection[])
   // A nav item whose route is redirected away would bounce the user back to
-  // the dashboard. Hide it instead of shipping a dead link; removing the
-  // redirect in next.config.ts brings the item back automatically.
-  .map((section: NavSection): NavSection => ({
-    ...section,
-    items: section.items.filter((item) => !isRedirectedPath(item.href)),
-  }))
-  .filter((section) => section.items.length > 0);
+  // the dashboard. If the route merely moved, follow the move; if it is a dead
+  // end, hide the item. Each destination appears once, so frozen tools that all
+  // moved to /company-builder do not become identical rows.
+  // Removing a redirect in next.config.ts brings its item back as written.
+  .reduce<NavSection[]>((sections, section) => {
+    const seen = new Set(sections.flatMap((s) => s.items.map((i) => i.href)));
+    const items: NavItem[] = [];
+    for (const item of section.items) {
+      const href = isRedirectedPath(item.href) ? redirectTarget(item.href) : item.href;
+      if (!href || seen.has(href)) continue;
+      seen.add(href);
+      items.push(href === item.href ? item : { ...item, href });
+    }
+    if (items.length) sections.push({ ...section, items });
+    return sections;
+  }, []);
 
 export const FLAT_NAV: NavItem[] = NAV_SECTIONS.flatMap((s) => s.items);
 

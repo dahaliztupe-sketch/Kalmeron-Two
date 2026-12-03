@@ -28,6 +28,11 @@ describe("navigation vs redirects", () => {
     expect(dead).toEqual([]);
   });
 
+  it("offers each destination once", () => {
+    const hrefs = FLAT_NAV.map((i) => i.href);
+    expect(new Set(hrefs).size).toBe(hrefs.length);
+  });
+
   it("keeps the sections that still have items", () => {
     expect(NAV_SECTIONS.length).toBeGreaterThan(0);
     for (const section of NAV_SECTIONS) expect(section.items.length).toBeGreaterThan(0);
