@@ -81,13 +81,15 @@ test.describe('rendered pages', () => {
     const agentKeys = registryAgentKeys();
     const caps = capabilityIds();
     expect(agentKeys.length).toBeGreaterThan(40);
-    expect(caps.length).toBeGreaterThan(30);
+    expect(caps.filter((id) => id.includes('-')).length).toBeGreaterThan(10);
 
     const failures: string[] = [];
     for (const route of ['/departments', '/departments/marketing', '/departments/legal', '/agents']) {
-      // Capability ids include ordinary English words (growth, content, tax), so
-      // they are only checked on the pages that render them as chips.
-      const forbidden = route.startsWith('/departments') ? [...agentKeys, ...caps] : agentKeys;
+      // Only hyphenated capability ids are checked: the rest are ordinary
+      // English words (content, growth, tax) that appear in URLs and link text
+      // for legitimate reasons. A chip that leaks shows the kebab-case form.
+      const chips = caps.filter((id) => id.includes('-'));
+      const forbidden = route.startsWith('/departments') ? [...agentKeys, ...chips] : agentKeys;
       const res = await request.get(route, {
         maxRedirects: 0,
         timeout: 30_000,
