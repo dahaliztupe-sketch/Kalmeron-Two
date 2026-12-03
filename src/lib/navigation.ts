@@ -58,7 +58,7 @@ export type NavSection = {
   items: NavItem[];
 };
 
-export const NAV_SECTIONS: NavSection[] = [
+export const NAV_SECTIONS: NavSection[] = ([
   {
     heading: "الرئيسي",
     items: [
@@ -126,7 +126,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/system-health", label: "صحة النظام", icon: Server },
     ],
   },
-]
+] as NavSection[])
   // A nav item whose route is redirected away would bounce the user back to
   // the dashboard. Hide it instead of shipping a dead link; removing the
   // redirect in next.config.ts brings the item back automatically.
