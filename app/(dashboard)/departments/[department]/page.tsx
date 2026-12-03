@@ -7,6 +7,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/src/lib/utils";
+import { ENTERPRISE_DEPARTMENTS } from "@/src/ai/organization/enterprise/hierarchy";
+import { AgentRegistry } from "@/src/ai/agents/registry";
 
 const DEPARTMENTS = {
   marketing: {
@@ -14,14 +16,6 @@ const DEPARTMENTS = {
     icon: Megaphone,
     color: "from-pink-500 to-rose-500",
     description: "يبني هوية علامتك التجارية ويجذب عملاءك المثاليين.",
-    agents: [
-      { id: "market_research",        name: "باحث السوق",          role: "تحليل السوق والمنافسين" },
-      { id: "customer_profiling",     name: "محلل شخصيات العملاء", role: "بناء بروفايلات العملاء" },
-      { id: "acquisition_strategist", name: "استراتيجي الاكتساب",  role: "خطط جذب العملاء" },
-      { id: "ads_campaign_manager",   name: "مدير الحملات",         role: "إدارة الحملات الإعلانية" },
-      { id: "content_creator",        name: "صانع المحتوى",         role: "كتابة وإنتاج المحتوى" },
-      { id: "seo_manager",            name: "مدير السيو",           role: "تحسين محركات البحث" },
-    ],
     useCases: [
       { icon: "📣", title: "حملة إطلاق منتج جديد", desc: "يضع استراتيجية كاملة — قنوات، رسائل، جدول زمني، وميزانية مبدئية.", prompt: "ساعدني في تخطيط حملة إطلاق لمنتجي الجديد" },
       { icon: "🎯", title: "تعريف العميل المثالي (ICP)", desc: "يبني بروفايل دقيق لعميلك المثالي من بيانات السوق المصري والخليجي.", prompt: "حلّل وعرّف العميل المثالي لشركتي" },
@@ -34,13 +28,6 @@ const DEPARTMENTS = {
     icon: TrendingUp,
     color: "from-emerald-500 to-teal-500",
     description: "يحوّل الزائرين إلى عملاء يدفعون.",
-    agents: [
-      { id: "sales_strategy_developer", name: "مطوّر استراتيجية المبيعات", role: "بناء قمع المبيعات" },
-      { id: "founder_led_sales_coach",  name: "مدرب مبيعات المؤسس",        role: "إرشاد المؤسس في البيع" },
-      { id: "lead_qualifier",           name: "مؤهل العملاء المحتملين",    role: "تصنيف العملاء" },
-      { id: "sales_pitch_deck_creator", name: "مصمم العرض البيعي",          role: "صنع عروض احترافية" },
-      { id: "sales_pipeline_analyst",   name: "محلل خط المبيعات",           role: "تتبع الصفقات" },
-    ],
     useCases: [
       { icon: "📞", title: "سكريبت مكالمة مبيعات", desc: "يكتب سكريبت محادثة احترافي يعالج أبرز الاعتراضات في السوق المصري.", prompt: "اكتب لي سكريبت مبيعات لمنتجي" },
       { icon: "💼", title: "عرض تقديمي للعميل", desc: "يبني Pitch Deck مخصّصاً لكل عميل محتمل بدراسة احتياجاته مسبقاً.", prompt: "ساعدني في بناء عرض تقديمي بيعي لعميل محتمل" },
@@ -53,14 +40,6 @@ const DEPARTMENTS = {
     icon: Settings,
     color: "from-cyan-500 to-blue-500",
     description: "يبني المنتج ويدير العمليات اليومية.",
-    agents: [
-      { id: "product_manager",   name: "مدير المنتج",        role: "إدارة المنتج وخارطة الطريق" },
-      { id: "system_architect",  name: "مهندس النظام",       role: "تصميم البنية التقنية" },
-      { id: "mvp_developer",     name: "مطور MVP",           role: "بناء النموذج الأولي" },
-      { id: "devops_engineer",   name: "مهندس DevOps",       role: "النشر والبنية التحتية" },
-      { id: "qa_manager",        name: "مدير الجودة",         role: "اختبار وضمان الجودة" },
-      { id: "ux_optimization",   name: "محسّن تجربة المستخدم", role: "تحسين الـ UX" },
-    ],
     useCases: [
       { icon: "🗺️", title: "خارطة طريق المنتج", desc: "يبني Roadmap واضح مع أولويات ومبررات تقنية وتجارية.", prompt: "ساعدني في بناء خارطة طريق لمنتجي" },
       { icon: "⚙️", title: "تصميم عمليات الشركة", desc: "يوثّق ويحسّن الإجراءات التشغيلية ويقترح أدوات للأتمتة.", prompt: "ساعدني في تصميم وتوثيق العمليات التشغيلية" },
@@ -73,13 +52,6 @@ const DEPARTMENTS = {
     icon: Wallet,
     color: "from-yellow-500 to-amber-500",
     description: "يبني نموذجك المالي ويدير علاقات المستثمرين.",
-    agents: [
-      { id: "financial_modeling",      name: "نمذجة مالية",            role: "بناء النماذج المالية" },
-      { id: "investor_relations",      name: "علاقات المستثمرين",       role: "إدارة العلاقة مع المستثمرين" },
-      { id: "valuation_expert",        name: "خبير التقييم",           role: "تقييم الشركة" },
-      { id: "legal_compliance",        name: "الامتثال القانوني المالي", role: "ضوابط مالية وتنظيمية" },
-      { id: "equity_manager",          name: "مدير الأسهم",            role: "إدارة هيكل الملكية" },
-    ],
     useCases: [
       { icon: "📊", title: "نموذج مالي لـ ١٨ شهر", desc: "يبني P&L و Cash Flow و Break-Even مع سيناريوهات متفائل/محافظ.", prompt: "ابنِ لي نموذج مالي لمشروعي للـ ١٨ شهر القادمة" },
       { icon: "💰", title: "تقييم شركتك الناشئة", desc: "يحسب Valuation بـ ٣ طرق (DCF, Comparables, Berkus) ويبرر الرقم.", prompt: "ساعدني في تقييم شركتي الناشئة" },
@@ -92,13 +64,6 @@ const DEPARTMENTS = {
     icon: Users,
     color: "from-indigo-500 to-purple-500",
     description: "يبني فريقك ويصمم ثقافة الشركة.",
-    agents: [
-      { id: "org_structure_designer",   name: "مصمم الهيكل التنظيمي", role: "بناء هيكل الفريق" },
-      { id: "job_description_writer",   name: "كاتب الوصف الوظيفي",   role: "إعداد التوصيفات" },
-      { id: "company_culture_expert",   name: "خبير ثقافة الشركة",    role: "تطوير القيم والثقافة" },
-      { id: "operations_manager",       name: "مدير العمليات",         role: "تنسيق العمليات اليومية" },
-      { id: "process_optimizer",        name: "محسّن العمليات",        role: "تحسين الإنتاجية" },
-    ],
     useCases: [
       { icon: "👤", title: "وصف وظيفي جاذب للمواهب", desc: "يكتب JD احترافي يستقطب الكفاءات المناسبة بلغة واضحة.", prompt: "اكتب لي وصف وظيفي جذاب لوظيفة في شركتي" },
       { icon: "🏢", title: "هيكل تنظيمي للمرحلة القادمة", desc: "يقترح الهيكل المناسب لمرحلة نموّك مع خطة التوظيف.", prompt: "ساعدني في تصميم الهيكل التنظيمي لشركتي" },
@@ -111,12 +76,6 @@ const DEPARTMENTS = {
     icon: Heart,
     color: "from-rose-500 to-pink-500",
     description: "يحافظ على رضا عملائك ويبني قاعدة المعرفة.",
-    agents: [
-      { id: "support_identity_expert", name: "خبير هوية الدعم",  role: "صياغة نبرة الدعم" },
-      { id: "knowledge_base_builder",  name: "بناء قاعدة المعرفة", role: "كتابة المقالات والأدلة" },
-      { id: "ticket_manager",          name: "مدير التذاكر",      role: "تصنيف وحل التذاكر" },
-      { id: "csat_analyst",            name: "محلل رضا العملاء",   role: "قياس CSAT/NPS" },
-    ],
     useCases: [
       { icon: "📚", title: "قاعدة معرفة من صفر", desc: "يبني هيكل قاعدة المعرفة ويكتب أول ١٠ مقالات بناءً على أكثر الأسئلة تكراراً.", prompt: "ساعدني في بناء قاعدة معرفة لخدمة العملاء" },
       { icon: "💬", title: "ردود جاهزة للشكاوى", desc: "يكتب مكتبة ردود احترافية للحالات الأكثر شيوعاً بنبرة إيجابية.", prompt: "اكتب لي ردوداً جاهزة للشكاوى الشائعة" },
@@ -129,13 +88,6 @@ const DEPARTMENTS = {
     icon: Scale,
     color: "from-slate-400 to-slate-600",
     description: "يحمي شركتك ويتعامل مع الجوانب القانونية.",
-    agents: [
-      { id: "founders_agreement_advisor",     name: "مستشار اتفاقية المؤسسين", role: "صياغة اتفاقيات المؤسسين" },
-      { id: "ip_protection_expert",           name: "حماية الملكية الفكرية",   role: "تسجيل وحماية IP" },
-      { id: "data_privacy_compliance_auditor", name: "مدقق خصوصية البيانات",   role: "مطابقة قانون 151" },
-      { id: "contract_drafter",               name: "صياغة العقود",            role: "إعداد ومراجعة العقود" },
-      { id: "investment_agreement_specialist", name: "متخصص اتفاقيات الاستثمار", role: "صياغة عقود الاستثمار" },
-    ],
     useCases: [
       { icon: "🤝", title: "اتفاقية المؤسسين", desc: "يبني اتفاقية شاملة (Vesting، IP، Exit، Dispute) تحمي كل الأطراف.", prompt: "ساعدني في صياغة اتفاقية مؤسسين لشركتي" },
       { icon: "📜", title: "مراجعة عقد تجاري", desc: "يحلّل العقد، يستخرج البنود الخطرة، ويقترح تعديلات.", prompt: "راجع هذا العقد واستخرج البنود الخطرة" },
@@ -156,6 +108,21 @@ export default async function DepartmentPage({ params }: { params: Promise<{ dep
   const dep = DEPARTMENTS[department as Slug];
   if (!dep) notFound();
   const Icon = dep.icon;
+
+  /**
+   * Members come from the agent registry, not from a hand-written list.
+   *
+   * The list that used to live in this file named 36 agents with ids that exist
+   * nowhere in the registry (`market_research` where the real agent is
+   * `market-researcher`), and printed those ids on screen. A roster a visitor
+   * can compare against /api/org-chart has to be the same roster.
+   */
+  const deptEntry = ENTERPRISE_DEPARTMENTS[department as keyof typeof ENTERPRISE_DEPARTMENTS];
+  const members = (deptEntry?.agents ?? []).map((id) => ({
+    id,
+    name: AgentRegistry[id]?.displayNameAr ?? id,
+    role: AgentRegistry[id]?.description ?? "",
+  }));
 
   return (
     <AppShell>
@@ -178,7 +145,7 @@ export default async function DepartmentPage({ params }: { params: Promise<{ dep
               <p className="text-text-secondary leading-relaxed">{dep.description}</p>
               <div className="mt-4 flex items-center gap-4 text-xs text-text-secondary flex-wrap">
                 <span className="flex items-center gap-1.5">
-                  <Bot className="w-3.5 h-3.5" /> {dep.agents.length} مساعدين متخصصون
+                  <Bot className="w-3.5 h-3.5" /> {members.length} مساعدين متخصصون
                 </span>
                 <span className="flex items-center gap-1.5">
                   <Link2 className="w-3.5 h-3.5" /> متكامل مع: {dep.integrations.join(" · ")}
@@ -222,7 +189,7 @@ export default async function DepartmentPage({ params }: { params: Promise<{ dep
             <Users className="w-4 h-4 text-brand-cyan" /> الأعضاء
           </h2>
           <div className="grid grid-cols-2 md:grid-cols-4 auto-rows-[140px] gap-4">
-            {dep.agents.map((agent, i) => {
+            {members.map((agent, i) => {
               const isLead = i === 0;
               const isWide = i % 5 === 3;
               return (
