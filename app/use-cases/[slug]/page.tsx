@@ -92,7 +92,7 @@ export default async function UseCasePage({ params }: PageProps) {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-12">
           <div className="rounded-xl bg-white/[0.03] border border-white/10 p-4">
             <Clock className="w-5 h-5 text-cyan-400 mb-2" />
-            <div className="text-xs text-zinc-400">المدة</div>
+            <div className="text-xs text-zinc-400">وقت الجلسة المقترح</div>
             <div className="text-lg font-semibold text-white">{uc.estimatedTimeMinutes} دقيقة</div>
           </div>
           <div className="rounded-xl bg-white/[0.03] border border-white/10 p-4">
