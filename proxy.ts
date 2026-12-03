@@ -79,6 +79,7 @@ const PROTECTED_PREFIXES = [
   '/egypt-calc',
   '/legal-ai',
   '/library',
+  '/team',
   '/term-sheet-analyzer',
   '/whatsapp-agent',
 ];
