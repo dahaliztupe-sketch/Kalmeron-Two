@@ -51,8 +51,6 @@
   ],
   "exclude": [
     "node_modules",
-    ".next/dev",
-    "artifacts",
-    "src/mobile-app"
+    ".next/dev"
   ]
 }
