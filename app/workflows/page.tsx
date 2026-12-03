@@ -38,7 +38,7 @@ export default function WorkflowsPage() {
     <SeoLandingShell
       eyebrow={`${PATHS.length} مساراً جاهزاً`}
       title="مسارات العمل"
-      description="بدلاً من تشغيل كل مساعد بمفرده، شغّل مساراً كاملاً بنقرة واحدة. كل مسار يُنسّق بين عدّة مساعدين لحلّ مشكلة معقّدة من البداية للنهاية."
+      description="بدلاً من تشغيل كل مساعد بمفرده، شغّل مساراً كاملاً من مساحة العمل: تدخل مدخلاته، وكل خطوة لمساعد متخصّص، ومخرَج كل خطوة يظهر لك."
       breadcrumbs={[{ label: "مسارات العمل" }]}
     >
       <SectionHeader
@@ -71,7 +71,7 @@ export default function WorkflowsPage() {
               <div className="flex items-start justify-between mb-2 gap-3">
                 <h3 className="text-lg font-semibold text-white leading-tight">{w.title}</h3>
                 <span className="text-xs text-cyan-300 bg-cyan-500/10 px-2 py-1 rounded-lg whitespace-nowrap">
-                  {w.steps} خطوات · {w.agents} مساعدين
+                  {w.steps} خطوات · {w.agents === 1 ? "مساعد واحد" : w.agents === 2 ? "مساعدان" : `${w.agents} مساعدين`}
                 </span>
               </div>
               <p className="text-sm text-zinc-400 leading-relaxed">{w.desc}</p>
@@ -83,12 +83,11 @@ export default function WorkflowsPage() {
       <SectionHeader title="مزايا المسارات" />
       <section className="mb-12">
         <ul className="space-y-3">
-          <FeatureCheck>أكثر من خمسين مساراً جاهزاً للسوق العربي.</FeatureCheck>
-          <FeatureCheck>إنشاء مسارات مخصّصة عبر مُنشئ بصري مبسّط.</FeatureCheck>
-          <FeatureCheck>جدولة المسارات لتعمل يومياً أو أسبوعياً أو شهرياً.</FeatureCheck>
-          <FeatureCheck>محفّزات من خدمات خارجية (Stripe، Slack، البريد).</FeatureCheck>
-          <FeatureCheck>منطق شرطي متقدّم (تفرّعات، حلقات، شروط).</FeatureCheck>
-          <FeatureCheck>سوق مسارات: شارك مساراتك واستفد من مسارات الآخرين.</FeatureCheck>
+          <FeatureCheck>{`${PATHS.length} مساراً فقط، لا أكثر: القائمة تُقرأ من مكتبة المسارات، وأي رقم هنا يطابقها.`}</FeatureCheck>
+          <FeatureCheck>كل مسار خطوتان أو ثلاث، كل خطوة لمساعد واحد، ومخرَج كل خطوة ظاهر لك.</FeatureCheck>
+          <FeatureCheck>التشغيل من مساحة العمل بعد تسجيل الدخول، والمسار لا ينشر ولا ينفق شيئاً.</FeatureCheck>
+          <FeatureCheck>المخرجات مسودات عربية تحتاج مراجعتك، وليست قرارات جاهزة للتنفيذ.</FeatureCheck>
+          <FeatureCheck>غير موجود بعد: منشئ مسارات مخصّصة، جدولة تلقائية، محفّزات خارجية (Stripe أو Slack)، منطق شرطي، وسوق لمشاركة المسارات.</FeatureCheck>
         </ul>
       </section>
     </SeoLandingShell>
