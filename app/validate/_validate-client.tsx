@@ -18,6 +18,7 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
   const [error, setError] = useState<string | null>(null);
   const [plan, setPlan] = useState<ValidatedPlan | null>(null);
   const [fallbackText, setFallbackText] = useState<string | null>(null);
+  const [degraded, setDegraded] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
@@ -107,6 +108,7 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
     setPlan(null);
     setRestored(null);
     setFallbackText(null);
+    setDegraded(false);
     setShareUrl(null);
     setSavedId(null);
     setFb(null);
@@ -131,7 +133,10 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
       }
       const data = await res.json();
       if (data.plan) setPlan(data.plan as ValidatedPlan);
-      else setFallbackText(String(data.result ?? ""));
+      else {
+        setDegraded(data.degraded === "plan_not_structured");
+        setFallbackText(String(data.result ?? ""));
+      }
     } catch {
       setError("تعذّر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.");
     } finally {
@@ -250,8 +255,18 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
         </>
       )}
       {fallbackText && (
-        <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-5 text-sm text-neutral-300 whitespace-pre-wrap leading-7">
-          {fallbackText}
+        <div className="space-y-3">
+          {degraded && (
+            <div className="rounded-2xl border border-amber-500/30 bg-amber-500/[0.06] px-5 py-4 text-sm leading-relaxed text-amber-200/90">
+              النسخة المنظّمة من الخطة لم تُنتج هذه المرة، فهذا تحليل نصّي عام: بلا
+              تصنيف لكل نقطة (افتراض / معلومة منك / يحتاج تحقق) وبلا قائمة نقاط
+              التحقق بروابط البحث. جرّب مرة أخرى، أو أضف تفاصيل أكثر عن العميل
+              والمشكلة لتحسين النتيجة.
+            </div>
+          )}
+          <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-5 text-sm text-neutral-300 whitespace-pre-wrap leading-7">
+            {fallbackText}
+          </div>
         </div>
       )}
     </div>

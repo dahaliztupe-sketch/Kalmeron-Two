@@ -106,7 +106,10 @@ export async function POST(request: NextRequest) {
 
     const resultText = response.text || '';
 
-    return NextResponse.json({ result: resultText });
+    // The structured plan did not survive parsing. Say so instead of letting the
+    // prose read like the structured result: the prose has no basis labels and no
+    // verification list, and a founder should not have to notice that themselves.
+    return NextResponse.json({ result: resultText, plan: null, degraded: 'plan_not_structured' });
   } catch (error) {
     const { logger } = await import('@/src/lib/logger');
     logger.error({ err: error }, '[ideas/analyze] error');
