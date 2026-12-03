@@ -6,7 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Inbox as InboxIcon, CheckCircle2, XCircle, Loader2, Clock } from "lucide-react";
+import { Inbox as InboxIcon, CheckCircle2, XCircle, Loader2, Clock, Pencil } from "lucide-react";
 import { toast } from "sonner";
 
 interface Item {
@@ -47,6 +47,8 @@ export default function InboxPage() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>("pending");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<string>("");
 
   const refresh = useCallback(async () => {
     if (!user) return;
@@ -69,17 +71,30 @@ export default function InboxPage() {
 
   const decide = async (it: Item, decision: "approve" | "reject") => {
     if (!user) return;
+    let editedInput: Record<string, unknown> | undefined;
+    if (decision === "approve" && editingId === it.id) {
+      try {
+        const parsed = JSON.parse(draft);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("shape");
+        editedInput = parsed as Record<string, unknown>;
+      } catch {
+        toast.error("الصيغة غير صحيحة: عدّل الحقول كـ JSON قبل الموافقة.");
+        return;
+      }
+    }
     setBusyId(it.id);
     try {
       const token = await user.getIdToken();
       const r = await fetch("/api/actions/inbox", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ actionDocId: it.id, decision }),
+        body: JSON.stringify(editedInput ? { actionDocId: it.id, decision, editedInput } : { actionDocId: it.id, decision }),
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "فشلت العملية");
       toast.success(decision === "approve" ? "تمت الموافقة والتنفيذ." : "تم الرفض.");
+      setEditingId(null);
+      setDraft("");
       await refresh();
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : "فشلت العملية");
@@ -123,12 +138,37 @@ export default function InboxPage() {
                 </CardHeader>
                 <CardContent className="space-y-3">
                   {it.rationale && <p className="text-sm text-neutral-300 italic">«{it.rationale}»</p>}
-                  <pre className="bg-black/40 border border-white/5 rounded-lg p-3 text-xs text-neutral-300 overflow-x-auto whitespace-pre-wrap">{JSON.stringify(it.input, null, 2)}</pre>
+                  {editingId === it.id ? (
+                    <div className="space-y-2">
+                      <textarea
+                        value={draft}
+                        onChange={(e) => setDraft(e.target.value)}
+                        spellCheck={false}
+                        dir="ltr"
+                        className="w-full min-h-[140px] bg-black/40 border border-white/10 rounded-lg p-3 text-xs text-neutral-200 font-mono"
+                      />
+                      <p className="text-[11px] text-amber-300/80">التعديل يُحفظ مع الموافقة فقط. الرفض لا يغيّر الطلب.</p>
+                    </div>
+                  ) : (
+                    <pre className="bg-black/40 border border-white/5 rounded-lg p-3 text-xs text-neutral-300 overflow-x-auto whitespace-pre-wrap">{JSON.stringify(it.input, null, 2)}</pre>
+                  )}
                   {it.error && <p className="text-xs text-rose-400">خطأ: {it.error}</p>}
                   {it.status === "pending" && (
                     <div className="flex gap-2 pt-2">
                       <Button size="sm" onClick={() => decide(it, "approve")} disabled={busyId === it.id} className="bg-emerald-600 hover:bg-emerald-700">{busyId === it.id ? <Loader2 className="w-4 h-4 animate-spin ml-1" /> : <CheckCircle2 className="w-4 h-4 ml-1" />}موافقة وتنفيذ</Button>
                       <Button size="sm" variant="secondary" onClick={() => decide(it, "reject")} disabled={busyId === it.id}><XCircle className="w-4 h-4 ml-1" /> رفض</Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={busyId === it.id}
+                        onClick={() => {
+                          if (editingId === it.id) { setEditingId(null); setDraft(""); return; }
+                          setEditingId(it.id);
+                          setDraft(JSON.stringify(it.input ?? {}, null, 2));
+                        }}
+                      >
+                        <Pencil className="w-4 h-4 ml-1" /> {editingId === it.id ? "إلغاء التعديل" : "تعديل"}
+                      </Button>
                     </div>
                   )}
                 </CardContent>
