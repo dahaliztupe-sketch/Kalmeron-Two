@@ -13,7 +13,18 @@ const NO_STORE_HEADERS = {
   Pragma: 'no-cache',
 } as const;
 
-type CheckStatus = 'connected' | 'unreachable' | 'disabled' | 'configured' | 'unconfigured' | 'protected' | 'unprotected';
+type CheckStatus =
+  | 'connected'
+  | 'unreachable'
+  | 'disabled'
+  | 'configured'
+  | 'unconfigured'
+  | 'protected'
+  | 'unprotected'
+  // An optional service this deployment does not run. Not a fault.
+  | 'not_deployed'
+  // A module with no probe behind it. Says nothing about whether it works.
+  | 'not_checked';
 
 async function withTimeout<T>(ms: number, fn: () => Promise<T>): Promise<T> {
   return await Promise.race([
@@ -70,14 +81,14 @@ export async function GET() {
         checks: {
           firestore: 'disabled',
           knowledgeGraph: 'disabled',
-          learningLoop: 'connected',
-          virtualMeeting: 'connected',
-          launchpad: 'connected',
-          expertFactory: 'connected',
-          pdfWorker: 'disabled',
-          egyptCalc: 'disabled',
-          llmJudge: 'disabled',
-          embeddingsWorker: 'disabled',
+          learningLoop: 'not_checked',
+          virtualMeeting: 'not_checked',
+          launchpad: 'not_checked',
+          expertFactory: 'not_checked',
+          pdfWorker: 'not_deployed',
+          egyptCalc: 'not_deployed',
+          llmJudge: 'not_deployed',
+          embeddingsWorker: 'not_deployed',
         } as Record<string, CheckStatus>,
         meta: { mode: 'mock' },
       },
@@ -99,31 +110,37 @@ export async function GET() {
   checks.knowledgeGraph = 'disabled';
 
   // ── Feature subsystems ────────────────────────────────────────────────────
-  checks.learningLoop = 'connected';
-  checks.virtualMeeting = 'connected';
-  checks.launchpad = 'connected';
-  checks.expertFactory = 'connected';
+  // These are in-process modules, not services. Nothing probes them, so saying
+  // "connected" was a guess. Report that they are unchecked instead.
+  checks.learningLoop = 'not_checked';
+  checks.virtualMeeting = 'not_checked';
+  checks.launchpad = 'not_checked';
+  checks.expertFactory = 'not_checked';
 
   // ── Python sidecars ───────────────────────────────────────────────────────
-  const PDF_WORKER_URL = process.env.PDF_WORKER_URL || 'http://localhost:8000';
-  const EGYPT_CALC_URL = process.env.EGYPT_CALC_URL || 'http://localhost:8008';
-  const LLM_JUDGE_URL  = process.env.LLM_JUDGE_URL  || 'http://localhost:8080';
-  const EMB_WORKER_URL = process.env.EMBEDDINGS_WORKER_URL || 'http://localhost:8099';
+  // These sidecars are optional: the validate-your-idea path never calls them.
+  // A default localhost URL made them report "unreachable" on every request,
+  // which turned the whole endpoint into a permanent alarm. Ping only what an
+  // operator actually configured; otherwise say it is not deployed.
+  const sidecars: Array<[keyof typeof checks, string | undefined]> = [
+    ['pdfWorker', process.env.PDF_WORKER_URL],
+    ['egyptCalc', process.env.EGYPT_CALC_URL],
+    ['llmJudge', process.env.LLM_JUDGE_URL],
+    ['embeddingsWorker', process.env.EMBEDDINGS_WORKER_URL],
+  ];
 
-  const [, pdfStatus, pdfData]   = await safe('pdfWorker', () => pingService(PDF_WORKER_URL));
-  const [, calcStatus, calcData] = await safe('egyptCalc', () => pingService(EGYPT_CALC_URL));
-  const [, judgeStatus, judgeData] = await safe('llmJudge', () => pingService(LLM_JUDGE_URL));
-  const [, embStatus, embData]   = await safe('embeddingsWorker', () => pingService(EMB_WORKER_URL));
+  const sidecarData: Record<string, unknown> = {};
+  for (const [label, url] of sidecars) {
+    if (!url) {
+      checks[label] = 'not_deployed';
+      continue;
+    }
+    const [, status, data] = await safe(label, () => pingService(url));
+    checks[label] = status;
+    if (data && typeof data === 'object') sidecarData[label] = data;
+  }
 
-  checks.pdfWorker        = pdfStatus;
-  checks.egyptCalc        = calcStatus;
-  checks.llmJudge         = judgeStatus;
-  checks.embeddingsWorker = embStatus;
-
-  if (pdfData && typeof pdfData === 'object')   meta.pdfWorker        = pdfData;
-  if (calcData && typeof calcData === 'object')  meta.egyptCalc        = calcData;
-  if (judgeData && typeof judgeData === 'object') meta.llmJudge        = judgeData;
-  if (embData && typeof embData === 'object')    meta.embeddingsWorker = embData;
+  Object.assign(meta, sidecarData);
 
   // ── LLM providers ─────────────────────────────────────────────────────────
   try {
@@ -166,12 +183,12 @@ export async function GET() {
   }
 
   // ── Overall status ────────────────────────────────────────────────────────
-  const criticalDown = [
-    checks.firestore,
-    checks.pdfWorker,
-    checks.egyptCalc,
-    checks.embeddingsWorker,
-  ].some((s) => s === 'unreachable');
+  // Only things a visitor actually touches count against the status. A sidecar
+  // the operator never configured is not a fault, and neither is a provider
+  // that this deployment does not use.
+  const criticalDown =
+    checks.firestore === 'unreachable' ||
+    sidecars.some(([label]) => checks[label] === 'unreachable');
 
   const degraded =
     criticalDown ||
