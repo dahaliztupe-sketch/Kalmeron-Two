@@ -221,22 +221,24 @@ export default function PublicRunwayPage() {
         >
           <div className="flex items-center gap-2 text-indigo-200 text-xs font-bold uppercase tracking-wide mb-3">
             <Lock className="w-4 h-4" />
-            خاصية مجانية إضافيّة عند التسجيل
+            احفظ أرقامك على حسابك
           </div>
           <h3 className="font-display text-xl md:text-2xl font-extrabold text-white mb-2 leading-tight">
-            تنبيه يومي بالبريد عند هبوط رصيدك تحت العتبة
+            تنبيه بالبريد عند هبوط رصيدك تحت العتبة — لم يُفعَّل بعد
           </h3>
           <p className="text-white/75 leading-relaxed text-sm md:text-base mb-5">
-            احفظ أرقامك مرّة واحدة، وسنتابعها يوميّاً. حين ينزل الـ runway تحت{" "}
-            {inputs.thresholdMonths} شهر، يصلك بريد بالعربية بـ ٣ خطوات عمليّة
-            تستطيع تنفيذها فوراً. مجاناً، ضمن الباقة الأساسيّة.
+            الفكرة أن نحفظ أرقامك مرّة واحدة ونتابعها يوميّاً، وحين ينزل الـ runway
+            تحت {inputs.thresholdMonths} شهر يصلك بريد بالعربية بـ ٣ خطوات عمليّة.
+            التنبيه بالبريد غير مفعّل حاليًا: يحتاج إعداد خدمة البريد والمهمّة
+            اليوميّة قبل أن يصل أي شيء، فلن نَعِدك ببريد لن يصلك. سجّل الآن لتحفظ
+            أرقامك، وسنخبرك حين يعمل.
           </p>
           <div className="flex flex-wrap gap-3">
             <Link
               href={`/auth/signup?next=${encodeURIComponent("/cash-runway")}`}
               className="btn-primary px-5 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2"
             >
-              فعّل التنبيه مجاناً <ArrowLeft className="w-4 h-4" />
+              احفظ أرقامك مجاناً <ArrowLeft className="w-4 h-4" />
             </Link>
             <Link
               href="/"
