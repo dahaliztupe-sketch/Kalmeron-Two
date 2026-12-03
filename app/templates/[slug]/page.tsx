@@ -72,7 +72,7 @@ export default async function TemplatePage({ params }: PageProps) {
         dangerouslySetInnerHTML={{ __html: sanitizeJsonLd(jsonLd) }}
       />
       <SeoLandingShell
-        eyebrow={`قالب ${t.format.toUpperCase()} · ${DIFFICULTY_AR[t.difficulty]}`}
+        eyebrow={`دليل قالب · المخرج المقترح ${t.format.toUpperCase()} · ${DIFFICULTY_AR[t.difficulty]}`}
         title={t.titleAr}
         description={t.metaDescriptionAr}
         breadcrumbs={[
@@ -88,8 +88,9 @@ export default async function TemplatePage({ params }: PageProps) {
           </div>
           <div className="rounded-xl bg-white/[0.03] border border-white/10 p-4">
             <FileText className="w-5 h-5 text-indigo-400 mb-2" />
-            <div className="text-xs text-zinc-400">الصيغة</div>
+            <div className="text-xs text-zinc-400">المخرج المقترح</div>
             <div className="text-lg font-semibold text-white">{t.format.toUpperCase()}</div>
+            <div className="text-[11px] text-zinc-500 mt-1">لا يوجد ملف للتنزيل بعد</div>
           </div>
           <div className="rounded-xl bg-white/[0.03] border border-white/10 p-4">
             <Award className="w-5 h-5 text-amber-400 mb-2" />
@@ -133,9 +134,11 @@ export default async function TemplatePage({ params }: PageProps) {
         </section>
 
         <div className="rounded-2xl bg-gradient-to-br from-cyan-500/10 to-indigo-600/10 border border-cyan-500/20 p-8 text-center mb-12">
-          <h3 className="text-2xl font-bold text-white mb-2">احصل على القالب الآن</h3>
+          <h3 className="text-2xl font-bold text-white mb-2">ابنِ نسخة من هذا القالب</h3>
           <p className="text-zinc-400 mb-6">
-            ابدأ مع كلميرون واستخدم مساعد {t.agentSlug} لبناء نسخة مخصصة لشركتك.
+            محتوى القالب معروض في هذه الصفحة كاملًا لتنسخه وتستخدمه. الملف الجاهز للتنزيل
+            بصيغة {t.format.toUpperCase()} غير متاح بعد؛ سجّل الدخول لتستخدم مساعد {t.agentSlug} في
+            تخصيصه لشركتك.
           </p>
           <Link
             href={`/auth/signup?template=${slug}`}
@@ -157,7 +160,7 @@ export default async function TemplatePage({ params }: PageProps) {
                   className="rounded-xl bg-white/[0.03] border border-white/10 p-5 hover:border-cyan-500/30 transition"
                 >
                   <div className="text-sm font-semibold text-white mb-2">{r.titleAr}</div>
-                  <div className="text-xs text-zinc-400">{r.estimatedTimeMinutes} دقيقة · {r.format}</div>
+                  <div className="text-xs text-zinc-400">{r.estimatedTimeMinutes} دقيقة · المخرج المقترح {r.format.toUpperCase()}</div>
                 </Link>
               ))}
             </div>
