@@ -16,7 +16,7 @@ import { logger } from "@/src/lib/logger";
 const plan = {
   idea: "x", verdict: "proceed", verdictReason: "r",
   swot: { strengths: [], weaknesses: [], opportunities: [], threats: [] },
-  targetCustomer: "t", competitors: [], risks: [], nextSteps: [{ action: "a", days: 3, costEgp: null }],
+  targetCustomer: "t", toVerify: [], competitors: [], risks: [], nextSteps: [{ action: "a", days: 3, costEgp: null }],
 };
 const out = {
   positioning: "p", channels: [{ name: "n", why: "w", budgetEgp: 0, weeklyActions: ["a"], basis: "assumption" }],

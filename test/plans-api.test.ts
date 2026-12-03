@@ -28,7 +28,7 @@ import { isValidPlanId, newPlanId, MAX_PLANS_PER_USER } from "@/src/lib/plan/sto
 const plan = {
   idea: "x", verdict: "proceed", verdictReason: "r",
   swot: { strengths: [], weaknesses: [], opportunities: [], threats: [] },
-  targetCustomer: "t", competitors: [], risks: [],
+  targetCustomer: "t", toVerify: [], competitors: [], risks: [],
   nextSteps: [{ action: "a", days: 3, costEgp: null }],
 };
 const post = (body: unknown, auth = "Bearer tok") =>

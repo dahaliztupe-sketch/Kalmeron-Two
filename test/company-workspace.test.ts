@@ -23,7 +23,7 @@ import { sanitizeWorkspace } from "@/src/lib/company/workspace-store";
 const plan = {
   idea: "x", verdict: "proceed", verdictReason: "r",
   swot: { strengths: [], weaknesses: [], opportunities: [], threats: [] },
-  targetCustomer: "t", competitors: [], risks: [], nextSteps: [{ action: "a", days: 3, costEgp: null }],
+  targetCustomer: "t", toVerify: [], competitors: [], risks: [], nextSteps: [{ action: "a", days: 3, costEgp: null }],
 };
 const mk = (state: unknown) => ({ plan, intake: { stage: "idea", team: "solo" }, state });
 const req = (method: string, body?: unknown, auth = "Bearer t") =>
