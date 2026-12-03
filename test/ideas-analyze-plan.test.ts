@@ -142,6 +142,34 @@ describe("/api/ideas/analyze format=plan (guest, compact shape)", () => {
     expect(generate).toHaveBeenCalledTimes(3);
   });
 
+  it("constrains the first guest attempt with a JSON Schema", async () => {
+    generate.mockResolvedValueOnce({ text: JSON.stringify(compactPlan) });
+    await POST(req({ ideaDesc: "فكرة", format: "plan" }));
+    const cfg = generate.mock.calls[0][0].config as Record<string, unknown>;
+    expect(cfg.responseMimeType).toBe("application/json");
+    const schema = cfg.responseJsonSchema as { required: string[] };
+    expect(schema.required).toEqual(["verdict", "verdictReason", "risks", "toVerify", "nextSteps"]);
+  });
+
+  it("drops the schema and retries when the schema-constrained call fails", async () => {
+    generate
+      .mockRejectedValueOnce(new Error("schema rejected"))
+      .mockResolvedValueOnce({ text: JSON.stringify(compactPlan) });
+    const j = await (await POST(req({ ideaDesc: "فكرة", format: "plan" }))).json();
+    expect(j.plan.verdict).toBe("refine");
+    expect(generate).toHaveBeenCalledTimes(2);
+    const retryCfg = generate.mock.calls[1][0].config as Record<string, unknown>;
+    expect(retryCfg.responseJsonSchema).toBeUndefined();
+  });
+
+  it("recovers a JSON object wrapped in prose instead of falling back", async () => {
+    generate.mockResolvedValueOnce({ text: "إليك التحليل:\n```json\n" + JSON.stringify(compactPlan) + "\n```" });
+    const j = await (await POST(req({ ideaDesc: "فكرة", format: "plan" }))).json();
+    expect(j.compact).toBe(true);
+    expect(j.plan.verdict).toBe("refine");
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+
   it("uses the cheaper model for guests", async () => {
     generate.mockResolvedValueOnce({ text: JSON.stringify(compactPlan) });
     await POST(req({ ideaDesc: "فكرة", format: "plan" }));
