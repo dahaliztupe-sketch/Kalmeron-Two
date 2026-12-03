@@ -13,7 +13,10 @@ export const ConstraintsSchema = z.object({
 
 export const CompanyBriefSchema = z.object({
   idea: z.string().min(1).max(500),
-  targetCustomer: z.string().min(1).max(400),
+  // Empty is allowed for the same reason ValidatedPlanSchema allows it: the
+  // compact (guest) plan carries no customer field. Requiring a character here
+  // threw inside briefFromPlan and turned the role step into a 500.
+  targetCustomer: z.string().max(400),
   verdict: z.enum(["proceed", "refine", "stop"]),
   competitors: z.array(z.string().max(120)).max(8),
   constraints: ConstraintsSchema,
@@ -47,7 +50,7 @@ export function briefFromPlan(
 export function briefToPromptBlock(b: CompanyBrief): string {
   return [
     `الفكرة: ${b.idea}`,
-    `العميل المستهدف: ${b.targetCustomer}`,
+    `العميل المستهدف: ${b.targetCustomer || "غير محدد (نسخة مختصرة)"}`,
     `حكم التحقق: ${b.verdict}`,
     `المنافسون المعروفون: ${b.competitors.join("، ") || "غير محدد"}`,
     `الميزانية (جنيه): ${b.constraints.budgetEgp ?? "غير محددة"}`,
