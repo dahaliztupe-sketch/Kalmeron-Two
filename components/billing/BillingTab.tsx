@@ -140,7 +140,7 @@ export function BillingTab() {
                       ? "مجانية دائماً"
                       : currentPlan.id === "enterprise"
                       ? "تسعير مخصص"
-                      : `${fmt(currentPlan.priceMonthlyEgp)} جنيه / شهر`}
+                      : "الأسعار المقترحة غير نهائية — الدفع غير مفعّل بعد"}
                   </p>
                   <p className="text-xs text-neutral-400 mt-1">{currentPlan.taglineAr}</p>
                 </div>
