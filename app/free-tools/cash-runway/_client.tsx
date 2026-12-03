@@ -235,7 +235,7 @@ export default function PublicRunwayPage() {
           </p>
           <div className="flex flex-wrap gap-3">
             <Link
-              href={`/auth/signup?next=${encodeURIComponent("/cash-runway")}`}
+              href={`/auth/signup?next=${encodeURIComponent("/free-tools/cash-runway")}`}
               className="btn-primary px-5 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2"
             >
               احفظ أرقامك مجاناً <ArrowLeft className="w-4 h-4" />

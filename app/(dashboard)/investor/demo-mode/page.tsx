@@ -294,7 +294,7 @@ export default function DemoModePage() {
               { label: "مراجعة نبضة المنصّة (المؤشّرات)", href: "/investor" },
               { label: "تجربة المسار الموصى به من بدايته إلى نهايته", href: "/chat" },
               { label: "إعداد حساب نموذجي ببيانات شركة واقعية", href: "/chat" },
-              { label: "تجهيز بصفحة عرض المستثمر التفاعلية", href: "/investor-deck" },
+              { label: "تجهيز بصفحة عرض المستثمر التفاعلية", href: "/investor" },
             ].map((s, i) => (
               <li
                 key={i}

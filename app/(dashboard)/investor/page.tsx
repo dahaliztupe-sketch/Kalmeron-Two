@@ -301,7 +301,7 @@ export default function InvestorMetricsPage() {
                   iconBg: "bg-amber-500/10",
                 },
                 {
-                  href: "/cash-runway",
+                  href: "/free-tools/cash-runway",
                   icon: BarChart3,
                   title: "تحليل الـ Runway",
                   description: "احسب الوقت المتبقي لاحتياطي النقد وخطة الإنقاذ",

@@ -313,7 +313,7 @@ export default function FinancialModelPage() {
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }}
               className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {[
-                { href: "/cash-runway", labelKey: "cashRunway", icon: "🛫" },
+                { href: "/free-tools/cash-runway", labelKey: "cashRunway", icon: "🛫" },
                 { href: "/smart-pricing", labelKey: "smartPricing", icon: "💰" },
                 { href: "/investor", labelKey: "investor", icon: "📊" },
               ].filter(({ href }) => !isRedirectedPath(href)).map(({ href, labelKey, icon }) => (

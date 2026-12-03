@@ -288,8 +288,8 @@ export default function LegalAIPage() {
               className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {[
                 { href: "/contract-review", labelKey: "contractReview", icon: "📜" },
-                { href: "/founder-agreement", labelKey: "founderAgreement", icon: "🤝" },
-                { href: "/setup-egypt", labelKey: "setupEgypt", icon: "🏛️" },
+                { href: "/legal-templates", labelKey: "founderAgreement", icon: "🤝" },
+                { href: "/egypt-calc", labelKey: "setupEgypt", icon: "🏛️" },
               ].filter(({ href }) => !isRedirectedPath(href)).map(({ href, labelKey, icon }) => (
                 <Link key={href} href={href}
                   className="bg-slate-800/40 border border-slate-700/30 hover:border-slate-600/50 rounded-xl p-4 text-center transition-all group">

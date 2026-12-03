@@ -193,7 +193,7 @@ export default function BenchmarkingPage() {
             className="grid grid-cols-3 gap-3">
             {[
               { href: "/financial-model", label: "النموذج المالي", icon: "📈" },
-              { href: "/cash-runway", label: "المدرج المالي", icon: "🛫" },
+              { href: "/free-tools/cash-runway", label: "المدرج المالي", icon: "🛫" },
               { href: "/growth-lab", label: "مختبر النمو", icon: "🚀" },
             ].filter(({ href }) => !isRedirectedPath(href)).map(({ href, label, icon }) => (
               <Link key={href} href={href}

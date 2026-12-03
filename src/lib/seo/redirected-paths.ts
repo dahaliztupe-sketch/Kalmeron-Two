@@ -67,6 +67,12 @@ export function isRedirectedPath(pathname: string): boolean {
  */
 export const REDIRECT_DESTINATIONS: Readonly<Record<string, string>> = {
   '/brain': '/chat',
+  '/cash-runway': '/free-tools/cash-runway',
+  '/founder-agreement': '/legal-templates',
+  '/investor-deck': '/investor',
+  '/launchpad': '/ideas/analyze',
+  '/okr': '/plan',
+  '/wellbeing': '/cofounder-health',
   '/experts': '/chat',
   '/hr': '/company-builder',
   '/org-chart': '/company-builder',
@@ -81,4 +87,16 @@ export const REDIRECT_DESTINATIONS: Readonly<Record<string, string>> = {
 export function redirectTarget(pathname: string): string | null {
   const p = pathname.replace(/\/+$/, "") || "/";
   return REDIRECT_DESTINATIONS[p] ?? null;
+}
+
+/**
+ * The href a link should actually use.
+ *
+ * A link to a moved route should follow the move instead of bouncing the
+ * founder through a redirect. Returns null for frozen features that have no
+ * destination, so callers can drop the card rather than ship a dead end.
+ */
+export function resolveHref(href: string): string | null {
+  if (!isRedirectedPath(href)) return href;
+  return redirectTarget(href);
 }
