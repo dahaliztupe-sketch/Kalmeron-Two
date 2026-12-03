@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "motion/react";
-import { AppShell } from "@/components/layout/AppShell";
+import { PublicShell } from "@/components/layout/PublicShell";
 import {
   Search, Sparkles, MessageSquare, Star, CheckCircle2,
   Brain, FlaskConical, Scale, Radar, Shield,
@@ -302,7 +302,7 @@ export default function AgentsPage() {
   const colors = stageColorMap[activeStage];
 
   return (
-    <AppShell>
+    <PublicShell>
       <div dir="rtl" className="max-w-6xl mx-auto space-y-8 pb-16">
 
         {/* Header */}
@@ -319,17 +319,18 @@ export default function AgentsPage() {
               </h1>
               <p className="text-text-secondary max-w-2xl leading-relaxed">
                 {/* lexicon-allow */}
-                <span className="brand-gradient-text font-bold">{AGENTS.length}+ وكيل ذكي</span> منظّمون حسب رحلتك —
-                من أول فكرة حتى بناء إمبراطوريتك.
+                <span className="brand-gradient-text font-bold">{AGENTS.length} دور</span> مخطَّط داخل المنتج، منظّمون حسب رحلتك
+                من أول فكرة حتى بناء شركتك. هذه قائمة الأدوار المتوقّعة وليست كلها متاحة: المتاح للتجربة الآن هو مسار
+                «تحقّق من فكرتك»، ومخرجاته مسودات غير مراجعة بشرياً.
               </p>
             </div>
             <Link
-              href="/chat"
+              href="/validate"
               className="btn-primary flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold shrink-0"
             >
               <MessageSquare className="w-4 h-4" />
               {/* lexicon-allow */}
-              تحدث مع وكيل الآن
+              جرّب «تحقّق من فكرتك»
             </Link>
           </div>
         </motion.div>
@@ -503,12 +504,7 @@ export default function AgentsPage() {
                           جديد
                         </span>
                       )}
-                      {agent.live && (
-                        <span className="flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                          مُفعّل
-                        </span>
-                      )}
+
                     </div>
 
                     {/* Stage badge top-right */}
@@ -623,6 +619,6 @@ export default function AgentsPage() {
           <div className="absolute bottom-0 right-20 w-48 h-48 bg-cyan-600/5 rounded-full blur-3xl" />
         </motion.div>
       </div>
-    </AppShell>
+    </PublicShell>
   );
 }

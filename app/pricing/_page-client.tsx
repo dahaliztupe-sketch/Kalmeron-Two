@@ -27,7 +27,7 @@ export default function PricingPage() {
       <main className="max-w-2xl mx-auto px-4 md:px-8 py-16 md:py-24">
         <h1 className="text-3xl md:text-4xl font-bold leading-tight mb-6">الأسعار لم تُحدَّد بعد</h1>
         <p className="text-text-secondary leading-relaxed mb-4">
-          كلميرون مشروع تجريبي بُني بمساعدة الذكاء الاصطناعي، وحالته الآن &quot;تجريبي، متوقف مؤقتاً&quot;.
+          كلميرون مشروع تجريبي بُني بمساعدة الذكاء الاصطناعي، وحالته الآن &quot;نسخة تجريبية متاحة للتجربة، بلا مدفوعات&quot;.
           لم نحدد أي سعر أو خطة مدفوعة، ولا توجد بوابة دفع مفعّلة، ولن يُخصم منك شيء.
         </p>
         <p className="text-text-secondary leading-relaxed mb-4">
