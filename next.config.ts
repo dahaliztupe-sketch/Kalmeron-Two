@@ -144,7 +144,6 @@ const nextConfig: NextConfig = {
       { source: '/usage',               destination: '/settings/usage', permanent: true },
       { source: '/labs',                 destination: '/lab', permanent: true },
       // ── Frozen (2026-12): outside the single validate-your-idea path. Code kept; remove the line to restore. ──
-      { source: '/investor',               destination: '/dashboard', permanent: false },
     ];
   },
   allowedDevOrigins: process.env.REPLIT_DEV_DOMAIN ? [

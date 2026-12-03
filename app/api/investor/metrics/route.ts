@@ -3,7 +3,9 @@ import {
   DEMO_PATH,
   DEMO_SIDECARS,
   PLATFORM_FACTS,
+  enabledObservabilityStack,
 } from "@/src/lib/investor/demo-config";
+import { AgentRegistry } from "@/src/ai/agents/registry";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +19,12 @@ export async function GET() {
     {
       ok: true,
       generatedAt: new Date().toISOString(),
-      platform: PLATFORM_FACTS,
+      platform: {
+        ...PLATFORM_FACTS,
+        // Counted, not typed in: this number goes in front of investors.
+        totalAgentsRegistered: Object.keys(AgentRegistry).length,
+        observabilityStack: enabledObservabilityStack(),
+      },
       demoPath: DEMO_PATH.map((a) => ({
         slug: a.slug,
         displayNameAr: a.displayNameAr,

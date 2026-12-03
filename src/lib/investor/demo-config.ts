@@ -38,7 +38,7 @@ export const DEMO_PATH: DemoAgentEntry[] = [
     slug: "idea-validator",
     displayNameAr: "محلّل الأفكار",
     pitchAr:
-      "يحوّل فكرة في سطرين إلى تقرير SWOT كامل خلال أقل من 30 ثانية، مبني على بيانات السوق المصري.",
+      "يحوّل فكرة في سطرين إلى تقرير SWOT كامل مبني على بيانات السوق المصري.",
     demoPromptAr:
       "حلّل فكرة: تطبيق لتوصيل الوجبات الصحية للمكاتب في القاهرة بميزانية 200 ألف جنيه.",
     href: "/chat?q=" + encodeURIComponent("حلّل فكرة: تطبيق لتوصيل الوجبات الصحية للمكاتب في القاهرة"),
@@ -60,7 +60,7 @@ export const DEMO_PATH: DemoAgentEntry[] = [
     slug: "cfo-agent",
     displayNameAr: "المدير المالي",
     pitchAr:
-      "نمذجة مالية، تحليل سيناريوهات، وتنبؤ بالتدفق النقدي بدقّة محاسب — مدعوم بحسابات ضرائب مصرية حتمية.",
+      "نمذجة مالية، تحليل سيناريوهات، وتنبؤ بالتدفق النقدي — مدعوم بحسابات ضرائب مصرية حتمية وخطوات ظاهرة يمكن مراجعتها.",
     demoPromptAr:
       "ابنِ نموذج مالي 3 سنوات مع 3 سيناريوهات للمشروع.",
     href: "/free-tools/cash-runway",
@@ -169,24 +169,49 @@ export const DEMO_ENV_REQUIREMENTS = [
  * Investor-facing platform metrics — sourced statically until live wiring.
  * Update this when capabilities change so the dashboard never lies.
  */
+/**
+ * Platform facts shown to investors.
+ *
+ * These must be true as of the commit that ships them: an investor reading this
+ * page can check every line. The agent count is computed from AgentRegistry by
+ * the metrics route, and the observability stack lists only what is actually
+ * wired and enabled at request time (see buildPlatformFacts).
+ *
+ * Removed 2026-12-03 because they were not true: OpenAI and Anthropic were
+ * listed as providers but nothing in the repo calls them (every agent uses
+ * Gemini), and "AI Governance" was listed as a module that does not exist.
+ */
 export const PLATFORM_FACTS = {
   demoReadyAgents: DEMO_PATH.filter((a) => a.readiness === "ready").length,
   betaAgents: DEMO_PATH.filter((a) => a.readiness === "beta").length,
-  totalAgentsRegistered: 16,
   supportedLanguages: ["العربية المصرية", "العربية الفصحى", "English"] as string[],
   targetMarkets: ["مصر", "السعودية", "الإمارات"] as string[],
   sidecars: DEMO_SIDECARS.length,
-  llmProviders: ["Google Gemini", "OpenAI", "Anthropic"] as string[],
+  llmProviders: ["Google Gemini"] as string[],
   defaultDailyBudgetUsd: 5,
-  observabilityStack: ["Sentry", "Langfuse", "OpenMeter"] as string[],
   complianceModules: [
     "PII Redactor",
     "Audit Log",
-    "AI Governance",
     "Rate Limiting",
     "Bearer Auth",
+    "CSRF",
+    "Prompt Guard",
+    "RBAC",
   ] as string[],
 } as const;
+
+/**
+ * Observability that is actually on: Sentry ships initialised, Langfuse and
+ * OpenMeter only report when their keys are configured.
+ */
+export function enabledObservabilityStack(): string[] {
+  const stack: string[] = ["Sentry"];
+  if (process.env.LANGFUSE_PUBLIC_KEY && process.env.LANGFUSE_SECRET_KEY) {
+    stack.push("Langfuse");
+  }
+  if (process.env.OPENMETER_API_KEY) stack.push("OpenMeter");
+  return stack;
+}
 
 export const DEMO_MODE_COOKIE = "kalmeron_demo_mode";
 
