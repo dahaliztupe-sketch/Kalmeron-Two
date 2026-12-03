@@ -29,7 +29,7 @@ const DEPARTMENTS = [
     icon: Bot,
     title: "مساعدون بالذكاء الاصطناعي",
     subtitle: "Your AI Team",
-    desc: "فريق متكامل من المسوّقين والمحاسبين والمحامين والمحلّلين بدوام كامل.",
+    desc: "فريق متكامل من المسوّقين والمحاسبين والمحلّلين — مسودات أولية تراجعها بنفسك.",
     gradient: "from-indigo-500 to-violet-500",
     border: "border-indigo-500/20 hover:border-indigo-400/50",
     glowColor: "rgba(99,102,241,0.12)",
@@ -47,7 +47,7 @@ const DEPARTMENTS = [
     icon: Briefcase,
     title: "المدير المالي",
     subtitle: "CFO الذكي",
-    desc: "نماذج مالية احترافية وتوقعات تدفق نقدي جاهزة للمستثمرين في دقائق.",
+    desc: "مسودات نماذج مالية وتقديرات تدفق نقدي أولية — تراجعها قبل عرضها على أي مستثمر.",
     gradient: "from-emerald-500 to-cyan-500",
     border: "border-emerald-500/20 hover:border-emerald-400/50",
     glowColor: "rgba(16,185,129,0.12)",
@@ -56,7 +56,7 @@ const DEPARTMENTS = [
     icon: Scale,
     title: "الحارس القانوني",
     subtitle: "Legal Guard",
-    desc: "عقود ونماذج قانونية جاهزة تغطي الاحتياجات الأساسية لشركتك الناشئة.",
+    desc: "مسودات عقود ونماذج أولية تُراجع مع محامٍ قبل الاعتماد عليها.",
     gradient: "from-amber-500 to-orange-500",
     border: "border-amber-500/20 hover:border-amber-400/50",
     glowColor: "rgba(245,158,11,0.12)",
@@ -65,7 +65,7 @@ const DEPARTMENTS = [
     icon: Shield,
     title: "حارس الأخطاء",
     subtitle: "Mistake Shield",
-    desc: "يحذرك من أخطاء التأسيس الشائعة قبل وقوعها.",
+    desc: "ينبّهك إلى أخطاء تأسيس شائعة قبل وقوعها (قائمة تجريبية غير موثّقة).",
     gradient: "from-violet-500 to-purple-500",
     border: "border-violet-500/20 hover:border-violet-400/50",
     glowColor: "rgba(139,92,246,0.12)",
@@ -74,7 +74,7 @@ const DEPARTMENTS = [
     icon: Radar,
     title: "رادار الفرص",
     subtitle: "Opportunity Radar",
-    desc: "تنبيهات لحظية بأحدث جولات التمويل والمسابقات والحاضنات المناسبة.",
+    desc: "فكرة قيد التطوير: تنبيهات بجولات التمويل والمسابقات — غير مفعّلة حالياً.",
     gradient: "from-rose-500 to-red-500",
     border: "border-rose-500/20 hover:border-rose-400/50",
     glowColor: "rgba(244,63,94,0.12)",
@@ -198,7 +198,7 @@ function CompCell({ value, kalmeron = false }: { value: boolean | string; kalmer
 function StatsStrip() {
   const stats = [
     { value: "مجاني حالياً",  label: "الأسعار لم تُحدَّد بعد",        gradient: "from-cyan-400 to-sky-300",      border: "border-cyan-500/12",    glow: "rgba(56,189,248,0.08)"  },
-    { value: "٧",       label: "أقسام تشغيلية",    gradient: "from-indigo-400 to-violet-400", border: "border-indigo-500/12",  glow: "rgba(99,102,241,0.08)"  },
+    { value: "تحقّق",       label: "من فكرتك قبل الإنفاق",    gradient: "from-indigo-400 to-violet-400", border: "border-indigo-500/12",  glow: "rgba(99,102,241,0.08)"  },
     { value: "١٠",      label: "أدوار تشغيلية (تجريبي)",    gradient: "from-fuchsia-400 to-pink-400",  border: "border-fuchsia-500/12", glow: "rgba(217,70,239,0.08)"  },
     { value: "تجريبي", label: "مسودات غير مراجعة بشرياً",  gradient: "from-emerald-400 to-teal-300",  border: "border-emerald-500/12", glow: "rgba(16,185,129,0.08)"  },
   ];
@@ -391,10 +391,10 @@ function DepartmentsSection() {
           className="text-center mb-12 md:mb-16"
         >
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/[0.08] bg-white/[0.04] text-[11px] text-cyan-200 mb-5">
-            <Sparkles className="w-3 h-3" /> سبعة أقسام تشغيلية — كل شيء في مكانه
+            <Sparkles className="w-3 h-3" /> أدوار تشغيلية تجريبية — كل شيء في مكانه
           </div>
           <h2 className="font-display text-2xl sm:text-3xl md:text-5xl font-extrabold text-white mb-4 leading-tight">
-            سبعة أقسام تشغيلية
+            أدوار تشغيلية تجريبية
             <br />
             <span className="brand-gradient-text">مترابطة في مكان واحد</span>
           </h2>

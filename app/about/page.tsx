@@ -48,7 +48,7 @@ const VALUES = [
 const STATS = [
   { value: "مجاني حالياً", label: "الأسعار لم تُحدَّد بعد", icon: Users },
   { value: "١٠", label: "أدوار تشغيلية (تجريبي)", icon: Bot },
-  { value: "٧", label: "أقسام تشغيلية", icon: Target },
+  { value: "تحقّق", label: "من فكرتك قبل الإنفاق", icon: Target },
   { value: "مسودات", label: "غير مراجعة بشرياً", icon: Zap },
 ];
 
