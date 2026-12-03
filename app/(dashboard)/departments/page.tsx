@@ -220,7 +220,7 @@ export default function DepartmentsPage() {
               <p className="text-xs text-text-secondary">عرض مرئي لجميع الوكلاء والعلاقات بينهم</p>
             </div>
           </div>
-          <Link href="/org-chart" className="flex items-center gap-1.5 text-xs font-semibold text-brand-cyan hover:gap-2.5 transition-all">
+          <Link href="/company-builder" className="flex items-center gap-1.5 text-xs font-semibold text-brand-cyan hover:gap-2.5 transition-all">
             عرض المخطط <ArrowLeft className="w-3.5 h-3.5" />
           </Link>
         </motion.div>

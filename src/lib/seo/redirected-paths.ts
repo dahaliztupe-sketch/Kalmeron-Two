@@ -50,7 +50,6 @@ export const REDIRECTED_PATHS: readonly string[] = [
   '/mistake-shield',
   '/okr',
   '/operations',
-  '/opportunities',
   '/org-chart',
   '/pitch-practice',
   '/real-estate',
