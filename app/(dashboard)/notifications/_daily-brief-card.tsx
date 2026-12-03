@@ -5,7 +5,7 @@ import { apiJson } from "@/src/lib/api-client";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/src/lib/utils";
 import { toast } from "sonner";
-import { Loader2, Mail, MessageCircle, Save, Send, Sunrise } from "lucide-react";
+import { Eye, Loader2, Mail, MessageCircle, Save, Send, Sunrise } from "lucide-react";
 
 interface DailyBriefPrefs {
   whatsapp: boolean;
@@ -37,6 +37,8 @@ export function DailyBriefCard() {
   const [prefs, setPrefs] = useState<DailyBriefPrefs | null>(null);
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
+  const [preview, setPreview] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -63,6 +65,22 @@ export function DailyBriefCard() {
 
   function patch(next: Partial<DailyBriefPrefs>) {
     setPrefs((p) => (p ? { ...p, ...next } : p));
+  }
+
+  /** Render today's brief in the page without sending anything. */
+  async function showPreview() {
+    setPreviewing(true);
+    try {
+      const res = await apiJson<{ preview?: string }>("/api/daily-brief/send", {
+        method: "POST",
+        body: JSON.stringify({ dryRun: true }),
+      });
+      setPreview(res.preview || "لا يوجد محتوى بعد — كمّل بيانات شركتك أولاً.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "تعذّر تجهيز المعاينة");
+    } finally {
+      setPreviewing(false);
+    }
   }
 
   async function save() {
@@ -247,6 +265,15 @@ export function DailyBriefCard() {
             </button>
             <button
               type="button"
+              onClick={showPreview}
+              disabled={previewing}
+              className="flex items-center gap-1.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-neutral-300 hover:text-white hover:bg-white/[0.08] px-3 py-2 text-xs font-bold transition-all disabled:opacity-50"
+            >
+              {previewing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Eye className="w-3.5 h-3.5" />}
+              اعرض هنا
+            </button>
+            <button
+              type="button"
               onClick={sendNow}
               disabled={sending}
               className="flex items-center gap-1.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-neutral-300 hover:text-white hover:bg-white/[0.08] px-3 py-2 text-xs font-bold transition-all disabled:opacity-50"
@@ -255,6 +282,17 @@ export function DailyBriefCard() {
               أرسل نسخة الآن
             </button>
           </div>
+
+          {preview && (
+            <div className="rounded-xl border border-white/[0.06] bg-black/20 p-3">
+              <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-neutral-500">
+                معاينة اليوم
+              </p>
+              <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words text-[11px] leading-relaxed text-neutral-300">
+                {preview}
+              </pre>
+            </div>
+          )}
 
           <p className="text-[10px] text-neutral-500 leading-relaxed">
             التسليم عبر واتساب يعمل فقط بعد تفعيل رقم أعمال واتساب. لو القناة غير جاهزة، الإرسال

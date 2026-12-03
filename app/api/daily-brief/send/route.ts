@@ -53,6 +53,18 @@ export async function POST(req: NextRequest) {
     targets.push({ channel: 'email', recipient: prefs.emailAddress });
   }
 
+  // A preview needs no destination: it renders the brief in the page instead
+  // of sending it, so requiring a configured channel would make the one
+  // harmless use of this endpoint the only one that fails.
+  if (targets.length === 0 && dryRun) {
+    return NextResponse.json({
+      ok: true,
+      dryRun: true,
+      preview: formatBriefForChannel(brief, 'email'),
+      brief,
+    });
+  }
+
   if (targets.length === 0) {
     return NextResponse.json({
       ok: false,
