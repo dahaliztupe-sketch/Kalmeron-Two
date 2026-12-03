@@ -180,7 +180,7 @@ export default function BrandVoicePage() {
             صوت <span className="brand-gradient-text">علامتك التجارية</span>
           </h1>
           <p className="text-neutral-400 text-sm">
-            عرّف شخصية شركتك مرة واحدة — وسيطبّقها كل مساعد تلقائياً على كل مخرجاته
+            عرّف شخصية شركتك مرة واحدة، واحفظها في ملف علامة تجارية تنزّله وتستخدمه في أدواتك
           </p>
         </div>
 
@@ -188,7 +188,7 @@ export default function BrandVoicePage() {
         <div className="mb-6 rounded-2xl border border-indigo-500/20 bg-indigo-500/5 p-4 flex items-start gap-3">
           <Sparkles className="w-4 h-4 text-indigo-300 flex-shrink-0 mt-0.5" />
           <p className="text-sm text-neutral-300">
-            <strong className="text-white">كيف يعمل؟</strong> بعد الحفظ، سيستخدم كل مساعد ذكي هذه المعلومات تلقائياً عند كتابة المحتوى، العقود، والردود — بدون أن تكرر نفسك في كل محادثة.
+            <strong className="text-white">كيف يعمل؟</strong> بعد الحفظ، تُخزَّن هذه المعلومات في ملف علامتك التجارية ويمكنك تنزيله واستخدامه. التمرير التلقائي إلى مخرجات المساعدين غير مفعّل بعد، فذكّر المساعد بالصوت الذي تريده في كل محادثة.
           </p>
         </div>
 
