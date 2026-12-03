@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
-import sitemap from "@/app/sitemap";
+import sitemap, { PRIVATE_APP_PATHS } from "@/app/sitemap";
 import { REDIRECTED_PATHS, isRedirectedPath } from "@/src/lib/seo/redirected-paths";
 
 describe("sitemap vs redirects", () => {
@@ -15,6 +15,10 @@ describe("sitemap vs redirects", () => {
     const bad = sitemap().filter((e) => isRedirectedPath(new URL(e.url).pathname)).map((e) => e.url);
     expect(bad).toEqual([]);
     expect(sitemap().length).toBeGreaterThan(5);
+  });
+  it("lists no auth-gated app page that 307s a signed-out crawler", () => {
+    const listed = sitemap().map((e) => new URL(e.url).pathname);
+    for (const p of PRIVATE_APP_PATHS) expect(listed).not.toContain(p);
   });
   it("matches whole segments only", () => {
     expect(isRedirectedPath("/glossary/x")).toBe(true);

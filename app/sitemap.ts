@@ -18,6 +18,18 @@ const siteUrl = (!rawUrl || rawUrl.includes('replit.dev') || rawUrl.includes('lo
   ? 'https://kalmeron-two.vercel.app'
   : rawUrl;
 
+/**
+ * App pages that redirect a signed-out visitor to /auth/login. They are real
+ * routes, but they are not crawlable content: a sitemap that lists them hands
+ * search engines four 307s. Checked live on 2026-12-03, where each returned 307.
+ */
+export const PRIVATE_APP_PATHS: readonly string[] = [
+  '/chat',
+  '/ideas/analyze',
+  '/plan',
+  '/opportunities',
+];
+
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
 
@@ -37,10 +49,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${siteUrl}/investor-deck`, lastModified: now, changeFrequency: 'monthly', priority: 0.85 },
     { url: `${siteUrl}/api-docs`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
     { url: `${siteUrl}/workflows`, lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
-    { url: `${siteUrl}/chat`, lastModified: now, changeFrequency: 'weekly', priority: 0.8 },
-    { url: `${siteUrl}/ideas/analyze`, lastModified: now, changeFrequency: 'weekly', priority: 0.8 },
-    { url: `${siteUrl}/plan`, lastModified: now, changeFrequency: 'weekly', priority: 0.8 },
-    { url: `${siteUrl}/opportunities`, lastModified: now, changeFrequency: 'daily', priority: 0.8 },
     { url: `${siteUrl}/marketplace`, lastModified: now, changeFrequency: 'weekly', priority: 0.7 },
     { url: `${siteUrl}/privacy`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
     { url: `${siteUrl}/terms`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
@@ -120,6 +128,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...glossaryPages,
     ...cityPages,
   ];
-  // Drop URLs that next.config.ts redirects away.
-  return all.filter((e) => !isRedirectedPath(new URL(e.url).pathname));
+  // Drop URLs that next.config.ts redirects away, and app pages that bounce a
+  // signed-out crawler to the login screen.
+  return all.filter((e) => {
+    const path = new URL(e.url).pathname;
+    return !isRedirectedPath(path) && !PRIVATE_APP_PATHS.includes(path);
+  });
 }
