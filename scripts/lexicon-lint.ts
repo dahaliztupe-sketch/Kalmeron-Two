@@ -19,9 +19,8 @@ const ALLOWED_FILES = new Set([
   'src/lib/copy/lexicon.ts',
   // SEO keyword catalogue intentionally uses raw English search terms.
   'src/lib/seo/use-cases.ts',
-  // Dedicated technical pages — lexicon entries explicitly grant these
-  // surfaces permission to use raw "MCP Server" / "API Docs" / "REST API".
-  'app/mcp-server/page.tsx',
+  // Dedicated technical page — lexicon entries explicitly grant this
+  // surface permission to use raw "API Docs" / "REST API".
   'app/api-docs/page.tsx',
   // Machine-readable feed for AI crawlers — English-only by spec.
   'app/llms.txt/route.ts',
@@ -30,12 +29,6 @@ const ALLOWED_FILES = new Set([
   'app/ai-experts/page.tsx',
   'app/ai-experts/[slug]/page.tsx',
   'app/(dashboard)/experts/page.tsx',
-  // English locale landing — explicitly uses English brand terms
-  // ("AI agents", "AI CFO", "AI team") for the international audience.
-  'app/en/page.tsx',
-  // Departmental Crew product page — markets the Finance crew as a
-  // standalone SKU with intentional product names ("CFO Agent", etc.).
-  'app/crews/finance/page.tsx',
 ]);
 const SKIP_DIRS = new Set(['node_modules', '.next', 'dist', 'build', '.local']);
 /** Generic English words that overlap with JS identifiers, Tailwind classes,
