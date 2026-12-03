@@ -69,6 +69,17 @@ const PROTECTED_PREFIXES = [
   '/sales-coach',
   '/profile',
   '/weekly-report',
+  // Added 2026-12-03: these dashboard routes were missing from this list, so an
+  // anonymous request rendered the page shell before the client-side AuthGuard
+  // redirected. The API behind each one still required a token; this only closes
+  // the flash of a signed-in page to a signed-out visitor.
+  '/arabic-templates',
+  '/benchmarking',
+  '/cap-table',
+  '/egypt-calc',
+  '/legal-ai',
+  '/term-sheet-analyzer',
+  '/whatsapp-agent',
 ];
 
 function isProtectedPath(pathname: string): boolean {
