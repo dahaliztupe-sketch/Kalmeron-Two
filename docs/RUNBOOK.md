@@ -50,7 +50,7 @@
 
 **Triage**
 1. Run `firebase firestore:usage` (locally with appropriate IAM).
-2. Check `app/api/admin/events/route.ts` polling — heavy default 10 s interval can cause storms in admin tabs.
+2. Check the admin audit polling: `app/api/admin/audit/route.ts` is the only admin feed now, and a heavy client-side interval can cause storms in admin tabs.
 
 **Mitigation**
 1. Throttle the live events poll: set `NEXT_PUBLIC_EVENTS_POLL_MS=60000` in Vercel env.
