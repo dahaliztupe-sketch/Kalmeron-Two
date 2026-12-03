@@ -54,7 +54,7 @@ export default function LibraryPage() {
   const [searchError, setSearchError] = React.useState("");
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
-  const authHeaders = React.useCallback(async () => {
+  const authHeaders = React.useCallback(async (): Promise<Record<string, string>> => {
     const token = await user?.getIdToken();
     return token ? { Authorization: `Bearer ${token}` } : {};
   }, [user]);
