@@ -14,35 +14,25 @@ Restoring does not add new code and does not change pricing or the validate path
 
 ## Inventory
 
-Line counts are the page directory's TypeScript files at the time of writing; they show roughly what is being kept alive, not how finished it is.
+This table was wrong until 2026-12-03: it claimed page code was kept for 23 routes, but a later dead-page sweep deleted 21 of those directories. Only two routes still had code. This list is checked against the tree, not against the document.
+
+### Still frozen (code in the repo, redirect active)
 
 | Route | Page code kept | Label used in the app |
 |---|---|---|
-| `/investor` | 4 files, 1,153 lines | عرض للمستثمرين |
-| `/weekly-report` | 2 files, 606 lines | التقرير الأسبوعي |
-| `/cap-table` | 1 file, 532 lines | إدارة الحصص |
-| `/contract-review` | 1 file, 513 lines | مراجع العقود |
-| `/whatsapp-agent` | 1 file, 445 lines | وكيل ذكي 24/7 |
-| `/brand-voice` | 1 file, 393 lines | صوت العلامة التجارية |
-| `/arabic-templates` | 1 file, 350 lines | (metadata: عقد العمل) |
-| `/mistake-shield` | 3 files, 320 lines | درع الأخطاء |
-| `/hr-ai` | 1 file, 313 lines | مساعد HR |
-| `/term-sheet-analyzer` | 1 file, 309 lines | تحليل Term Sheet |
-| `/legal-ai` | 1 file, 307 lines | المساعد القانوني |
 | `/legal-templates` | 2 files, 286 lines | النماذج القانونية |
-| `/customer-discovery` | 1 file, 275 lines | اكتشاف العملاء |
-| `/growth-lab` | 1 file, 266 lines | مختبر النمو |
-| `/email-ai` | 1 file, 224 lines | كاتب البريد الذكي |
-| `/smart-pricing` | 1 file, 220 lines | التسعير الذكي |
-| `/workflows-runner` | 1 file, 219 lines | مسارات جاهزة |
-| `/competitor-watch` | 1 file, 216 lines | رصد المنافسين |
-| `/benchmarking` | 1 file, 210 lines | (no label; route name only) |
-| `/market-intelligence` | 1 file, 204 lines | استخبارات السوق |
-| `/sales-coach` | 1 file, 203 lines | مدرّب المبيعات |
-| `/cofounder-health` | 1 file, 111 lines | فحص صحة فريق المؤسسين |
-| `/pitch-practice` | 1 file, 66 lines | تدريب الـ Pitch |
 
-23 routes, roughly 7,700 lines of page code.
+### Restored
+
+| Route | Restored | Why it was the safest first batch |
+|---|---|---|
+| `/mistake-shield` | 2026-12-03 | Static content page: no API calls, no user data, no pricing, and its own metadata already says it is an unreviewed automated tool. |
+
+### Gone
+
+Still redirected, but the page code no longer exists. Restoring one means writing it again, not deleting a line. `git log --diff-filter=D` finds the old files.
+
+`/investor`, `/weekly-report`, `/cap-table`, `/contract-review`, `/whatsapp-agent`, `/brand-voice`, `/arabic-templates`, `/hr-ai`, `/term-sheet-analyzer`, `/legal-ai`, `/customer-discovery`, `/growth-lab`, `/email-ai`, `/smart-pricing`, `/workflows-runner`, `/competitor-watch`, `/benchmarking`, `/market-intelligence`, `/sales-coach`, `/cofounder-health`, `/pitch-practice`
 
 ## What is not in this list
 
