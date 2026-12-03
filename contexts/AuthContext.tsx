@@ -7,6 +7,7 @@ import {
   signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
+  getAdditionalUserInfo,
   setPersistence,
   browserLocalPersistence,
   browserSessionPersistence,
@@ -21,6 +22,23 @@ import { toast } from "sonner";
 // renders an inert auth state so client pages like /auth/login, /auth/signup
 // and /pricing don't crash into the global error boundary.
 const FIREBASE_READY = isFirebaseConfigured();
+
+/**
+ * Tell the server this visitor just created an account, so the signup stage of
+ * the funnel stops reading zero. Fire-and-forget: analytics must never block or
+ * fail a sign-in, and the route is idempotent.
+ */
+async function markSignupIfNew(user: User): Promise<void> {
+  try {
+    const token = await user.getIdToken();
+    await fetch('/api/auth/mark-signup', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    /* best-effort */
+  }
+}
 
 // ─── DEV-ONLY test bypass ────────────────────────────────────────────────────
 // When NEXT_PUBLIC_DEV_TEST_USER=1 is set (never in production), AuthProvider
@@ -222,18 +240,22 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
     // Resolve any pending redirect-based sign-in BEFORE we wire up the listener
     // so the popup → redirect transition completes cleanly. Errors here are
     // surfaced as toasts but never block the rest of auth.
-    getRedirectResult(auth).catch((error: any) => {
-      const code = error?.code || "";
-      if (
-        code === "auth/credential-already-in-use" ||
-        code === "auth/no-auth-event"
-      ) {
-        return;
-      }
-      if (code) {
-        console.error("Redirect sign-in error:", error);
-      }
-    });
+    getRedirectResult(auth)
+      .then((cred) => {
+        if (cred && getAdditionalUserInfo(cred)?.isNewUser) void markSignupIfNew(cred.user);
+      })
+      .catch((error: any) => {
+        const code = error?.code || "";
+        if (
+          code === "auth/credential-already-in-use" ||
+          code === "auth/no-auth-event"
+        ) {
+          return;
+        }
+        if (code) {
+          console.error("Redirect sign-in error:", error);
+        }
+      });
 
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       // Set user + finish auth-loading immediately so the UI can react.
@@ -309,7 +331,8 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
         await signInWithRedirect(auth, googleProvider);
         return;
       }
-      await signInWithPopup(auth, googleProvider);
+      const cred = await signInWithPopup(auth, googleProvider);
+      if (getAdditionalUserInfo(cred)?.isNewUser) void markSignupIfNew(cred.user);
     } catch (error: any) {
       console.error("Error signing in with Google:", error);
       const code = error?.code || "";
