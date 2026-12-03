@@ -76,45 +76,50 @@ alerts 06:00, weekly review Mon 05:00, restore drill 1st 03:00). Nobody has
 watched a full cycle yet. `runway-alerts` will find nothing to send until email
 is configured, which is why the calculator still says the alert is not enabled.
 
-## 12. Signed-in walkthrough: one Google Cloud setting is missing
+## 12. Signed-in walkthrough (auth fixed 2026-12-03; the walkthrough itself is still incomplete)
 
-Tried again on 2026-12-03 with the owner's explicit approval for one run on
-`abdalrahman32008@gmail.com`. It failed at Google, before any account was
-chosen:
+Resolved on 2026-12-03. The owner approved one signed-in run, and the two
+settings that blocked it are now in place:
 
-    Access blocked: This app's request is invalid
-    Error 400: redirect_uri_mismatch
-    redirect_uri = https://kalmeron-two.vercel.app/__/auth/handler
+- Google Cloud Console -> APIs & Services -> Credentials -> OAuth 2.0 client
+  `686711690176-6pvf5idhbs0arauhufqnl48gqf9q1ll4.apps.googleusercontent.com`
+  -> Authorized redirect URIs now includes
+  `https://kalmeron-two.vercel.app/__/auth/handler` alongside the existing
+  `firebaseapp.com` entry. Console confirmed "OAuth client saved".
+- Vercel Production: `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` is
+  `kalmeron-two.vercel.app`, redeployed. `/firebase-messaging-sw.js` serves that
+  value, so the auth iframe runs on our own origin.
 
-That is the missing piece. With `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` set to our
-own origin, Firebase sends the OAuth callback to our origin, and that callback
-is not registered on the Google OAuth client. Firebase's Authorized domains list
-(the setting that was already in place) does not cover OAuth redirect URIs; they
-live on the client in Google Cloud Console.
+What the run proved: sign-in completes through Google with no
+`redirect_uri_mismatch`, and the session survives a full page load — after a
+fresh navigation to `/dashboard` the app recognized the user and routed them to
+`/onboarding` (step 1 of 7) instead of `/auth/login`. Signing out was followed by
+`/dashboard` landing on `/auth/login?next=%2Fdashboard`.
 
-Production was rolled back the same hour: the variable is back to
-`kalmeron-two.firebaseapp.com`, the deployed app serves that value again, and
-sign-in behaves as it did before. No session was created and no account data
-was read.
+Two bugs that run exposed, both fixed in #212:
 
-**The one setting needed:**
-Google Cloud Console -> APIs & Services -> Credentials -> OAuth 2.0 Client IDs ->
-Web client `686711690176-6pvf5idhbs0arauhufqnl48gqf9q1ll4.apps.googleusercontent.com`
--> Authorized redirect URIs -> add `https://kalmeron-two.vercel.app/__/auth/handler`
-(keep the existing `firebaseapp.com` URI).
+- `/api/auth/logout` cleared `__session`, `session` and `firebase-auth-token`,
+  but the marker cookie the client actually sets is `kal_session`, so the
+  endpoint left the app looking signed in. It now clears `kal_session` too.
+- Onboarding had no sign-out at all. The only sign-out buttons are in the
+  dashboard sidebar and `/settings`, and `AuthGuard` sends every dashboard route
+  to `/onboarding` while `profile_completed` is false, so a user who abandoned
+  onboarding was stuck signed in with no way to switch accounts. The wizard now
+  has an account row with the signed-in email and a sign-out button.
 
-After that, the switch is: set `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` to
-`kalmeron-two.vercel.app` in Vercel Production, redeploy, and rerun the
-walkthrough. `docs/AUTH_PROXY.md` has the proxy and rollback; the code side
-(`next.config.ts` rewrites, `test/auth-proxy.test.ts`) landed in #206.
+Still unverified, and they need another approved signed-in run that goes through
+the seven onboarding steps: the dashboard interior, saving a plan to an account,
+the share link, and company roles. The onboarding sign-out button itself is
+code-reviewed and typechecked but not yet seen in production, for the same
+reason.
 
-Vercel quirk for whoever does it: this variable cannot be edited in place. It
+Vercel quirk for whoever changes that variable: it cannot be edited in place. It
 demands an emailed 6-digit code to reveal the value, and a public-prefixed
 variable stored as type Secret cannot be saved at all. Each change is delete +
-recreate as type Config, and the build must be retriggered after.
-
-Still unverified until the walkthrough runs: the dashboard, saving a plan to an
-account, the share link, company roles.
+recreate as type Config, and the build must be retriggered after. Rollback is
+the same shape with `kalmeron-two.firebaseapp.com`; `docs/AUTH_PROXY.md` has the
+proxy and rollback, and the code side (`next.config.ts` rewrites,
+`test/auth-proxy.test.ts`) landed in #206.
 
 Partly mitigated on 2026-12-03 in #190: a visitor's last plan now survives the
 sign-in reload, and the draft is keyed to the account that made it so a shared
