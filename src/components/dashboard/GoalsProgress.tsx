@@ -97,7 +97,7 @@ export function GoalsProgress() {
       </div>
 
       <div className="mt-4 pt-3 border-t border-white/[0.05]">
-        <Link href="/roadmap"
+        <Link href="/plan"
           className="flex items-center justify-between text-xs text-neutral-400 hover:text-white transition-colors"
         >
           <span>عرض خارطة الطريق الكاملة</span>

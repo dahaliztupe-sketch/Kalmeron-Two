@@ -109,7 +109,7 @@ export default function InvestorGuidePage() {
       <div className="mx-auto max-w-4xl px-4 sm:px-6 py-8 space-y-8" dir="rtl">
         <div>
           <Link
-            href="/investor"
+            href="/dashboard"
             className="inline-flex items-center gap-1 text-sm text-white/60 hover:text-white"
           >
             <ChevronLeft className="size-4" />
@@ -154,7 +154,7 @@ export default function InvestorGuidePage() {
             <p className="font-semibold mb-1">قاعدة ذهبية للعرض</p>
             <p>
               لا تشرح كل المساعدين — اعرض المسار الموصى به (6 مساعدين) من{" "}
-              <Link href="/investor" className="underline hover:text-white">
+              <Link href="/dashboard" className="underline hover:text-white">
                 نبضة المنصّة
               </Link>
               {" "}بترتيبه. كلّ مساعد ذكي إضافي تشرحه يقلّل من تركيز المستثمر، لا يزيده.
