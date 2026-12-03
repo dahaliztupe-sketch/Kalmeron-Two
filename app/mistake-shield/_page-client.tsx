@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AppShell } from "@/components/layout/AppShell";
+import { PublicShell } from "@/components/layout/PublicShell";
 import { motion, AnimatePresence } from "motion/react";
 import Link from "next/link";
 import {
@@ -121,8 +121,8 @@ export default function MistakeShieldPage() {
   });
 
   return (
-    <AppShell>
-      <div dir="rtl" className="max-w-4xl mx-auto space-y-8">
+    <PublicShell>
+      <div dir="rtl" className="max-w-4xl mx-auto space-y-8 px-4 md:px-8 py-10">
         {/* Header */}
         <motion.div initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }}>
           <div className="flex items-center gap-2 mb-2">
@@ -294,6 +294,6 @@ export default function MistakeShieldPage() {
           </Link>
         </motion.div>
       </div>
-    </AppShell>
+    </PublicShell>
   );
 }
