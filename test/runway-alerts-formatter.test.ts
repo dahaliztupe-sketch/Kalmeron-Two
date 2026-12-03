@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatRunwayEmail } from "@/app/api/cron/runway-alerts/route";
+import { BRAND } from "@/src/lib/brand";
 
 describe("formatRunwayEmail", () => {
   it("renders Arabic subject with formatted months", () => {
@@ -45,7 +46,7 @@ describe("formatRunwayEmail", () => {
       },
     });
     expect(out.html).toContain('dir="rtl"');
-    expect(out.html).toMatch(/افتح لوحة كلميرون/);
+    expect(out.html).toContain(`افتح لوحة ${BRAND.nameAr}`);
     expect(out.html).toMatch(/href="https:\/\/kalmeron-two\.vercel\.app\/cash-runway"/);
   });
 
