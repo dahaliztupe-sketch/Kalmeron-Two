@@ -13,7 +13,10 @@ import { NextRequest, NextResponse } from 'next/server';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const SESSION_COOKIES = ['__session', 'session', 'firebase-auth-token'];
+// `kal_session` is the marker cookie the client (contexts/AuthContext.tsx) sets
+// on sign-in and clears on sign-out. It has to be in this list, otherwise this
+// endpoint leaves the marker behind and the app still looks signed in.
+const SESSION_COOKIES = ['__session', 'session', 'firebase-auth-token', 'kal_session'];
 
 function buildResponse(): NextResponse {
   const res = new NextResponse(null, { status: 204 });

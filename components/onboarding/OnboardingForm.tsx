@@ -271,8 +271,21 @@ function clearProgress() {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function OnboardingForm() {
-  const { user, mergeDBUser } = useAuth();
+  const { user, mergeDBUser, signOut } = useAuth();
   const router = useRouter();
+  const [signingOut, setSigningOut] = useState(false);
+
+  // Onboarding has no app shell, so this is the only sign-out a user can reach
+  // before their profile is complete. Without it, abandoning onboarding leaves
+  // them signed in with no way to switch accounts.
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await signOut();
+    } finally {
+      router.replace("/auth/login");
+    }
+  };
 
   useEffect(() => {
     try { router.prefetch("/dashboard"); } catch {}
@@ -552,6 +565,21 @@ export function OnboardingForm() {
       </div>
 
       <div className="relative w-full max-w-lg z-10">
+        {/* Account row — the only reachable sign-out before the profile is complete */}
+        <div className="flex items-center justify-between mb-6 text-xs">
+          <span className="text-neutral-500 truncate max-w-[60%]" dir="ltr">
+            {user?.email ?? ""}
+          </span>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            disabled={signingOut}
+            className="text-neutral-400 hover:text-white transition-colors disabled:opacity-50"
+          >
+            {signingOut ? "جارٍ الخروج…" : "تسجيل الخروج"}
+          </button>
+        </div>
+
         {/* Logo */}
         <div className="flex justify-center mb-8">
           <div className="flex items-center gap-2.5">
