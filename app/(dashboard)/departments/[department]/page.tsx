@@ -173,14 +173,23 @@ export default async function DepartmentPage({ params }: { params: Promise<{ dep
             <div className="flex-1">
               <div className="flex items-center gap-3 mb-2">
                 <h1 className="font-display text-4xl font-extrabold text-white">{dep.name}</h1>
-                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> نشط
-                </span>
+                {members.length > 0 ? (
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> نشط
+                  </span>
+                ) : (
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/5 text-neutral-400 border border-white/10 flex items-center gap-1.5">
+                    قيد التجهيز
+                  </span>
+                )}
               </div>
               <p className="text-text-secondary leading-relaxed">{dep.description}</p>
               <div className="mt-4 flex items-center gap-4 text-xs text-text-secondary flex-wrap">
                 <span className="flex items-center gap-1.5">
-                  <Bot className="w-3.5 h-3.5" /> {members.length} مساعدين متخصصون
+                  <Bot className="w-3.5 h-3.5" />
+                  {members.length > 0
+                    ? `${members.length} مساعدين متخصصون`
+                    : "لا يوجد وكلاء متخصصون بعد"}
                 </span>
                 <span className="flex items-center gap-1.5">
                   <Link2 className="w-3.5 h-3.5" /> متكامل مع: {dep.integrations.join(" · ")}
@@ -223,6 +232,13 @@ export default async function DepartmentPage({ params }: { params: Promise<{ dep
           <h2 className="text-sm font-semibold text-neutral-400 mb-3 flex items-center gap-2">
             <Users className="w-4 h-4 text-brand-cyan" /> الأعضاء
           </h2>
+          {members.length === 0 && (
+            <div className="glass-panel rounded-2xl p-6 text-sm text-text-secondary leading-relaxed">
+              هذا القسم موجود في الهيكل التنظيمي، لكن لم يُخصَّص له وكلاء متخصصون بعد.
+              ما تراه أعلاه هو ما يغطّيه القسم فعلاً؛ الفريق يأتي في مرحلة لاحقة،
+              وحتى ذلك الحين تقدر تفتح محادثة مع أحد المدراء التنفيذيين المسؤولين عن هذا القسم.
+            </div>
+          )}
           <div className="grid grid-cols-2 md:grid-cols-4 auto-rows-[140px] gap-4">
             {members.map((agent, i) => {
               const isLead = i === 0;
