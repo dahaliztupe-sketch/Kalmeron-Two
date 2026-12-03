@@ -59,19 +59,66 @@ try {
   /* no vercel.json */
 }
 
-const all = await routes(path.join(ROOT, "app", "api"));
-const orphans = [];
-for (const route of all) {
-  const own = path.join(ROOT, "app", route, "route.ts");
-  let callers = 0;
-  for (const [file, text] of contents) {
-    if (file === own) continue;
-    if (text.includes(route)) callers++;
-  }
-  if (callers === 0) orphans.push({ route, cron: cronPaths.has(route) });
+/**
+ * A route with dynamic segments (`/api/company/[id]/tasks`) is never written
+ * literally by a caller — it is built as `/api/company/${id}/tasks`. Matching
+ * the raw path therefore reported live routes as orphans. Build a pattern that
+ * accepts the literal segment, a template interpolation, or a plain value.
+ */
+function routePattern(route) {
+  const escaped = route
+    .split("/")
+    .map((segment) => {
+      if (/^\[[^\]]+\]$/.test(segment)) return "(?:\\[[^\\]]+\\]|\\$\\{[^}]+\\}|[^/\"'`\s]+)";
+      return segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    })
+    .join("/");
+  return new RegExp(escaped);
 }
 
-orphans.sort((a, b) => a.route.localeCompare(b.route));
+// This script names routes in its INTENTIONAL map; counting itself as a caller
+// would make every route it documents look live.
+const SELF = path.join(ROOT, "scripts", "api-callers.mjs");
+
+const all = await routes(path.join(ROOT, "app", "api"));
+const orphans = [];
+const callersByRoute = new Map();
+for (const route of all) {
+  const own = path.join(ROOT, "app", route, "route.ts");
+  const pattern = routePattern(route);
+  const callers = [];
+  for (const [file, text] of contents) {
+    if (file === own || file === SELF) continue;
+    if (pattern.test(text)) callers.push(path.relative(ROOT, file));
+  }
+  callersByRoute.set(route, callers);
+  if (callers.length === 0) orphans.push({ route, cron: cronPaths.has(route) });
+}
+
+/**
+ * Classify what an orphan actually is. "Nothing in the repo calls it" is three
+ * different facts, and only the last one is a problem.
+ */
+const EXTERNAL_PREFIXES = ["/api/webhooks/", "/api/billing/fawry/", "/api/cron/"];
+
+/**
+ * Routes that are supposed to have no in-repo caller. Listing the reason here
+ * is what stops the next reader from "cleaning up" a deliberate endpoint.
+ */
+const INTENTIONAL = {
+  "/api/user/plan": "admin-only support override, called by hand with an admin token",
+  "/api/org-chart": "public org metadata for external consumers",
+  "/api/social-proof": "public stats endpoint for external consumers",
+};
+function classify({ route, cron }) {
+  if (INTENTIONAL[route]) return "intentional";
+  if (cron) return "cron";
+  if (EXTERNAL_PREFIXES.some((p) => route.startsWith(p))) return "external";
+  return "orphan";
+}
+
+for (const o of orphans) o.kind = classify(o);
+orphans.sort((a, b) => a.kind.localeCompare(b.kind) || a.route.localeCompare(b.route));
 
 const lines = [
   "# API routes with no caller in this repository",
@@ -84,13 +131,22 @@ const lines = [
   "",
   "- **cron** — Vercel calls it on a schedule (`vercel.json`).",
   "- **external** — a webhook from a third party (Twilio, Telegram) or a customer using an API key. Those callers live outside this repo by definition.",
+  "- **intentional** — deliberately callerless; `scripts/api-callers.mjs` records why.",
   "- **orphan** — nothing calls it anywhere. Either finish the feature or delete the route; until then it is surface with no product.",
   "",
-  "| Route | Called by |",
+  "| Route | Kind |",
   "| --- | --- |",
-  ...orphans.map(({ route, cron }) => `| \`${route}\` | ${cron ? "cron (vercel.json)" : "nothing in the repo"} |`),
+  ...orphans.map(({ route, kind }) =>
+    kind === "intentional"
+      ? `| \`${route}\` | intentional — ${INTENTIONAL[route]} |`
+      : `| \`${route}\` | ${kind} |`,
+  ),
   "",
 ];
 
 await writeFile(path.join(ROOT, "docs", "API_CALLERS.md"), lines.join("\n"), "utf8");
-console.log(`Wrote docs/API_CALLERS.md — ${orphans.length} of ${all.length} routes have no in-repo caller.`);
+const counts = orphans.reduce((acc, o) => ({ ...acc, [o.kind]: (acc[o.kind] ?? 0) + 1 }), {});
+console.log(
+  `Wrote docs/API_CALLERS.md — ${orphans.length} of ${all.length} routes have no in-repo caller ` +
+    `(${Object.entries(counts).map(([k, v]) => `${k}: ${v}`).join(", ")}).`,
+);
