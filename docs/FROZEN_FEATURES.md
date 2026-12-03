@@ -45,7 +45,6 @@ route. Checked against the tree on 2026-12-03.
 | `/workflows-runner` | 220 | `/api/workflows/run` |
 | `/competitor-watch` | 217 | `/api/competitor-watch` |
 | `/benchmarking` | 211 | `/api/benchmarking` |
-| `/market-intelligence` | 205 | `/api/market-intelligence` |
 
 ### Restored
 
@@ -56,6 +55,7 @@ route. Checked against the tree on 2026-12-03.
 | `/pitch-practice` | 2026-12-03 | Page and API read end to end: the API sanitises input, rate-limits guests at 3/min and signed-in users at 15/min, and returns a model draft. The page was already honest about being an AI coach; it now says in the subtitle that the output is a draft to review before a real meeting. Signed-in only, since it sits behind AuthGuard. |
 | `/cofounder-health` | 2026-12-03 | Page and API read. API sanitises input and rate-limits guests at 2/min, users at 8/min. The page's headline statistic — «٦٥٪ من فشل الستارت أبس سببه خلافات المؤسسين» — had no source, so it now says co-founder conflict is one of the most common reasons startups stall, and states the report is an AI draft, not a diagnosis. |
 | `/sales-coach` | 2026-12-03 | Page and API read: API sanitises input, limits guests to 3/min and users to 20/min. No numeric or unsourced claims on the page; subtitle now states the output is an AI draft to review before using it with a customer. Its cross-links already read isRedirectedPath, so they reappear on their own as pages unfreeze. |
+| `/market-intelligence` | 2026-12-03 | Page and API read. The API prompt already asks the model to give sources and reasoning for each estimate. The page's subtitle claimed "تحليلات سوقية عميقة" as if it had market data; it now says the numbers are model estimates, not aggregated market data, and to check them before relying on them. |
 Restoring any row above is the two steps under "How to restore one", not a
 rewrite. What each one still needs is a read-through for output quality and
 honest copy before it faces a user — the reason they were frozen in the first
