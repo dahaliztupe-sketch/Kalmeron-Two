@@ -14,6 +14,7 @@ import {
   ChevronLeft, Layers, Zap, Crown, ArrowRight,
 } from "lucide-react";
 import { cn } from "@/src/lib/utils";
+import { isAgentAvailable } from "@/src/lib/agents/public-personas";
 
 type Stage = "all" | "idea" | "startup" | "growth" | "scale";
 
@@ -27,7 +28,6 @@ interface Agent {
   icon: React.ComponentType<{ className?: string; size?: number }>;
   popular?: boolean;
   isNew?: boolean;
-  live?: boolean;
 }
 
 const STAGES: {
@@ -101,19 +101,19 @@ const AGENTS: Agent[] = [
   // ─── IDEA ───────────────────────────────────────────────────────────────
   {
     id: "idea-1", name: "مُحلّل الأفكار", nameEn: "Idea Validator", stage: "idea",
-    icon: Star, popular: true, live: true,
+    icon: Star, popular: true,
     desc: "تقييم شامل لفكرتك مع تقرير SWOT وتحليل الجدوى لسوقك المستهدف.",
     capabilities: ["تقييم SWOT متكامل", "جدوى السوق المستهدف", "نقاط القوة والضعف", "توصيات التحسين"],
   },
   {
     id: "idea-2", name: "محلل المنافسين", nameEn: "Competitor Intel", stage: "idea",
-    icon: Target, live: true,
+    icon: Target,
     desc: "يحلل المنافسين ويكتشف الفجوات التي تستطيع استغلالها للتميز.",
     capabilities: ["تحليل المنافسين المباشرين", "اكتشاف الفجوات السوقية", "نقاط ضعف المنافسين", "اقتراح نقطة التميز"],
   },
   {
     id: "idea-3", name: "باحث السوق", nameEn: "Market Researcher", stage: "idea",
-    icon: Globe2, live: true,
+    icon: Globe2,
     desc: "يحلل حجم السوق (TAM/SAM/SOM) والاتجاهات والشرائح الأكثر نمواً.",
     capabilities: ["حساب TAM/SAM/SOM", "اتجاهات السوق العالمي", "الشرائح الأعلى قيمة", "توصيات دخول السوق"],
   },
@@ -145,38 +145,38 @@ const AGENTS: Agent[] = [
   // ─── STARTUP ─────────────────────────────────────────────────────────────
   {
     id: "startup-1", name: "بنّاء خطة العمل", nameEn: "Plan Builder", stage: "startup",
-    icon: FileText, popular: true, live: true,
+    icon: FileText, popular: true,
     desc: "يبني خطة عمل تفصيلية ودراسة جدوى مع توقعات مالية واقعية.",
     capabilities: ["خطة عمل 30+ صفحة", "توقعات مالية 3 سنوات", "تحليل الجدوى", "ملحق للمستثمرين"],
   },
   {
     // lexicon-allow
     id: "startup-2", name: "المدير المالي", nameEn: "CFO Agent", stage: "startup",
-    icon: BarChart3, popular: true, live: true,
+    icon: BarChart3, popular: true,
     desc: "النمذجة المالية، تحليل السيناريوهات، التنبؤ بالتدفق النقدي، وتقييم الاستثمارات.",
     capabilities: ["نمذجة مالية تفصيلية", "توقع التدفق النقدي", "تحليل سيناريوهات", "تقييم الاستثمارات"],
   },
   {
     id: "startup-3", name: "المرشد القانوني", nameEn: "Legal Guide", stage: "startup",
-    icon: Scale, popular: true, live: true,
+    icon: Scale, popular: true,
     desc: "مرشد قانوني متخصص في التشريعات المصرية: تأسيس، عقود، ضرائب.",
     capabilities: ["اختيار الكيان القانوني", "خطوات التسجيل GAFI", "مراجعة العقود", "الالتزامات الضريبية"],
   },
   {
     id: "startup-4", name: "حارس الأخطاء", nameEn: "Mistake Shield", stage: "startup",
-    icon: Shield, live: true,
+    icon: Shield,
     desc: "يحميك من الأخطاء عبر تحذيرات استباقية مبنية على السياق والمرحلة.",
     capabilities: ["تحذيرات استباقية", "أخطاء رواد الأعمال", "تحليل المخاطر", "خطة الوقاية"],
   },
   {
     id: "startup-5", name: "مستشار التوظيف", nameEn: "Hiring Advisor", stage: "startup",
-    icon: Users, isNew: true, live: true,
+    icon: Users, isNew: true,
     desc: "يساعدك على بناء فريقك الأول باختيار الأدوار المناسبة وتقدير نطاق الرواتب (الأرقام تحتاج تحققاً من السوق).",
     capabilities: ["الوصف الوظيفي المناسب", "رواتب وأسعار تنافسية", "جذب أفضل المواهب", "بدائل اقتصادية"],
   },
   {
     id: "startup-6", name: "بنّاء العلامة التجارية", nameEn: "Brand Builder", stage: "startup",
-    icon: Sparkles, isNew: true, live: true,
+    icon: Sparkles, isNew: true,
     desc: "يبني هوية علامة تجارية متماسكة: رسالة، قيم، شخصية، وموضع تنافسي.",
     capabilities: ["رسالة العلامة التجارية", "قيم وشخصية العلامة", "الموضع التنافسي", "أمثلة من السوق العربي"],
   },
@@ -190,31 +190,31 @@ const AGENTS: Agent[] = [
   // ─── GROWTH ──────────────────────────────────────────────────────────────
   {
     id: "growth-1", name: "رادار الفرص", nameEn: "Opportunity Radar", stage: "growth",
-    icon: Radar, popular: true, live: true,
+    icon: Radar, popular: true,
     desc: "يبحث عن فرص تمويل، مسابقات، هاكاثونات، وحاضنات أعمال مناسبة لقطاعك.",
     capabilities: ["فرص تمويل مناسبة", "مسابقات وهاكاثونات", "حاضنات الأعمال", "خطة التقديم"],
   },
   {
     id: "growth-2", name: "مدرب المبيعات", nameEn: "Sales Coach", stage: "growth",
-    icon: Briefcase, isNew: true, live: true,
+    icon: Briefcase, isNew: true,
     desc: "يصمم استراتيجية مبيعات فعّالة وسكريبت البيع وتقنيات إغلاق الصفقة.",
     capabilities: ["استراتيجية مبيعات", "سكريبت البيع الاحترافي", "تقنيات إغلاق الصفقة", "KPIs المبيعات"],
   },
   {
     id: "growth-3", name: "استراتيجي التسويق", nameEn: "Marketing Strategist", stage: "growth",
-    icon: TrendingUp, isNew: true, live: true,
+    icon: TrendingUp, isNew: true,
     desc: "يضع خطة تسويق شاملة: قنوات، محتوى، ميزانية، وخطة 90 يوم لإطلاق ناجح.",
     capabilities: ["خطة تسويق 90 يوم", "توزيع الميزانية", "خطة محتوى عربي", "Facebook/TikTok/Instagram"],
   },
   {
     id: "growth-4", name: "مدير العمليات", nameEn: "Operations Manager", stage: "growth",
-    icon: Layers, isNew: true, live: true,
+    icon: Layers, isNew: true,
     desc: "يشخّص التحديات التشغيلية ويقترح أنظمة وأدوات لتحسين الكفاءة وتقليل التكاليف.",
     capabilities: ["تشخيص التحديات التشغيلية", "أنظمة العمل SOPs", "أدوات اقتصادية", "مؤشرات الكفاءة KPIs"],
   },
   {
     id: "growth-5", name: "متحف النجاح", nameEn: "Success Museum", stage: "growth",
-    icon: Lightbulb, live: true,
+    icon: Lightbulb,
     desc: "يحلل قصص نجاح الشركات الناجحة حول العالم ويستخلص الدروس القابلة للتطبيق.",
     capabilities: ["قصص نجاح مشابهة", "دروس قابلة للتطبيق", "مقارنة مع حالتك", "استراتيجيات مجربة"],
   },
@@ -234,25 +234,25 @@ const AGENTS: Agent[] = [
   // ─── SCALE ───────────────────────────────────────────────────────────────
   {
     id: "scale-1", name: "مستشار الاستثمار", nameEn: "Investment Advisor", stage: "scale",
-    icon: Coins, isNew: true, live: true,
+    icon: Coins, isNew: true,
     desc: "يقيّم شركتك ويصمم استراتيجية جذب المستثمرين مع فهم Term Sheets والتفاوض.",
     capabilities: ["تقييم الشركة بـ 3 طرق", "استراتيجية جذب مستثمرين", "فهم Term Sheets", "التفاوض على الحصص"],
   },
   {
     id: "scale-2", name: "مخطط التوسع", nameEn: "Expansion Planner", stage: "scale",
-    icon: Globe2, isNew: true, live: true,
+    icon: Globe2, isNew: true,
     desc: "يضع خطة توسع مدروسة لأسواق جديدة مع تحليل المخاطر واستراتيجية الدخول.",
     capabilities: ["تقييم جاهزية التوسع", "تحليل السوق الجديد", "استراتيجية الدخول", "متطلبات قانونية"],
   },
   {
     id: "scale-3", name: "مستشار مجلس الإدارة", nameEn: "Board Advisor", stage: "scale",
-    icon: Crown, isNew: true, live: true,
+    icon: Crown, isNew: true,
     desc: "يقدم توجيهاً استراتيجياً رفيع المستوى لقرارات المصير: اندماج، تمويل، توسع.",
     capabilities: ["تحليل القرارات الاستراتيجية", "سيناريوهات وخيارات", "توصية واضحة", "خطوات تنفيذية"],
   },
   {
     id: "scale-4", name: "خبير العقارات", nameEn: "Real Estate Expert", stage: "scale",
-    icon: Building2, live: true,
+    icon: Building2,
     desc: "خبير عقارات استثمارية مصرية: حساب ROI، تقييم الصفقات، تحليل أسواق المدن.",
     capabilities: ["حساب ROI العقاري", "تقييم الصفقات", "تحليل أسواق المدن", "مقارنة الاستثمارات"],
   },
@@ -322,6 +322,10 @@ export default function AgentsPage() {
                 <span className="brand-gradient-text font-bold">{AGENTS.length} دور</span> مخطَّط داخل المنتج، منظّمون حسب رحلتك
                 من أول فكرة حتى بناء شركتك. هذه قائمة الأدوار المتوقّعة وليست كلها متاحة: المتاح للتجربة الآن هو مسار
                 «تحقّق من فكرتك»، ومخرجاته مسودات غير مراجعة بشرياً.
+              </p>
+              <p className="text-[11px] text-neutral-500 mt-2 max-w-2xl leading-relaxed">
+                الأدوار المعلَّمة بـ«متاح الآن» لها وكيل حقيقي مسجّل في المنصة ويمكن فتح محادثة معه.
+                الأدوار بدون العلامة مخطَّطة ولم تُبنَ بعد — لا نضع العلامة على دور غير موجود.
               </p>
             </div>
             <Link
@@ -524,7 +528,18 @@ export default function AgentsPage() {
                         <Icon className={cn("w-5 h-5", sc.text)} />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <h3 className="font-bold text-white text-sm leading-tight">{agent.name}</h3>
+                        <div className="flex items-center gap-1.5">
+                          <h3 className="font-bold text-white text-sm leading-tight">{agent.name}</h3>
+                          {isAgentAvailable(agent.id) && (
+                            <span
+                              className="shrink-0 flex items-center gap-1 text-[9px] font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-1.5 py-0.5 rounded-full"
+                              title="وكيل حقيقي في السجل، تقدر تفتح محادثة معه الآن"
+                            >
+                              <span className="w-1 h-1 rounded-full bg-emerald-400" />
+                              متاح الآن
+                            </span>
+                          )}
+                        </div>
                         <p className="text-[10px] text-neutral-500 mt-0.5">{agent.nameEn}</p>
                       </div>
                     </div>
