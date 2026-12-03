@@ -11,6 +11,11 @@ import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/contexts/AuthContext";
 import ReactMarkdown from "react-markdown";
+import {
+  WHATSAPP_BUSINESS_NUMBER,
+  WHATSAPP_ENABLED,
+  whatsappVerifyLink,
+} from "@/src/lib/whatsapp/business-number";
 
 interface Conversation {
   id: string;
@@ -199,7 +204,7 @@ export default function WhatsAppAgentPage() {
               {pendingOtp && !registration.verified && (
                 <div className="bg-neutral-900/60 border border-amber-500/20 rounded-lg p-3 flex items-center justify-between gap-3">
                   <div>
-                    <div className="text-xs text-amber-400 mb-0.5">رمز التحقق (أرسله عبر WhatsApp):</div>
+                    <div className="text-xs text-amber-400 mb-0.5">رمز التحقق — أرسله عبر WhatsApp إلى {WHATSAPP_BUSINESS_NUMBER}:</div>
                     <span className="font-mono text-2xl font-bold tracking-[0.3em] text-white">{pendingOtp}</span>
                   </div>
                   <button onClick={() => { navigator.clipboard.writeText(pendingOtp); setCopiedField("otp"); setTimeout(() => setCopiedField(""), 2000); }}
@@ -278,7 +283,15 @@ export default function WhatsAppAgentPage() {
                           </div>
                         </div>
                       )}
-                      {step.isRegister && user && (
+                      {step.isRegister && user && !WHATSAPP_ENABLED && (
+                        <div className="bg-slate-900/80 border border-amber-500/20 rounded-xl p-4">
+                          <p className="text-xs text-amber-300 flex items-start gap-1.5">
+                            <AlertCircle size={13} className="mt-0.5 shrink-0" />
+                            ربط WhatsApp غير مفتوح بعد. هذه الميزة تحتاج رقماً تجارياً على WhatsApp، ولم يُضبط بعد — لن يعمل الحفظ حتى يُفعَّل.
+                          </p>
+                        </div>
+                      )}
+                      {step.isRegister && user && WHATSAPP_ENABLED && (
                         <div className="bg-slate-900/80 border border-slate-700/50 rounded-xl p-4 space-y-3">
                           <div className="text-xs text-slate-400">أدخل رقم WhatsApp (مع الكود الدولي):</div>
                           <div className="flex gap-2">
@@ -305,6 +318,10 @@ export default function WhatsAppAgentPage() {
                                   {copiedField === "otp-inline" ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
                                 </button>
                               </div>
+                              <a href={whatsappVerifyLink(pendingOtp)} target="_blank" rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[11px] text-green-400 hover:text-green-300">
+                                <ExternalLink size={11} /> افتح WhatsApp على {WHATSAPP_BUSINESS_NUMBER} والرمز جاهز للإرسال
+                              </a>
                               <p className="text-[11px] text-slate-500">صالح 15 دقيقة — بعد الإرسال يُفعَّل الوكيل تلقائياً</p>
                             </div>
                           )}
