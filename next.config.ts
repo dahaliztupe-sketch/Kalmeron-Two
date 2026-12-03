@@ -121,7 +121,6 @@ const nextConfig: NextConfig = {
       // ── Dashboard → consolidated workspace pages ─────────────────
       { source: '/brain',               destination: '/chat',       permanent: true },
       { source: '/experts',             destination: '/chat',       permanent: true },
-      { source: '/departments',         destination: '/company-builder', permanent: false },
       { source: '/hr',                  destination: '/company-builder', permanent: true },
       { source: '/org-chart',           destination: '/company-builder', permanent: true },
       { source: '/cash-runway',         destination: '/dashboard',   permanent: true },
@@ -139,7 +138,6 @@ const nextConfig: NextConfig = {
       { source: '/meetings',            destination: '/chat',       permanent: true },
       { source: '/skills',              destination: '/settings',   permanent: true },
       { source: '/learned-skills',      destination: '/settings',   permanent: true },
-      { source: '/system-health',       destination: '/admin',      permanent: false },
       { source: '/usage',               destination: '/settings/usage', permanent: true },
       { source: '/labs',                 destination: '/lab', permanent: true },
       // ── Frozen (2026-12): outside the single validate-your-idea path. Code kept; remove the line to restore. ──
