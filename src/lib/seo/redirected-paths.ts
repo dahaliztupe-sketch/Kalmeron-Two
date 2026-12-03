@@ -58,7 +58,7 @@ export const REDIRECTED_PATHS: readonly string[] = [
   '/vs/chatgpt',
 
   '/wellbeing',
-  '/whatsapp-agent',
+
   '/why-arabic',
 
 ];
