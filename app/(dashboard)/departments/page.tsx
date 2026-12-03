@@ -129,17 +129,6 @@ const PRESENTATION: Record<
   },
 };
 
-/** Departments that have a written detail page. Others get a card without a link. */
-const DETAIL_SLUGS = new Set([
-  "marketing",
-  "sales",
-  "operations",
-  "finance",
-  "hr",
-  "support",
-  "legal",
-]);
-
 const FALLBACK = {
   icon: Building2,
   color: "from-neutral-500 to-neutral-700",
@@ -263,7 +252,7 @@ export default function DepartmentsPage() {
                           "group block rounded-2xl border p-5 transition-all duration-200",
                           look.bg,
                           look.border,
-                          DETAIL_SLUGS.has(dept.id) && "hover:-translate-y-1",
+                          "hover:-translate-y-1",
                         );
                         const inner = (
                           <>
@@ -295,24 +284,16 @@ export default function DepartmentsPage() {
                           ))}
                         </div>
 
-                        {DETAIL_SLUGS.has(dept.id) ? (
-                          <div className="flex items-center gap-1.5 text-[12px] font-semibold text-white/40 group-hover:text-white/70 transition-colors">
-                            <span>فتح القسم</span>
-                            <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
-                          </div>
-                        ) : (
-                          <p className="text-[10px] text-white/25">
-                            صفحة تفصيلية لهذا القسم لسه مش مكتوبة
-                          </p>
-                        )}
+                        <div className="flex items-center gap-1.5 text-[12px] font-semibold text-white/40 group-hover:text-white/70 transition-colors">
+                          <span>فتح القسم</span>
+                          <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
+                        </div>
                           </>
                         );
-                        return DETAIL_SLUGS.has(dept.id) ? (
+                        return (
                           <Link href={`/departments/${dept.id}`} className={classes}>
                             {inner}
                           </Link>
-                        ) : (
-                          <div className={classes}>{inner}</div>
                         );
                       })()}
                     </motion.div>
