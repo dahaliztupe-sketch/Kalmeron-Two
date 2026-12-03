@@ -333,7 +333,7 @@ export default function ArabicTemplatesPage() {
             {[
               { href: "/legal-ai", labelKey: "legalAi", icon: "⚖️" },
               { href: "/contract-review", labelKey: "contractReview", icon: "📜" },
-              { href: "/founder-agreement", labelKey: "founderAgreement", icon: "🤝" },
+              { href: "/legal-templates", labelKey: "founderAgreement", icon: "🤝" },
             ].filter(({ href }) => !isRedirectedPath(href)).map(({ href, labelKey, icon }) => (
               <Link key={href} href={href}
                 className="bg-slate-800/40 border border-slate-700/30 hover:border-slate-600/50 rounded-xl p-4 text-center transition-all group">

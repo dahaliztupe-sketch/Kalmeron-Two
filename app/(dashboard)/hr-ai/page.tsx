@@ -296,8 +296,8 @@ export default function HRAIPage() {
             className="grid grid-cols-3 gap-3">
             {[
               { href: "/cofounder-health", label: "صحة الفريق", icon: "🤝" },
-              { href: "/founder-agreement", label: "اتفاقية المؤسسين", icon: "📋" },
-              { href: "/wellbeing", label: "الصحة النفسية", icon: "💚" },
+              { href: "/legal-templates", label: "اتفاقية المؤسسين", icon: "📋" },
+              { href: "/cofounder-health", label: "الصحة النفسية", icon: "💚" },
             ].filter(({ href }) => !isRedirectedPath(href)).map(({ href, label, icon }) => (
               <Link key={href} href={href}
                 className="bg-slate-800/40 border border-slate-700/30 hover:border-slate-600/50 rounded-xl p-4 text-center transition-all group">
