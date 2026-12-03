@@ -40,7 +40,6 @@ route. Checked against the tree on 2026-12-03.
 | `/legal-ai` | 308 | `/api/legal-ai` |
 | `/customer-discovery` | 276 | `/api/customer-discovery`, `/api/customer-discovery/persona-pdf` |
 | `/growth-lab` | 267 | `/api/growth-lab` |
-| `/email-ai` | 225 | `/api/email-ai` |
 | `/workflows-runner` | 220 | `/api/workflows/run` |
 | `/benchmarking` | 211 | `/api/benchmarking` |
 
@@ -56,6 +55,7 @@ route. Checked against the tree on 2026-12-03.
 | `/market-intelligence` | 2026-12-03 | Page and API read. The API prompt already asks the model to give sources and reasoning for each estimate. The page's subtitle claimed "تحليلات سوقية عميقة" as if it had market data; it now says the numbers are model estimates, not aggregated market data, and to check them before relying on them. |
 | `/competitor-watch` | 2026-12-03 | Page and API read. API sanitises input, 15 requests/min. The page called itself «رصد المنافسين» (monitoring competitors) while it is a one-shot model analysis with no live competitor data, so the title is now «تحليل المنافسين» and the subtitle says the output is model estimates, not live tracking. |
 | `/smart-pricing` | 2026-12-03 | Page and API read: guest 3/min, user 15/min, xss-sanitised. The stat tiles are labels with no invented numbers. The subtitle promised an "optimal" pricing strategy; it now says the strategy is built from the founder's numbers and competitors, is an AI estimate, and should be reviewed before setting a price (Arabic and English). |
+| `/email-ai` | 2026-12-03 | Page and API read: guest 5/min, user 25/min, xss-sanitised. No numeric claims. Subtitle now says the output is a draft to review before sending it to anyone, since the next step is a real email to a real person. |
 Restoring any row above is the two steps under "How to restore one", not a
 rewrite. What each one still needs is a read-through for output quality and
 honest copy before it faces a user — the reason they were frozen in the first

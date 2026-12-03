@@ -19,7 +19,6 @@ export const REDIRECTED_PATHS: readonly string[] = [
   '/daily-brief',
   '/decision-journal',
   '/departments',
-  '/email-ai',
   '/en',
   '/experts',
   '/first-100',
