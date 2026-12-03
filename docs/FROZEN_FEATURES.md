@@ -14,11 +14,41 @@ Restoring does not add new code and does not change pricing or the validate path
 
 ## Inventory
 
-This table was wrong until 2026-12-03: it claimed page code was kept for 23 routes, but a later dead-page sweep deleted 21 of those directories. Only two routes still had code. This list is checked against the tree, not against the document.
+This table has now been wrong twice, in opposite directions, so it is generated
+from the tree rather than written from memory.
+
+First it claimed page code was kept for 23 routes when 21 of those directories
+had already been deleted. On 2026-12-03 it was "corrected" to say the opposite —
+that 21 routes were gone and would have to be written again. That correction was
+also wrong: every one of those 21 routes still has its page component in
+`app/(dashboard)/`, between 67 and 533 lines, calling a matching `/api/...`
+route. Checked against the tree on 2026-12-03.
 
 ### Still frozen (code in the repo, redirect active)
 
-None. Every route that still had code has been restored.
+| Route | Page lines | API routes it calls |
+| --- | --- | --- |
+| `/investor` | 380 | `/api/investor/metrics` |
+| `/weekly-report` | 13 (+client) | `/api/weekly-report`, `/api/weekly-report/export-pdf` |
+| `/cap-table` | 533 | `/api/cap-table`, `/api/cap-table/save` |
+| `/contract-review` | 514 | `/api/contract-review`, `/api/extract-pdf` |
+| `/whatsapp-agent` | 446 | `/api/whatsapp/conversations`, `/api/whatsapp/register-phone` |
+| `/brand-voice` | 394 | `/api/brand-book`, `/api/brand-voice` |
+| `/arabic-templates` | 351 | `/api/arabic-templates` |
+| `/hr-ai` | 314 | `/api/extract-pdf`, `/api/hr-ai` |
+| `/term-sheet-analyzer` | 310 | `/api/extract-pdf`, `/api/term-sheet-analyzer` |
+| `/legal-ai` | 308 | `/api/legal-ai` |
+| `/customer-discovery` | 276 | `/api/customer-discovery`, `/api/customer-discovery/persona-pdf` |
+| `/growth-lab` | 267 | `/api/growth-lab` |
+| `/email-ai` | 225 | `/api/email-ai` |
+| `/smart-pricing` | 221 | `/api/smart-pricing` |
+| `/workflows-runner` | 220 | `/api/workflows/run` |
+| `/competitor-watch` | 217 | `/api/competitor-watch` |
+| `/benchmarking` | 211 | `/api/benchmarking` |
+| `/market-intelligence` | 205 | `/api/market-intelligence` |
+| `/sales-coach` | 204 | `/api/sales-coach` |
+| `/cofounder-health` | 112 | `/api/cofounder-health` |
+| `/pitch-practice` | 67 | `/api/pitch-practice` |
 
 ### Restored
 
@@ -27,11 +57,10 @@ None. Every route that still had code has been restored.
 | `/mistake-shield` | 2026-12-03 | Static content page: no API calls, no user data, no pricing, and its own metadata already said it is an unreviewed automated tool. |
 | `/legal-templates` | 2026-12-03 | Public page, NDA generated locally in the browser, no API. Before restoring: the badge claiming alignment with Egyptian law 151 and the "contracts to lawyers' standards" line were replaced with template-plus-lawyer-review wording, and the metadata no longer claims the templates are updated to Egyptian law. Its disclaimers stay in both the page and the generated text. |
 
-### Gone
-
-Still redirected, but the page code no longer exists. Restoring one means writing it again, not deleting a line. `git log --diff-filter=D` finds the old files.
-
-`/investor`, `/weekly-report`, `/cap-table`, `/contract-review`, `/whatsapp-agent`, `/brand-voice`, `/arabic-templates`, `/hr-ai`, `/term-sheet-analyzer`, `/legal-ai`, `/customer-discovery`, `/growth-lab`, `/email-ai`, `/smart-pricing`, `/workflows-runner`, `/competitor-watch`, `/benchmarking`, `/market-intelligence`, `/sales-coach`, `/cofounder-health`, `/pitch-practice`
+Restoring any row above is the two steps under "How to restore one", not a
+rewrite. What each one still needs is a read-through for output quality and
+honest copy before it faces a user — the reason they were frozen in the first
+place has not been checked page by page yet.
 
 ## What is not in this list
 
