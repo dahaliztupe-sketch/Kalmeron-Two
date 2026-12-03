@@ -17,15 +17,18 @@ import { toErrorMessage } from '@/src/lib/errors/to-message';
 export const runtime = 'nodejs';
 
 const STALE_HOURS = 36;
-const REQUIRED_HEADER = process.env.CRON_SECRET;
 
 export async function GET(req: NextRequest) {
-  // Vercel Cron sets `Authorization: Bearer <CRON_SECRET>`.
-  if (REQUIRED_HEADER) {
-    const auth = req.headers.get('authorization');
-    if (auth !== `Bearer ${REQUIRED_HEADER}`) {
-      return Response.json({ ok: false, error: 'unauthorized' }, { status: 401 });
-    }
+  // Fail closed: without CRON_SECRET this route would write a drill record to
+  // Firestore for anyone who asks. Vercel Cron sends `Authorization: Bearer
+  // <CRON_SECRET>`; Replit scheduled deploys send `x-cron-secret`.
+  const secret = process.env.CRON_SECRET;
+  if (!secret) {
+    return Response.json({ ok: false, error: 'cron_disabled_no_secret' }, { status: 503 });
+  }
+  const auth = req.headers.get('authorization');
+  if (auth !== `Bearer ${secret}` && req.headers.get('x-cron-secret') !== secret) {
+    return Response.json({ ok: false, error: 'unauthorized' }, { status: 401 });
   }
 
   const now = Date.now();
