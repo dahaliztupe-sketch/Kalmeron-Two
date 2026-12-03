@@ -49,7 +49,6 @@ export const REDIRECTED_PATHS: readonly string[] = [
   '/okr',
   '/operations',
   '/org-chart',
-  '/pitch-practice',
   '/real-estate',
   '/recipes',
   '/roadmap',
