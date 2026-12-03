@@ -1,7 +1,7 @@
 /**
  * Kalmeron Workflows — seed library
  * ---------------------------------
- * Five hand-tuned starter workflows that exercise the runner end-to-end.
+ * Fifteen starter workflows that exercise the runner end-to-end.
  * Authored as plain JSON specs so they can be edited in the UI, persisted
  * in Firestore, and audited.
  *
