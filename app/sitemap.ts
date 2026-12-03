@@ -59,6 +59,20 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${siteUrl}/roi`, lastModified: now, changeFrequency: 'monthly', priority: 0.85 },
     { url: `${siteUrl}/first-100`, lastModified: now, changeFrequency: 'daily', priority: 0.85 },
     { url: `${siteUrl}/changelog`, lastModified: now, changeFrequency: 'weekly', priority: 0.7 },
+    // Public pages that existed but were never listed. All returned 200 on
+    // 2026-12-03; `test/sitemap-coverage.test.ts` now fails when a public route
+    // is neither in this list nor in the documented exclusions below.
+    { url: `${siteUrl}/about`, lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
+    { url: `${siteUrl}/agents`, lastModified: now, changeFrequency: 'weekly', priority: 0.9 },
+    { url: `${siteUrl}/contact`, lastModified: now, changeFrequency: 'yearly', priority: 0.5 },
+    { url: `${siteUrl}/compliance`, lastModified: now, changeFrequency: 'monthly', priority: 0.4 },
+    { url: `${siteUrl}/trust`, lastModified: now, changeFrequency: 'monthly', priority: 0.4 },
+    { url: `${siteUrl}/docs`, lastModified: now, changeFrequency: 'monthly', priority: 0.6 },
+    { url: `${siteUrl}/demo`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
+    { url: `${siteUrl}/start`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
+    { url: `${siteUrl}/validate`, lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
+    { url: `${siteUrl}/quality`, lastModified: now, changeFrequency: 'monthly', priority: 0.5 },
+    { url: `${siteUrl}/free-tools/cash-runway`, lastModified: now, changeFrequency: 'monthly', priority: 0.6 },
   ];
 
   const useCasePages: MetadataRoute.Sitemap = getAllUseCaseSlugs().map((slug) => ({
