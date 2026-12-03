@@ -10,6 +10,7 @@ import { cn } from "@/src/lib/utils";
 import { ENTERPRISE_DEPARTMENTS, ENTERPRISE_EXECUTIVES } from "@/src/ai/organization/enterprise/hierarchy";
 import { AgentRegistry } from "@/src/ai/agents/registry";
 import { connectorNames, type ConnectorId } from "@/src/lib/integrations/catalog";
+import { capabilityLabels } from "@/src/lib/departments/capability-labels";
 
 const DEPARTMENTS = {
   marketing: {
@@ -153,7 +154,8 @@ export default async function DepartmentPage({ params }: { params: Promise<{ dep
    * can compare against /api/org-chart has to be the same roster.
    */
   const deptEntry = ENTERPRISE_DEPARTMENTS[department as keyof typeof ENTERPRISE_DEPARTMENTS];
-  const capabilities = deptEntry?.capabilities ?? [];
+  /** Arabic labels; the ids are English data and must not reach the screen. */
+  const capabilities = capabilityLabels(deptEntry?.capabilities ?? []);
   /**
    * Every department is headed by an executive in the org chart. Naming that
    * person is the difference between a page that lists capabilities and a page
