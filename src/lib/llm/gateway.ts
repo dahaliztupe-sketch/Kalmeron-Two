@@ -313,7 +313,7 @@ type SafeGenerateTextArgs<TOOLS extends ToolSet = ToolSet> = {
 export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
   args: SafeGenerateTextArgs<TOOLS>,
   ctx: GatewayContext,
-): Promise<{ result: GenerateTextResult<TOOLS, never>; meta: GatewayMeta }> {
+): Promise<{ result: GenerateTextResult<TOOLS, never, never>; meta: GatewayMeta }> {
   const userId = ctx.userId || 'guest';
   const rawPrompt = extractRawText(args);
   const { promptToSend, piiHits, injectionBlocked } = preflight(rawPrompt, ctx);
@@ -332,17 +332,17 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
   const t0 = Date.now();
   let modelId = extractModelId(args.model);
   let currentArgs = applyPromptOverride(args, promptToSend);
-  let result: GenerateTextResult<TOOLS, never> | undefined;
+  let result: GenerateTextResult<TOOLS, never, never> | undefined;
   let lastErr: unknown;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      result = await instrumentAgent<GenerateTextResult<TOOLS, never>>(
+      result = await instrumentAgent<GenerateTextResult<TOOLS, never, never>>(
         attempt === 0 ? ctx.agent : `${ctx.agent}:fallback`,
         // Cast to the non-generic Parameters shape to avoid the AI SDK's
         // recursive overload inference (see SafeGenerateObjectArgs note).
         () => generateText(
           withDefaultTimeout(currentArgs, ctx) as Parameters<typeof generateText>[0],
-        ) as unknown as Promise<GenerateTextResult<TOOLS, never>>,
+        ) as unknown as Promise<GenerateTextResult<TOOLS, never, never>>,
         { model: modelId, input: { hash: promptHash }, toolsUsed: [] },
       );
       break;
@@ -475,7 +475,7 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
 export async function safeStreamText<TOOLS extends ToolSet = ToolSet>(
   args: SafeGenerateTextArgs<TOOLS>,
   ctx: GatewayContext,
-): Promise<StreamTextResult<TOOLS, never>> {
+): Promise<StreamTextResult<TOOLS, never, never>> {
   const userId = ctx.userId || 'guest';
   const rawPrompt = extractRawText(args);
   const { promptToSend, piiHits, injectionBlocked } = preflight(rawPrompt, ctx);
@@ -507,7 +507,7 @@ export async function safeStreamText<TOOLS extends ToolSet = ToolSet>(
   // overload inference (see SafeGenerateTextArgs note).
   return streamText(
     withDefaultTimeout(applyPromptOverride(args, promptToSend), ctx) as Parameters<typeof streamText>[0],
-  ) as unknown as StreamTextResult<TOOLS, never>;
+  ) as unknown as StreamTextResult<TOOLS, never, never>;
 }
 
 // =============================================================================
@@ -556,7 +556,7 @@ export async function safeGenerateTextSmart<TOOLS extends ToolSet = ToolSet>(
   args: SmartTextArgs<TOOLS>,
   ctx: SmartGatewayContext,
 ): Promise<{
-  result: GenerateTextResult<TOOLS, never>;
+  result: GenerateTextResult<TOOLS, never, never>;
   meta: GatewayMeta & { provider: ProviderId; modelId: string; cached?: boolean };
 }> {
   const rawPrompt = extractRawText(args);
@@ -565,7 +565,7 @@ export async function safeGenerateTextSmart<TOOLS extends ToolSet = ToolSet>(
   if (ctx.cache) {
     const hit = await llmCacheGet<{ text: string }>(rawPrompt, bucket);
     if (hit) {
-      const fakeResult = { text: hit.value.text } as unknown as GenerateTextResult<TOOLS, never>;
+      const fakeResult = { text: hit.value.text } as unknown as GenerateTextResult<TOOLS, never, never>;
       return {
         result: fakeResult,
         meta: {
