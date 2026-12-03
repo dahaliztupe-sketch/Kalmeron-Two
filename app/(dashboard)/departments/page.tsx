@@ -171,8 +171,15 @@ export default function DepartmentsPage() {
   }, []);
 
   const departments = org?.departments ?? [];
-  const totalAgents = org?.stats?.totalAgents ?? 0;
-  const totalCapabilities = departments.reduce((n, d) => n + (d.capabilities?.length ?? 0), 0);
+  /**
+   * The registry total and the sum of the department rosters are different
+   * numbers: some agents (the executive bench) sit outside any department.
+   * Showing the registry total next to department cards invites a visitor to add
+   * the cards up and get a different answer, so the stat bar reports what the
+   * cards actually contain and names the leadership separately.
+   */
+  const agentsInDepartments = departments.reduce((n, d) => n + (d.agentCount ?? 0), 0);
+  const executiveCount = org?.executives?.length ?? 0;
 
   return (
     <AppShell>
@@ -193,7 +200,7 @@ export default function DepartmentsPage() {
             </h1>
             <p className="text-text-secondary text-sm md:text-base max-w-2xl leading-relaxed">
               {org
-                ? `${departments.length} أقسام متخصصة يديرها ${totalAgents} وكيلاً — الأرقام هنا مقروءة من سجل الوكلاء نفسه، لا مكتوبة بخط اليد.`
+                ? `${departments.length} أقسام متخصصة و${agentsInDepartments} وكيلاً داخلها، إضافة إلى ${executiveCount} أدوار قيادية — كل الأرقام مقروءة من سجل الوكلاء، لا مكتوبة بخط اليد.`
                 : "فريقك من الوكلاء الذكيين موزّع على أقسام متخصصة، كل قسم يفهم سوقك ويتحدث لغتك."}
             </p>
           </motion.div>
@@ -224,8 +231,8 @@ export default function DepartmentsPage() {
               >
                 {[
                   { label: "الأقسام", value: String(departments.length), icon: Building2 },
-                  { label: "الوكلاء", value: String(totalAgents), icon: MessageSquareText },
-                  { label: "مجالات التخصص", value: String(totalCapabilities), icon: Network },
+                  { label: "وكلاء داخل الأقسام", value: String(agentsInDepartments), icon: MessageSquareText },
+                  { label: "أدوار قيادية", value: String(executiveCount), icon: Network },
                 ].map((stat) => {
                   const Icon = stat.icon;
                   return (
