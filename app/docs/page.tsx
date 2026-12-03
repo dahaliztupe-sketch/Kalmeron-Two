@@ -16,7 +16,7 @@ const SECTIONS = [
   {
     id: "rate-limits",
     title: "حدود المعدل",
-    body: `لكل مستخدم: 60 طلب/دقيقة على نقاط الذكاء الاصطناعي و 300 طلب/دقيقة على باقي النقاط. عند التجاوز يُرجع الخادم 429 مع Retry-After.`,
+    body: `الحدود لكل نقطة على حدة، وليست رقماً واحداً: /api/chat يقبل 20 طلب/دقيقة، و/api/plan من 20 إلى 30 حسب العملية. عند التجاوز يُرجع الخادم 429 مع Retry-After.`,
   },
   {
     id: "errors",
@@ -54,12 +54,12 @@ const ENDPOINTS: Array<{
   },
   {
     method: "GET",
-    path: "/api/billing/credits",
+    path: "/api/user/credits",
     description: "رصيد الاعتمادات الحالي للمستخدم.",
   },
   {
     method: "POST",
-    path: "/api/pdf/extract",
+    path: "/api/extract-pdf",
     description: "استخراج نص من PDF عبر خدمة PDF Worker.",
   },
 ];
