@@ -3,7 +3,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import {
   Megaphone, TrendingUp, Settings, Wallet, Users, Heart, Scale,
   Activity, Bot, FileText, ArrowLeft, Lightbulb, MessageSquare,
-  Link2,
+  Link2, Network,
 } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/src/lib/utils";
@@ -95,6 +95,40 @@ const DEPARTMENTS = {
     ],
     integrations: ["قانون ١٥١", "PDPL", "حماية الملكية الفكرية"],
   },
+  technology: {
+    name: "التقنية",
+    icon: Bot,
+    color: "from-indigo-500 to-blue-600",
+    description: "يبني البنية التقنية للمنتج ويحافظ على جودتها.",
+    useCases: [
+      { icon: "🏗️", title: "تصميم معماري للمنتج", desc: "يضع مخطط المكوّنات والبيانات قبل كتابة أول سطر كود.", prompt: "ساعدني في تصميم البنية التقنية لمنتجي" },
+      { icon: "🚀", title: "خطة إطلاق تقنية", desc: "يحدّد ما يُبنى أولاً، وما يُشترى جاهزاً، وما يُؤجل.", prompt: "ساعدني في وضع خطة إطلاق تقنية لنسخة MVP" },
+      { icon: "🔍", title: "مراجعة جودة", desc: "يراجع قراراتك التقنية ويشير إلى المخاطر قبل أن تكلّفك وقتاً.", prompt: "راجع قراري التقني ده وقول لي المخاطر" },
+    ],
+    integrations: ["GitHub", "Vercel", "Firebase"],
+  },
+  strategy: {
+    name: "الاستراتيجية",
+    icon: Network,
+    color: "from-teal-500 to-cyan-600",
+    description: "يحدّد الوجهة والأولويات ويقيس التقدم نحوها.",
+    useCases: [
+      { icon: "🧭", title: "تحديد الوجهة", desc: "يوضح ما تسعى إليه الشركة في ١٢ شهراً وما لن تفعله.", prompt: "ساعدني في تحديد وجهة شركتي للسنة القادمة" },
+      { icon: "🎯", title: "أولويات الربع", desc: "يحوّل الوجهة إلى ثلاث أولويات قابلة للقياس.", prompt: "حوّل أهدافي لأولويات قابلة للقياس لهذا الربع" },
+    ],
+    integrations: ["Notion", "Google Sheets"],
+  },
+  monitoring: {
+    name: "المتابعة",
+    icon: Activity,
+    color: "from-lime-500 to-emerald-600",
+    description: "يراقب المؤشرات وينبّهك قبل أن تتدهور.",
+    useCases: [
+      { icon: "📈", title: "مؤشرات أسبوعية", desc: "يختار المؤشرات التي تستحق المتابعة ويرفض الباقي.", prompt: "اختار لي المؤشرات اللي أتابعها أسبوعياً" },
+      { icon: "🚨", title: "تنبيه مبكر", desc: "يحدّد عتبات التنبيه قبل أن تصبح المشكلة أزمة.", prompt: "حدّد لي عتبات تنبيه للمؤشرات الحرجة" },
+    ],
+    integrations: ["Sentry", "Vercel Analytics"],
+  },
 } as const;
 
 type Slug = keyof typeof DEPARTMENTS;
@@ -118,6 +152,7 @@ export default async function DepartmentPage({ params }: { params: Promise<{ dep
    * can compare against /api/org-chart has to be the same roster.
    */
   const deptEntry = ENTERPRISE_DEPARTMENTS[department as keyof typeof ENTERPRISE_DEPARTMENTS];
+  const capabilities = deptEntry?.capabilities ?? [];
   const members = (deptEntry?.agents ?? []).map((id) => ({
     id,
     name: AgentRegistry[id]?.displayNameAr ?? id,
@@ -240,6 +275,24 @@ export default async function DepartmentPage({ params }: { params: Promise<{ dep
             })}
           </div>
         </section>
+
+        {capabilities.length > 0 && (
+          <section>
+            <h2 className="text-sm font-semibold text-neutral-400 mb-3 flex items-center gap-2">
+              <Lightbulb className="w-4 h-4 text-amber-400" /> ما يغطّيه القسم
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              {capabilities.map((cap) => (
+                <span
+                  key={cap}
+                  className="text-[11px] px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-neutral-300"
+                >
+                  {cap}
+                </span>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* CTA Strip */}
         <section className="glass-panel rounded-2xl p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">

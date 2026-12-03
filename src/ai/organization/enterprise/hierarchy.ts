@@ -128,7 +128,6 @@ export const ENTERPRISE_EXECUTIVES: Record<ExecutiveRole, ExecutiveProfile> = {
     department: 'technology',
     directReports: [
       'code-interpreter',
-      'digital-twin',
       'product-manager',
       'devops-engineer',
       'qa-manager',
@@ -145,7 +144,6 @@ export const ENTERPRISE_EXECUTIVES: Record<ExecutiveRole, ExecutiveProfile> = {
     department: 'legal',
     directReports: [
       'legal-guide',
-      'compliance',
       'contract-drafter',
       'ip-protector',
       'data-privacy',
@@ -212,7 +210,7 @@ export const ENTERPRISE_DEPARTMENTS: Record<DepartmentId, DepartmentProfile> = {
     id: 'operations',
     nameAr: 'إدارة العمليات',
     head: 'COO',
-    agents: ['coo-agent', 'operations-manager', 'mistake-shield', 'okr'],
+    agents: ['coo-agent', 'operations-manager', 'mistake-shield'],
     capabilities: ['process-optimization', 'risk-management', 'okr', 'quality'],
   },
   marketing: {
@@ -239,7 +237,6 @@ export const ENTERPRISE_DEPARTMENTS: Record<DepartmentId, DepartmentProfile> = {
     agents: [
       'cto-agent',
       'code-interpreter',
-      'digital-twin',
       'product-manager',
       'devops-engineer',
       'qa-manager',
@@ -253,7 +250,6 @@ export const ENTERPRISE_DEPARTMENTS: Record<DepartmentId, DepartmentProfile> = {
     agents: [
       'clo-agent',
       'legal-guide',
-      'compliance',
       'contract-drafter',
       'ip-protector',
       'data-privacy',
@@ -308,7 +304,6 @@ export const ENTERPRISE_DEPARTMENTS: Record<DepartmentId, DepartmentProfile> = {
     nameAr: 'خدمة العملاء',
     head: 'COO',
     agents: [
-      'customer-support',
       'csat-analyst',
       'knowledge-builder',
       'ticket-manager',
