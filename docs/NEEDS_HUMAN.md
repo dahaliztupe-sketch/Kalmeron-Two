@@ -2,19 +2,19 @@
 
 Things the code cannot settle: accounts, settings, money, legal exposure, or a judgement call about what the product is. Each item says what is blocked, what I checked, and what the smallest decision looks like.
 
-Last reviewed: 2026-12-03.
+Last reviewed: 2026-12-03 (afternoon, against the live site and the tree).
 
-## 1. Deploy
+## 1. Deploys are manual (resolved as a process, not as an integration)
 
-The live site (`kalmeron-two.vercel.app`) is behind `main`. Visitors still see the old title, "سبعة أقسام تشغيلية" and "57 مساعداً ذكياً", and `/pricing` still shows "ابدأ مجاناً" and "بدون بطاقة". Everything merged since is honest copy, a smaller reachable nav, and no dead links.
+The live site is now current: main was deployed on 2026-12-03 with a Vercel deploy hook, and the honest copy, the smaller nav, the unfrozen routes and the guest plan are all live.
 
-Deploying is the owner's word ("ننشر"). Nothing in the repo needs to change first.
+Residual: the Vercel project's GitHub integration stopped triggering builds after 2026-11-28, so a push to main does not deploy by itself. Every release currently needs the hook. Reconnecting the Git integration in Vercel is a dashboard setting on the owner's account.
 
-## 2. Billing code
+## 2. Billing code (code side resolved)
 
-`src/lib/billing/plans.ts` and the Fawry/Stripe checkout routes carry real prices, while `/pricing` says the product is experimental, no payment is taken, and prices are not set. Both cannot be true for a visitor who finds the checkout.
+`/api/billing/checkout` and `/api/billing/fawry/checkout` both return 503 with an Arabic "not enabled yet" message when their keys are absent, which is the case today. `/pricing` says the product is experimental and no payment is taken, and that is true.
 
-Options: add a "billing not enabled" guard to the checkout routes, or keep them dormant until merchant keys and prices are real. Three unused billing components (`components/billing/*`) are held in the repo pending this.
+Residual: `src/lib/billing/plans.ts` still carries placeholder prices, and three unused components sit in `components/billing/`. Before any merchant key is added, the prices and the `/pricing` copy must be real first, in that order.
 
 ## 3. Age requirement — resolved for the account holder, one residual rule
 
@@ -26,9 +26,9 @@ The same paragraph adds a second rule: the service must not be "directed towards
 
 GitHub reports a failing check named "CodeQL: 1 configuration not found" on pull requests. The CodeQL analysis workflow itself passes. Fixing it needs repository settings access (Settings → Code security); the automation token has Contents and Pull request write only, no security scope.
 
-## 5. Signup funnel stage
+## 5. Signup funnel stage (resolved in code)
 
-`app/api/auth/mark-signup/route.ts` documents a client call that does not exist, so the funnel's first stage is always empty. Either wire it from the signup flow or drop the stage. No data is being lost today; the number is just always zero.
+`/api/auth/mark-signup` existed but nothing called it, so the first funnel stage was always zero. `contexts/AuthContext.tsx` now calls it once when Google returns a brand-new account (popup and redirect flows). Residual: nobody has watched the number move in production yet, because that needs a real sign-up.
 
 ## 6. Output quality review
 
@@ -36,12 +36,32 @@ Nothing in the repo has been read end to end by a person for quality. The audit 
 
 ## 7. Name, logo, domain
 
-The product name lives in `src/lib/brand.ts` and the locale files. `scripts/rename-brand.mjs` exists for a rename. A new name, logo file and domain are all owner decisions; nothing is blocked until then, but the rename gets more expensive the longer copy accumulates.
+The product name lives in `src/lib/brand.ts` and the locale files. `scripts/rename-brand.mjs` exists for a rename. A new name, logo file and domain are all owner decisions. No domain is being bought for now (owner's instruction, 2026-12-03), so the site stays on the `vercel.app` address and the rename gets more expensive the longer copy accumulates.
 
-## 8. Which frozen features to restore
+## 8. Frozen features (resolved)
 
-`docs/FROZEN_FEATURES.md` lists 23 routes whose code is kept but whose redirects make them unreachable. Restoring one is a two-line change. Which of them belong in the product is a product decision; the code cannot answer it.
+`docs/FROZEN_FEATURES.md` now matches the tree: 0 routes still frozen, 2 restored (`/mistake-shield`, `/legal-templates`), 21 whose code had already been deleted. Residual product question: whether those two restored routes deserve a place in the nav, or should stay reachable but unlinked.
 
 ## 9. Payment and tax questions
 
 Egypt Calc covers income tax, VAT and social insurance rates, and the legal corpus covers Egyptian law. Whether the numbers and citations are current is a question for an accountant or lawyer. The app says so in its own disclaimers, and that is as far as code can go.
+
+## 10. A personal Gmail address is published on four pages
+
+`src/lib/site.ts` sets `CONTACT_EMAIL = "abdalrahman32008@gmail.com"`, and `/pricing`, `/contact`, `/privacy` (twice) and `/terms` render it. It is the only personal contact detail in the repo; the phone numbers in tests are placeholders.
+
+That is a live, public, personal address, so it is the owner's call, not mine. Options: keep it (a founder tool with one visible address reads as a small honest product), or swap it for a role address (`hello@`, `support@`) on a domain he owns. Nothing has been changed.
+
+## 11. `CRON_SECRET` for the scheduled jobs
+
+`vercel.json` schedules seven jobs: health probe, Firestore backup, cost aggregation, credit reset, runway alerts, weekly review and restore drill. Every one of them refuses to run until `CRON_SECRET` is set in the Vercel project, so all seven return 503 today. Setting an environment variable is a dashboard action on the owner's account; it costs nothing and leaks nothing.
+
+## 12. Which Google account may be used for the signed-in walkthrough
+
+Sign-in is Google-only, so the signed-in half of the product (dashboard, company roles, saved plans) has never been clicked through by an agent. That needs an account the owner is willing to have used for QA. Until he says which, every signed-in check stays unverified, and that limit belongs in any claim about the product working end to end.
+
+## 13. `/api/health` says "degraded", and that word should mean something
+
+The health check reports `pdfWorker`, `egyptCalc`, `llmJudge` and `embeddingsWorker` unreachable, and WhatsApp, Telegram, email, Stripe and Fawry unconfigured. Those services are not deployed and mostly not needed for the validate-your-idea path, so the endpoint reads as a permanent alarm and hides real breakage.
+
+Options: drop the unused checks, or mark them optional and keep `degraded` for things a visitor actually touches. That is a scope decision about what the product is, so it is the owner's.
