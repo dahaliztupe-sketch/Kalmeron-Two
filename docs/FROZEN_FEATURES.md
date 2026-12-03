@@ -18,15 +18,14 @@ This table was wrong until 2026-12-03: it claimed page code was kept for 23 rout
 
 ### Still frozen (code in the repo, redirect active)
 
-| Route | Page code kept | Label used in the app |
-|---|---|---|
-| `/legal-templates` | 2 files, 286 lines | النماذج القانونية |
+None. Every route that still had code has been restored.
 
 ### Restored
 
-| Route | Restored | Why it was the safest first batch |
+| Route | Restored | What was checked first |
 |---|---|---|
-| `/mistake-shield` | 2026-12-03 | Static content page: no API calls, no user data, no pricing, and its own metadata already says it is an unreviewed automated tool. |
+| `/mistake-shield` | 2026-12-03 | Static content page: no API calls, no user data, no pricing, and its own metadata already said it is an unreviewed automated tool. |
+| `/legal-templates` | 2026-12-03 | Public page, NDA generated locally in the browser, no API. Before restoring: the badge claiming alignment with Egyptian law 151 and the "contracts to lawyers' standards" line were replaced with template-plus-lawyer-review wording, and the metadata no longer claims the templates are updated to Egyptian law. Its disclaimers stay in both the page and the generated text. |
 
 ### Gone
 

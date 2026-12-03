@@ -85,14 +85,14 @@ export default function LegalTemplatesPage() {
         <div className="relative max-w-3xl mx-auto">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/5 text-xs text-cyan-300 mb-6">
             <Shield className="w-3.5 h-3.5" />
-            مكتبة قانونية متوافقة مع قانون 151 المصري
+            قوالب استرشادية — راجعها مع محامٍ قبل الاستخدام
           </div>
           <h1 className="text-4xl md:text-5xl font-black text-white mb-4 leading-tight">
             مكتبة النماذج القانونية
           </h1>
           <p className="text-neutral-400 text-lg max-w-2xl mx-auto">
-            عقود واتفاقيّات جاهزة بمعايير المحامين، مع مولِّد فوري للـ NDA وقوالب
-            قابلة للتنزيل لكلّ احتياجاتك التأسيسيّة والتشغيلية.
+            قوالب استرشادية للبداية، مع مولِّد فوري للـ NDA. الناتج مسوّدة
+            تحتاج مراجعة محامٍ قبل التوقيع، وليست استشارة قانونية.
           </p>
         </div>
       </section>
