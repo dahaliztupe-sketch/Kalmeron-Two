@@ -4,14 +4,11 @@
  * test/sitemap-redirects.test.ts checks this list against next.config.ts.
  */
 export const REDIRECTED_PATHS: readonly string[] = [
-
   '/brain',
-
   '/cash-runway',
   '/cfo',
   '/cities',
   '/compare',
-
   '/crews',
   '/daily-brief',
   '/decision-journal',
@@ -25,13 +22,11 @@ export const REDIRECTED_PATHS: readonly string[] = [
   '/glossary',
   '/hr',
   '/industries',
-
   '/investor-deck',
   '/investors',
   '/labs',
   '/launchpad',
   '/learned-skills',
-
   '/market-lab',
   '/market-pulse',
   '/marketplace',
@@ -50,17 +45,13 @@ export const REDIRECTED_PATHS: readonly string[] = [
   '/success-museum',
   '/supply-chain',
   '/system-health',
-
   '/trending-tools',
   '/usage',
   '/value-proposition',
   '/virtual-office',
   '/vs/chatgpt',
-
   '/wellbeing',
-
   '/why-arabic',
-
 ];
 
 export function isRedirectedPath(pathname: string): boolean {
