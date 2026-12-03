@@ -64,7 +64,7 @@ export async function generateMetadata(): Promise<Metadata> {
     manifest: "/manifest.json",
     openGraph: {
       title: "كلميرون — مساعدون بالذكاء الاصطناعي للمؤسّس العربي (تجريبي)",
-      description: "سبعة أقسام تشغيلية مترابطة في منصة واحدة — من الفكرة إلى خطة العمل والنمو.",
+      description: "تحقق من فكرتك وابنِ مسوداتها الأولى بمساعدة أدوار تجريبية في منصة واحدة.",
       images: [
         {
           url: `/api/og?title=${encodeURIComponent("نظام تشغيل المؤسّس العربي")}&type=default`,
@@ -82,7 +82,7 @@ export async function generateMetadata(): Promise<Metadata> {
     twitter: {
       card: "summary_large_image",
       title: "كلميرون — مساعدون بالذكاء الاصطناعي للمؤسّس العربي (تجريبي)",
-      description: "نظام تشغيل المؤسسين — سبعة أقسام تشغيلية مترابطة في منصة واحدة.",
+      description: "أداة تجريبية للمؤسسين — تحقق من فكرتك وابنِ مسوداتها الأولى في منصة واحدة.",
       images: [`/api/og?title=${encodeURIComponent("نظام تشغيل المؤسّس العربي")}&type=default`],
       creator: "@kalmeronai",
       site: "@kalmeronai",

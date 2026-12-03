@@ -160,8 +160,8 @@ export function SeoLandingShell({
           <div className="md:col-span-1">
             <BrandLogo size={28} showWordmark href={null} />
             <p className="text-zinc-400 mt-3 text-xs leading-relaxed">
-              مقرّ عمليات شركتك الذكي. سبعة أقسام، خمسون مساعداً، فريق
-              متكامل لرائد الأعمال العربي.
+              مقرّ عمليات شركتك الذكي. تحقق من فكرتك وابنِ مسوداتها
+              بمساعدة أدوار تجريبية — المخرجات مسودات غير مراجعة بشرياً.
             </p>
           </div>
           <div>
