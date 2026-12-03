@@ -36,7 +36,22 @@ interface RankedItem extends NavItem {
   score: number;
 }
 
-function rank(query: string, _items: NavItem[], sections: typeof NAV_SECTIONS): RankedItem[] {
+/**
+ * Normalise Arabic for search: drop diacritics and tatweel, unify alef/ya/ta
+ * marbuta. A founder typing "اسهم" should find "أسهم", and "تأسيس" should match
+ * a keyword written with a different hamza form.
+ */
+export function normalizeAr(input: string): string {
+  return input
+    .toLowerCase()
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .trim();
+}
+
+export function rank(query: string, _items: NavItem[], sections: typeof NAV_SECTIONS): RankedItem[] {
   if (!query.trim()) {
     // Empty query → top 8 from primary section.
     return sections[0].items.slice(0, 8).map((it) => ({
@@ -45,15 +60,18 @@ function rank(query: string, _items: NavItem[], sections: typeof NAV_SECTIONS): 
       score: 1,
     }));
   }
-  const q = query.trim().toLowerCase();
+  const q = normalizeAr(query);
   const ranked: RankedItem[] = [];
   for (const section of sections) {
     for (const item of section.items) {
-      const label = item.label.toLowerCase();
+      const label = normalizeAr(item.label);
       const href = item.href.toLowerCase();
+      const keywords = (item.keywords ?? []).map(normalizeAr);
       let score = 0;
       if (label.startsWith(q)) score = 100;
       else if (label.includes(q)) score = 60;
+      else if (keywords.some((k) => k.startsWith(q))) score = 55;
+      else if (keywords.some((k) => k.includes(q))) score = 45;
       else if (href.includes(q)) score = 30;
       if (score > 0) ranked.push({ ...item, section: section.heading, score });
     }
