@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getMessaging } from "firebase-admin/messaging";
-import { adminApp, adminAuth, adminDb } from "@/src/lib/firebase-admin";
+import { adminAuth } from "@/src/lib/firebase-admin";
+import { sendPushToUser } from "@/src/lib/notifications/push";
 import { toErrorMessage } from "@/src/lib/errors/to-message";
 import { rateLimit, rateLimitResponse } from "@/src/lib/security/rate-limit";
 
@@ -45,62 +45,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "forbidden" }, { status: 403 });
     }
 
-    const tokensSnap = await adminDb
-      .collection("users").doc(targetUid)
-      .collection("fcm_tokens")
-      .where("active", "==", true)
-      .limit(10)
-      .get();
+    // The sending itself lives in src/lib/notifications/push.ts so the cron
+    // that creates in-app notifications uses exactly this code path. The auth
+    // and ownership checks above stay here: they are the route's job.
+    const result = await sendPushToUser(targetUid, {
+      title,
+      body: msgBody,
+      url,
+      icon,
+    });
 
-    if (tokensSnap.empty) {
+    if (result.reason === "no_tokens") {
       return NextResponse.json({ ok: true, sent: 0, message: "no tokens" });
     }
 
-    const tokens = tokensSnap.docs.map(d => d.data().token as string).filter(Boolean);
-    const messaging = getMessaging(adminApp());
-
-    const result = await messaging.sendEachForMulticast({
-      tokens,
-      notification: {
-        title,
-        body: msgBody ?? "",
-      },
-      webpush: {
-        fcmOptions: { link: url ?? "/dashboard" },
-        notification: {
-          icon: icon ?? "/brand/kalmeron-mark.svg",
-          badge: "/brand/kalmeron-mark.svg",
-          dir: "rtl",
-          requireInteraction: false,
-        },
-      },
-      data: url ? { url } : {},
-    });
-
-    const invalid = result.responses
-      .map((r, i) => {
-        const code = r.error?.code ?? "";
-        return (!r.success && (code.includes("invalid-registration") || code.includes("not-registered")))
-          ? tokens[i] : null;
-      })
-      .filter(Boolean) as string[];
-
-    if (invalid.length > 0) {
-      const batch = adminDb.batch();
-      for (const t of invalid) {
-        const ref = adminDb
-          .collection("users").doc(targetUid)
-          .collection("fcm_tokens").doc(t.slice(-20));
-        batch.update(ref, { active: false });
-      }
-      await batch.commit().catch(() => null);
-    }
-
-    return NextResponse.json({
-      ok: true,
-      sent: result.successCount,
-      failed: result.failureCount,
-    });
+    return NextResponse.json({ ok: true, sent: result.sent, failed: result.failed, stale: result.stale });
   } catch (e: unknown) {
     const { logger } = await import('@/src/lib/logger');
     logger.error({ event: 'fcm_send_failed', error: e instanceof Error ? e.message : String(e) });

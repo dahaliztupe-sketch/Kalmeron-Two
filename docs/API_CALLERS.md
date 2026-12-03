@@ -16,6 +16,7 @@ A route here is not necessarily dead. It is one of:
 | `/api/billing/fawry/checkout` | external |
 | `/api/webhooks/telegram` | external |
 | `/api/webhooks/whatsapp` | external |
+| `/api/notifications/send` | intentional — support tool: sends one push to one user, called by hand with that user's token |
 | `/api/social-proof` | intentional — public stats endpoint for external consumers |
 | `/api/user/plan` | intentional — admin-only support override, called by hand with an admin token |
 | `/api/actions/request` | orphan |
@@ -26,4 +27,3 @@ A route here is not necessarily dead. It is one of:
 | `/api/edge` | orphan |
 | `/api/first-100/seats` | orphan |
 | `/api/notifications/daily-brief` | orphan |
-| `/api/notifications/send` | orphan |
