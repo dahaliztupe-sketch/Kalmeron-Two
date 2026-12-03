@@ -53,7 +53,6 @@ export const REDIRECTED_PATHS: readonly string[] = [
   '/roadmap',
   '/roi',
   '/sales',
-  '/sales-coach',
   '/setup-egypt',
   '/skills',
   '/smart-pricing',

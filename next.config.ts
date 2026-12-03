@@ -158,7 +158,6 @@ const nextConfig: NextConfig = {
       { source: '/growth-lab',             destination: '/dashboard', permanent: false },
       { source: '/hr-ai',                  destination: '/dashboard', permanent: false },
       { source: '/email-ai',               destination: '/dashboard', permanent: false },
-      { source: '/sales-coach',            destination: '/dashboard', permanent: false },
       { source: '/workflows-runner',       destination: '/dashboard', permanent: false },
       { source: '/whatsapp-agent',         destination: '/dashboard', permanent: false },
       { source: '/weekly-report',          destination: '/dashboard', permanent: false },
