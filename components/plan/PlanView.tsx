@@ -77,11 +77,9 @@ export function PlanView({ plan }: { plan: ValidatedPlan }) {
           )}
         </>
       )}
-      <section className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">
-        <h3 className="font-bold text-white mb-3">المنافسون</h3>
-        {plan.competitors.length === 0 ? (
-          <p className="text-sm text-neutral-400">لم يُحدَّد</p>
-        ) : (
+      {plan.competitors.length > 0 && (
+        <section className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">
+          <h3 className="font-bold text-white mb-3">المنافسون</h3>
           <ul className="space-y-2 text-sm text-neutral-300">
             {plan.competitors.map((c, i) => (
               <li key={i}>
@@ -90,8 +88,8 @@ export function PlanView({ plan }: { plan: ValidatedPlan }) {
               </li>
             ))}
           </ul>
-        )}
-      </section>
+        </section>
+      )}
       <Points title="المخاطر" items={plan.risks} />
       {plan.toVerify.length > 0 && (
         <section className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-5">
