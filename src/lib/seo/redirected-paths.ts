@@ -60,7 +60,7 @@ export const REDIRECTED_PATHS: readonly string[] = [
   '/wellbeing',
   '/whatsapp-agent',
   '/why-arabic',
-  '/workflows-runner',
+
 ];
 
 export function isRedirectedPath(pathname: string): boolean {
