@@ -233,11 +233,15 @@ function scanEnv() {
   let count = 0;
   for (const k of expected) {
     if (!present.has(k) || !process.env[k]) {
+      // This only compares .env.example against the shell the scan ran in.
+      // Production values live in Vercel and are invisible from here, so a hit
+      // is not evidence that the app is misconfigured — it is a reminder that
+      // whoever ran the scan did not have a populated .env.
       add({
         scanner: 'env',
-        severity: SEVERITY.MEDIUM,
+        severity: SEVERITY.LOW,
         code: 'MISSING_ENV',
-        message: `Env var "${k}" defined in .env.example but not set`,
+        message: `Env var "${k}" is in .env.example and not set in the shell that ran this scan (production values are not checked here)`,
       });
       count++;
     }
