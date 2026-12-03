@@ -70,6 +70,39 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    if (op === 'invite_by_email') {
+      // The member model is keyed by uid, which a founder does not know. Resolve
+      // the email here so an invite is one field in the UI. Owner-only authority
+      // is still enforced inside addMember.
+      const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+      if (!email || !email.includes('@')) {
+        return NextResponse.json({ error: 'email_required' }, { status: 400 });
+      }
+      const validRoles: WorkspaceRole[] = ['owner', 'finance', 'ops', 'viewer'];
+      const safeRole: WorkspaceRole =
+        typeof role === 'string' && validRoles.includes(role as WorkspaceRole)
+          ? (role as WorkspaceRole)
+          : 'viewer';
+      let targetUid: string;
+      try {
+        const record = await adminAuth.getUserByEmail(email);
+        targetUid = record.uid;
+      } catch {
+        // Do not distinguish "no such account" from other lookup failures in the
+        // message; the caller only needs to know the invite did not go through.
+        return NextResponse.json({ error: 'user_not_found' }, { status: 404 });
+      }
+      await addMember({ workspaceId, byUid: uid, uid: targetUid, role: safeRole });
+      await recordAudit({
+        workspaceId,
+        userId: uid,
+        action: 'member.invite',
+        target: targetUid,
+        details: { role: safeRole },
+      });
+      return NextResponse.json({ ok: true, uid: targetUid });
+    }
+
     if (op === 'add_member') {
       if (typeof targetUid !== 'string' || !targetUid) {
         return NextResponse.json({ error: 'targetUid_required' }, { status: 400 });
