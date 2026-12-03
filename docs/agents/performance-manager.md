@@ -10,7 +10,7 @@
 - بناء أجندة 1-on-1 فعّالة (GROW Model).
 - صياغة Feedback بنّاء بأسلوب SBI.
 - تحديد موقع الموظفين على 9-Box Grid.
-- بناء PIP (Performance Improvement Plan) وفق قانون العمل 12/2003.
+- بناء PIP (Performance Improvement Plan) وفق قانون العمل 14/2025.
 - تصميم هيكل Variable Pay مرتبط بالأداء.
 
 ## 3. Out-of-scope

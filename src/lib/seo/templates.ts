@@ -122,7 +122,7 @@ export const TEMPLATES: SeoTemplate[] = [
       { title: 'IP Assignment', description: 'كل ما ينتجه ملك الشركة.' },
       { title: 'NDA', description: 'سرية المعلومات.' },
       { title: 'Non-compete', description: '12 شهر، غير قابل للإنفاذ في كل المهن.' },
-      { title: 'إنهاء العقد', description: 'وفقاً لقانون 12/2003.' },
+      { title: 'إنهاء العقد', description: 'وفقاً لقانون العمل 14/2025.' },
     ],
     outcomes: ['مسودة عقد تحتاج مراجعة قانونية قبل التوقيع', 'Compliant مع القانون', 'مرن للتعديل'],
     keywords: ['عقد عمل', 'employment contract', 'قانون العمل المصري'],

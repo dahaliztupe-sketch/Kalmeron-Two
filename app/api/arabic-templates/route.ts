@@ -23,7 +23,7 @@ async function softAuth(req: NextRequest): Promise<{ userId: string; isGuest: bo
 }
 
 const TEMPLATE_PROMPTS: Record<string, (d: Record<string, string>) => string> = {
-  employment: (d) => `أنشئ عقد عمل احترافي باللغة العربية وفق قانون العمل المصري رقم 12 لسنة 2003:
+  employment: (d) => `أنشئ عقد عمل احترافي باللغة العربية وفق قانون العمل المصري رقم 14 لسنة 2025 (الساري من 1 سبتمبر 2025، وألغى القانون 12 لسنة 2003):
 
 بيانات العقد:
 - صاحب العمل: ${d.partyA || 'الشركة'}
