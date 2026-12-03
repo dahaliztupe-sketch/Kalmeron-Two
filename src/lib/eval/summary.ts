@@ -12,6 +12,9 @@
  */
 import { promises as fs } from "node:fs";
 import path from "node:path";
+// Bundled at build time. Reading test/ from the filesystem at request time
+// failed in the deployed bundle, so /quality showed 0 cases and 0% success.
+import datasetJson from "../../../test/eval/golden-dataset.json";
 
 interface DatasetCase {
   id: string;
@@ -44,13 +47,6 @@ export interface EvalSummary {
   source: "measured" | "baseline";
   categories: CategorySummary[];
 }
-
-const DATASET_PATH = path.join(
-  process.cwd(),
-  "test",
-  "eval",
-  "golden-dataset.json",
-);
 
 const SNAPSHOT_PATH = path.join(
   process.cwd(),
@@ -89,7 +85,7 @@ async function readJson<T>(p: string): Promise<T | null> {
 }
 
 export async function getEvalSummary(): Promise<EvalSummary> {
-  const dataset = await readJson<Dataset>(DATASET_PATH);
+  const dataset = datasetJson as unknown as Dataset;
   const snapshot = await readJson<SnapshotPayload>(SNAPSHOT_PATH);
 
   const counts: Record<"router" | "safety" | "pii", number> = {

@@ -45,9 +45,10 @@ export default async function QualityPage() {
             كيف نقيس <span className="brand-gradient-text">جودة كلميرون</span>
           </h1>
           <p className="text-neutral-300 text-base md:text-lg max-w-2xl mx-auto leading-relaxed">
-            بدلاً من ادّعاءات تسويقيّة، نُجري تقييماً منتظماً على مجموعة بيانات
-            ذهبيّة (Golden Dataset) تضمّ {summary.totalCases} حالة اختبار حقيقيّة
-            بالعربيّة المصريّة، وننشر النتائج هنا.
+            بدلاً من ادّعاءات تسويقيّة، نحتفظ بمجموعة بيانات ذهبيّة (Golden
+            Dataset) تضمّ {summary.totalCases} حالة اختبار بالعربيّة المصريّة،
+            وننشر هنا ما نعرفه عنها بصراحة: عدد الحالات، وخط الأساس الذي نحاسب
+            أنفسنا عليه، وأن القياس الآلي لم يُوصَل بعد.
           </p>
         </div>
 
@@ -60,7 +61,8 @@ export default async function QualityPage() {
             {formatPercent(summary.overallPassRate)}
           </div>
           <p className="text-sm text-neutral-400">
-            مقاسة على {summary.totalCases} حالة • نسخة المجموعة:{" "}
+            {summary.source === "measured" ? "مقاسة على" : "خط الأساس على"}{" "}
+            {summary.totalCases} حالة • نسخة المجموعة:{" "}
             <span className="font-mono">{summary.version}</span>
             {summary.source === "baseline" && (
               <>
@@ -128,13 +130,16 @@ export default async function QualityPage() {
             <div>
               <h3 className="font-bold text-white mb-1">2) آليّة التقييم</h3>
               <p>
-                يُشغَّل التقييم مع كل تغيير على
-                {" "}
+                أداة التقييم موجودة في المستودع (
+                <code className="text-cyan-300 bg-black/40 px-1.5 py-0.5 rounded">
+                  test/eval/run-eval.ts
+                </code>
+                ) وتُشغَّل يدويًا. تشغيلها مع كل تغيير على{" "}
                 <code className="text-cyan-300 bg-black/40 px-1.5 py-0.5 rounded">
                   main
-                </code>
-                {" "}عبر سير عمل GitHub Actions. تُسجَّل النتيجة، وتُرفض
-                التغييرات التي تُخفّض النسبة عن الحدّ الأدنى المعلَن.
+                </code>{" "}
+                يحتاج مفتاح نموذج في أسرار المستودع، ولم يُضَبط بعد. لذلك كل رقم
+                على هذه الصفحة هو خط أساس مُعلَن، لا قياس.
               </p>
             </div>
             <div>
