@@ -318,6 +318,33 @@ function scanReadmes() {
   console.log(count + ' folder(s) without README');
 }
 
+// A `page.tsx` in this repo is often a thin server wrapper that renders a
+// sibling client component (`_page-client.tsx`, `page-client.tsx`). Counting
+// only the wrapper's lines flagged real pages as skeletons, which made the
+// report noisy enough to ignore. Follow same-directory relative imports one
+// level and count what actually renders.
+function renderedLines(file, src) {
+  const own = src.split('\n').filter((l) => l.trim() && !l.trim().startsWith('//')).length;
+  if (own >= 10) return own;
+  const dir = path.dirname(file);
+  let total = own;
+  const seen = new Set([path.resolve(file)]);
+  for (const m of src.matchAll(/from\s+['"](\.\/[^'"]+)['"]/g)) {
+    const base = path.resolve(dir, m[1]);
+    const candidates = [base, `${base}.tsx`, `${base}.ts`, path.join(base, 'index.tsx')];
+    for (const c of candidates) {
+      if (!fs.existsSync(c) || seen.has(c)) continue;
+      seen.add(c);
+      try {
+        const inner = fs.readFileSync(c, 'utf8');
+        total += inner.split('\n').filter((l) => l.trim() && !l.trim().startsWith('//')).length;
+      } catch { /* unreadable sibling: ignore */ }
+      break;
+    }
+  }
+  return total;
+}
+
 // ---------- 8. Suspiciously short pages ----------
 function scanShortPages() {
   process.stdout.write('  • Skeleton pages ... ');
@@ -328,7 +355,9 @@ function scanShortPages() {
     if (!/page\.tsx$/.test(f)) continue;
     let src;
     try { src = fs.readFileSync(f, 'utf8'); } catch { continue; }
-    const loc = src.split('\n').filter((l) => l.trim() && !l.trim().startsWith('//')).length;
+    // A page whose whole body is a redirect is a routing stub, not a skeleton.
+    if (/\bredirect\(/.test(src) && src.split('\n').length < 12) continue;
+    const loc = renderedLines(f, src);
     if (loc < 10) {
       add({
         scanner: 'pages',
