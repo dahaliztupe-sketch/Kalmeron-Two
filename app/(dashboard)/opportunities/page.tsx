@@ -207,6 +207,9 @@ export default function OpportunitiesPage() {
                     </button>
                   </div>
                   <p className="text-slate-200 text-sm leading-relaxed whitespace-pre-wrap">{aiResult}</p>
+                  <p className="text-amber-400/80 text-xs border-t border-slate-700/50 pt-3">
+                    هذا التحليل مُولّد بالذكاء الاصطناعي بدون بحث مباشر في الإنترنت، وقد يحتوي معلومات قديمة أو غير دقيقة. تحقق من موقع كل جهة رسمي قبل أي التزام.
+                  </p>
                 </motion.div>
               )}
             </AnimatePresence>
