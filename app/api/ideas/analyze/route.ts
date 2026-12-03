@@ -1,3 +1,4 @@
+import { verificationLinks } from '@/src/lib/plan/verification-links';
 import { founderModel } from '@/src/lib/company/models';
 import { NextRequest, NextResponse } from 'next/server';
 import { ai } from '@/src/lib/gemini';
@@ -73,7 +74,11 @@ export async function POST(request: NextRequest) {
           });
           const parsed = parseValidatedPlan(planResp.text || '');
           if (parsed.ok) {
-            return NextResponse.json({ result: planToMarkdown(parsed.plan), plan: parsed.plan });
+            return NextResponse.json({
+              result: planToMarkdown(parsed.plan),
+              plan: parsed.plan,
+              verification: verificationLinks(parsed.plan.toVerify),
+            });
           }
           logger.warn({ event: 'ideas_plan_parse_failed', attempt, reason: parsed.error }, 'ideas_plan_parse_failed');
           feedback = `\n\nThe previous answer was not valid. Reason: ${String(parsed.error).slice(0, 200)}. Return only one valid JSON object that follows the required shape exactly, with double-quoted keys and no text outside it.`;

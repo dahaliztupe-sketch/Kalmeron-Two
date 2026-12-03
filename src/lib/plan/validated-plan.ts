@@ -7,6 +7,7 @@
  * Honesty rule: every claim carries a `basis` so the UI can show whether it
  * is a model assumption or came from a user-supplied fact.
  */
+import { verificationLinks, verificationMarkdown } from './verification-links';
 import { z } from "zod";
 
 export const Basis = z.enum(["assumption", "user_fact", "needs_check"]);
@@ -97,7 +98,9 @@ export function planToMarkdown(plan: ValidatedPlan): string {
     `### التهديدات\n${list(plan.swot.threats)}`,
     `### المنافسون\n${plan.competitors.length ? plan.competitors.map((c) => `- ${c.name}: ${c.note} (${BASIS_AR[c.basis]})`).join("\n") : "- لم يُحدَّد"}`,
     `### المخاطر\n${list(plan.risks)}`,
-    plan.toVerify.length ? `### تحقق منها قبل أي إنفاق\n${plan.toVerify.map((t) => `- ${t}`).join("\n")}` : "",
+    plan.toVerify.length
+      ? `### تحقق منها قبل أي إنفاق\n${verificationMarkdown(verificationLinks(plan.toVerify))}`
+      : "",
     `### الخطوات التالية\n${plan.nextSteps
       .map((s, i) => `${i + 1}. ${s.action} (${s.days} يوم${s.costEgp === null ? "" : `، ${s.costEgp} جنيه`})`)
       .join("\n")}`,
