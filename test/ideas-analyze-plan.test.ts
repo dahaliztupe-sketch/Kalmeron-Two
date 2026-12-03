@@ -47,8 +47,11 @@ describe("/api/ideas/analyze format=plan", () => {
   it("falls back to markdown analysis when JSON is invalid twice", async () => {
     generate.mockResolvedValueOnce({ text: "not json" }).mockResolvedValueOnce({ text: "still not" }).mockResolvedValueOnce({ text: "تحليل نصي" });
     const j = await (await POST(req({ ideaDesc: "فكرة", format: "plan" }))).json();
-    expect(j.plan).toBeUndefined();
+    expect(j.plan).toBeNull();
     expect(j.result).toBe("تحليل نصي");
+    // The prose has no basis labels and no verification list, so the response has
+    // to say that rather than let it pass as the structured plan.
+    expect(j.degraded).toBe("plan_not_structured");
     expect(generate).toHaveBeenCalledTimes(3);
   });
 
