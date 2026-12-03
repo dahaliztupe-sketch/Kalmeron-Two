@@ -479,13 +479,10 @@ export default function DashboardPage() {
 
               <motion.div variants={reduce ? itemVReduced : itemV} className="space-y-4">
                 <ErrorBoundary>
-                <Link href="/daily-brief" className="block glass-panel rounded-3xl p-5 group hover:border-amber-500/30 transition-all">
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      <Sun className="w-4 h-4 text-amber-400" />
-                      <h3 className="text-sm font-bold text-white">{t("dailyBrief")}</h3>
-                    </div>
-                    <ArrowLeft className="w-3.5 h-3.5 text-neutral-400 group-hover:text-amber-400 group-hover:-translate-x-1 transition-all" />
+                <div className="block glass-panel rounded-3xl p-5">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Sun className="w-4 h-4 text-amber-400" />
+                    <h3 className="text-sm font-bold text-white">{t("dailyBrief")}</h3>
                   </div>
                   <p className="text-xs text-text-secondary leading-relaxed">
                     {t("dailyBriefDesc")}
@@ -494,7 +491,7 @@ export default function DashboardPage() {
                     <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
                     <span className="text-[10px] text-amber-400 font-medium">{t("dailyBriefReady")}</span>
                   </div>
-                </Link>
+                </div>
 
                 <div className="glass-panel rounded-3xl p-5">
                   <div className="flex items-center gap-2 mb-3">

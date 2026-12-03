@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  Activity, ChefHat, Sun, Sparkles, ArrowLeft,
+  Activity, ChefHat, Sun, Sparkles,
   ShieldCheck, Zap, Clock, CheckCircle,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -215,12 +215,6 @@ export function SmartHubSection() {
           <p className="text-neutral-300 text-xs leading-relaxed line-clamp-2">
             {decision.body}
           </p>
-          <Link
-            href="/daily-brief"
-            className="text-cyan-300 hover:text-cyan-200 text-xs inline-flex items-center gap-1 mt-2 transition-colors"
-          >
-            افتح الإيجاز كاملاً <ArrowLeft className="w-3 h-3" />
-          </Link>
         </div>
       )}
 
