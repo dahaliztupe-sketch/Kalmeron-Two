@@ -44,7 +44,7 @@ export const BADGE = {
   popular: "الأكثر اختياراً",
   recommended: "موصى به",
   pivotalFeature: "ميزة محورية",
-  free: "مجاني حالياً",
+  free: "لا مدفوعات حالياً",
 } as const;
 
 // ────────────── Trust Bar ──────────────

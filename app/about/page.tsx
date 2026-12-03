@@ -46,7 +46,7 @@ const VALUES = [
 ];
 
 const STATS = [
-  { value: "مجاني حالياً", label: "الأسعار لم تُحدَّد بعد", icon: Users },
+  { value: "لا مدفوعات حالياً", label: "الأسعار لم تُحدَّد بعد", icon: Users },
   { value: "١٠", label: "أدوار تشغيلية (تجريبي)", icon: Bot },
   { value: "تحقّق", label: "من فكرتك قبل الإنفاق", icon: Target },
   { value: "مسودات", label: "غير مراجعة بشرياً", icon: Zap },
