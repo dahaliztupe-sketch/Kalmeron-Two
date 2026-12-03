@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { ENTERPRISE_DEPARTMENTS } from "@/src/ai/organization/enterprise/hierarchy";
+import { ENTERPRISE_DEPARTMENTS, ENTERPRISE_EXECUTIVES } from "@/src/ai/organization/enterprise/hierarchy";
 import { AgentRegistry } from "@/src/ai/agents/registry";
 
 /**
@@ -31,6 +31,14 @@ describe("department pages", () => {
     const ids = new Set(Object.keys(ENTERPRISE_DEPARTMENTS));
     const extra = curated.filter((id) => !ids.has(id));
     expect(extra, `pages for unknown departments: ${extra.join(", ")}`).toEqual([]);
+  });
+
+  it("are headed by an executive who exists", () => {
+    for (const [id, dept] of Object.entries(ENTERPRISE_DEPARTMENTS)) {
+      expect(ENTERPRISE_EXECUTIVES[dept.head], `${id} is headed by unknown role ${dept.head}`).toBeDefined();
+      const head = ENTERPRISE_EXECUTIVES[dept.head];
+      expect(head.agentId in AgentRegistry, `${id} head ${head.agentId} is not a registered agent`).toBe(true);
+    }
   });
 
   it("only staff departments with real agents", () => {

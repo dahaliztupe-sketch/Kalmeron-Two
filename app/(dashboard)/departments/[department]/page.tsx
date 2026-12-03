@@ -3,11 +3,11 @@ import { AppShell } from "@/components/layout/AppShell";
 import {
   Megaphone, TrendingUp, Settings, Wallet, Users, Heart, Scale,
   Activity, Bot, FileText, ArrowLeft, Lightbulb, MessageSquare,
-  Link2, Network,
+  Link2, Network, UserCog,
 } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/src/lib/utils";
-import { ENTERPRISE_DEPARTMENTS } from "@/src/ai/organization/enterprise/hierarchy";
+import { ENTERPRISE_DEPARTMENTS, ENTERPRISE_EXECUTIVES } from "@/src/ai/organization/enterprise/hierarchy";
 import { AgentRegistry } from "@/src/ai/agents/registry";
 
 const DEPARTMENTS = {
@@ -153,6 +153,12 @@ export default async function DepartmentPage({ params }: { params: Promise<{ dep
    */
   const deptEntry = ENTERPRISE_DEPARTMENTS[department as keyof typeof ENTERPRISE_DEPARTMENTS];
   const capabilities = deptEntry?.capabilities ?? [];
+  /**
+   * Every department is headed by an executive in the org chart. Naming that
+   * person is the difference between a page that lists capabilities and a page
+   * that tells the founder who to talk to about them.
+   */
+  const head = deptEntry ? ENTERPRISE_EXECUTIVES[deptEntry.head] : undefined;
   const members = (deptEntry?.agents ?? []).map((id) => ({
     id,
     name: AgentRegistry[id]?.displayNameAr ?? id,
@@ -194,6 +200,14 @@ export default async function DepartmentPage({ params }: { params: Promise<{ dep
                 <span className="flex items-center gap-1.5">
                   <Link2 className="w-3.5 h-3.5" /> متكامل مع: {dep.integrations.join(" · ")}
                 </span>
+                {head && (
+                  <Link
+                    href={`/chat?q=${encodeURIComponent(`تحدث مع ${head.nameAr} بخصوص ${dep.name}`)}`}
+                    className="flex items-center gap-1.5 hover:text-brand-cyan transition-colors"
+                  >
+                    <UserCog className="w-3.5 h-3.5" /> يقوده {head.titleAr}
+                  </Link>
+                )}
               </div>
             </div>
           </div>
@@ -235,8 +249,19 @@ export default async function DepartmentPage({ params }: { params: Promise<{ dep
           {members.length === 0 && (
             <div className="glass-panel rounded-2xl p-6 text-sm text-text-secondary leading-relaxed">
               هذا القسم موجود في الهيكل التنظيمي، لكن لم يُخصَّص له وكلاء متخصصون بعد.
-              ما تراه أعلاه هو ما يغطّيه القسم فعلاً؛ الفريق يأتي في مرحلة لاحقة،
-              وحتى ذلك الحين تقدر تفتح محادثة مع أحد المدراء التنفيذيين المسؤولين عن هذا القسم.
+              ما تراه أعلاه هو ما يغطّيه القسم فعلاً؛ الفريق يأتي في مرحلة لاحقة.
+              {head && (
+                <>
+                  {" "}حتى ذلك الحين، القسم يقوده {head.titleAr} —{" "}
+                  <Link
+                    href={`/chat?q=${encodeURIComponent(`تحدث مع ${head.nameAr} بخصوص ${dep.name}`)}`}
+                    className="text-brand-cyan hover:underline"
+                  >
+                    افتح محادثة معه
+                  </Link>
+                  .
+                </>
+              )}
             </div>
           )}
           <div className="grid grid-cols-2 md:grid-cols-4 auto-rows-[140px] gap-4">
