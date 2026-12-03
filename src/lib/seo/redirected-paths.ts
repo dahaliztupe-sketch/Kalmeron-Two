@@ -4,7 +4,6 @@
  * test/sitemap-redirects.test.ts checks this list against next.config.ts.
  */
 export const REDIRECTED_PATHS: readonly string[] = [
-  '/arabic-templates',
   '/benchmarking',
   '/brain',
   '/brand-voice',
