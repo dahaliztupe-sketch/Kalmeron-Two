@@ -211,7 +211,8 @@ export default function LegalTemplatesPage() {
             <div>
               <h2 className="text-2xl font-bold text-white mb-1">جميع القوالب القانونيّة</h2>
               <p className="text-neutral-400 text-sm">
-                {LEGAL_TEMPLATES.length} قالب احترافي قابل للتعديل والتنزيل.
+                {LEGAL_TEMPLATES.length} قوالب استرشادية: مولِّد الـ NDA يعمل الآن مجاناً،
+                وكل قالب يعرض محتواه هنا للاسترشاد.
               </p>
             </div>
             <Link

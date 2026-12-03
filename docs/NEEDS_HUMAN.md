@@ -60,6 +60,12 @@ That is a live, public, personal address, so it is the owner's call, not mine. O
 
 Sign-in is Google-only, so the signed-in half of the product (dashboard, company roles, saved plans) has never been clicked through by an agent. That needs an account the owner is willing to have used for QA. Until he says which, every signed-in check stays unverified, and that limit belongs in any claim about the product working end to end.
 
+## 14. Template pages advertise a file format nothing produces
+
+Every template page is labelled with a format (`DOCX`, `XLSX`, `PPTX`) and the legal library page used to say the templates are "editable and downloadable". Nothing in the repo makes or serves those files: there are no `.docx` assets under `public/`, no docx library in `package.json`, and no download route. What actually exists is text: the free NDA generator on `/legal-templates` (downloads `.md`) and `/api/arabic-templates` (returns generated Arabic text, and its own page is still frozen).
+
+The one false promise on the page I am responsible for is fixed: `/legal-templates` now says the NDA generator works now and the rest of the cards show their content for guidance. The wider question is a product one: build real file downloads, or relabel the format on 30+ template pages as the intended output rather than a file you get today. It matters more for the legal and financial templates, where a founder may expect a signed-ready document.
+
 ## 13. `/api/health` says "degraded", and that word should mean something
 
 The health check reports `pdfWorker`, `egyptCalc`, `llmJudge` and `embeddingsWorker` unreachable, and WhatsApp, Telegram, email, Stripe and Fawry unconfigured. Those services are not deployed and mostly not needed for the validate-your-idea path, so the endpoint reads as a permanent alarm and hides real breakage.
