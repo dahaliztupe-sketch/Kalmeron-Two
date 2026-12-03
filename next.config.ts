@@ -118,7 +118,6 @@ const nextConfig: NextConfig = {
       { source: '/market-lab',          destination: '/ideas/analyze', permanent: true },
       { source: '/market-lab/:path*',   destination: '/ideas/analyze', permanent: true },
       { source: '/marketplace',         destination: '/dashboard', permanent: true },
-      { source: '/recipes',             destination: '/dashboard', permanent: true },
       // ── Dashboard → consolidated workspace pages ─────────────────
       { source: '/brain',               destination: '/chat',       permanent: true },
       { source: '/experts',             destination: '/chat',       permanent: true },
