@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { PageShell, Card } from "@/components/ui/page-shell";
 import { apiFetch, apiJson } from "@/src/lib/api-client";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 
 type ConsentType = "tos" | "privacy" | "marketing_email" | "whatsapp_outreach" | "data_export" | "ai_training_optout";
@@ -35,6 +37,8 @@ const OPTIONAL_CONSENTS: { type: ConsentType; label: string; hint: string }[] = 
 const POLICY_VERSION = "settings@1";
 
 export default function PrivacyPage() {
+  const { signOut } = useAuth();
+  const router = useRouter();
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [consents, setConsents] = useState<Record<string, boolean>>({});
@@ -99,12 +103,11 @@ export default function PrivacyPage() {
   }
 
   async function deleteAccount() {
-    // Say exactly what the endpoint does. The old text described a recorded
-    // request with a manual follow-up; the endpoint it calls erases the data
-    // immediately, and the difference matters before someone taps confirm.
+    // Say exactly what the endpoint does: it erases the saved data AND the
+    // sign-in account itself, immediately and irreversibly.
     const ok = confirm(
-      "هيتحذف فورًا: كل بياناتك في المنصة (المحادثات، الخطط، الأفكار، الذاكرة، مساحة الشركة). " +
-        "اللي مش هيتحذف: حساب الدخول نفسه، وسجل الموافقات وسجلات الأمان (بتتحفظ كسجلات قانونية). " +
+      "هيتحذف فورًا ونهائيًا: حساب الدخول وكل بياناتك في المنصة (المحادثات، الخطط، الأفكار، الذاكرة، مساحة الشركة). " +
+        "اللي بيتحفظ: سجل الموافقات وسجلات الأمان كسجلات قانونية. " +
         "الحذف مش قابل للتراجع. نكمل؟",
     );
     if (!ok) return;
@@ -114,11 +117,13 @@ export default function PrivacyPage() {
         "/api/account/delete",
         { method: "POST", body: JSON.stringify({ confirm: true }) },
       );
-      // The endpoint reports what it actually removed. The page used to expect a
-      // `scheduledFor` date it never sent, so it toasted "Invalid Date" and hid
-      // the one thing the user needs to read.
-      if (r.complete) toast.success(r.message);
-      else toast.error(r.message);
+      if (r.complete) {
+        toast.success(r.message);
+        await signOut().catch(() => undefined);
+        router.push("/");
+      } else {
+        toast.error(r.message);
+      }
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : "فشل حذف الحساب");
     } finally {
@@ -179,14 +184,14 @@ export default function PrivacyPage() {
         <Card className="border-red-300">
           <h2 className="font-semibold mb-2 text-rose-700">حذف الحساب</h2>
           <p className="text-sm text-gray-500 mb-3">
-            يسجّل هذا الزر طلب حذف الحساب فقط، ولا يوجد تنفيذ آلي له بعد. للحذف الفوري لبياناتك المحفوظة استخدم «حذف بياناتي» في صفحة الإعدادات الرئيسية.
+            يحذف هذا الزر حساب الدخول وكل بياناتك المحفوظة فورًا وبشكل نهائي، ويُحفظ فقط سجل الموافقات وسجلات الأمان كسجلات قانونية. لحذف بياناتك المحفوظة مع الإبقاء على حساب الدخول استخدم «حذف بياناتي» في صفحة الإعدادات الرئيسية.
           </p>
           <button
             onClick={deleteAccount}
             disabled={deleting}
             className="px-4 py-2 bg-red-600 text-white rounded"
           >
-            {deleting ? "..." : "طلب الحذف"}
+            {deleting ? "جارٍ الحذف..." : "حذف الحساب نهائيًا"}
           </button>
         </Card>
       </div>
