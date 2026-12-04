@@ -409,6 +409,17 @@ export function getExpertBySlug(slug: string): Expert | undefined {
   return EXPERTS.find((e) => e.slug === slug);
 }
 
+/**
+ * Templates and use cases name their assistants with underscores
+ * ('plan_builder'); expert pages use hyphens ('plan-builder'), and one is named
+ * differently ('compliance' → 'compliance-officer'). Resolve the two here so no
+ * page has to show a raw slug to a reader.
+ */
+export function getExpertForAgentSlug(agentSlug: string): Expert | undefined {
+  const dashed = agentSlug.replace(/_/g, '-');
+  return getExpertBySlug(dashed) ?? getExpertBySlug(`${dashed}-officer`);
+}
+
 export function getAllExpertSlugs(): string[] {
   return EXPERTS.map((e) => e.slug);
 }

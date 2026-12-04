@@ -6,6 +6,7 @@ import {
   getTemplateBySlug,
   getAllTemplateSlugs,
 } from "@/src/lib/seo/templates";
+import { getExpertForAgentSlug } from "@/src/lib/seo/experts";
 import { SeoLandingShell } from "@/components/seo/SeoLandingShell";
 import { howToSchema, breadcrumbSchema } from "@/src/lib/seo/schema";
 import { Clock, Award, FileText, Download, ArrowLeft } from "lucide-react";
@@ -50,6 +51,7 @@ export default async function TemplatePage({ params }: PageProps) {
   if (!t) notFound();
 
   const related = TEMPLATES.filter((x) => x.slug !== slug && x.category === t.category).slice(0, 3);
+  const agentExpert = getExpertForAgentSlug(t.agentSlug);
 
   const jsonLd = [
     howToSchema({
@@ -149,7 +151,21 @@ export default async function TemplatePage({ params }: PageProps) {
                 : t.format === 'xlsx' && XLSX_TEMPLATE_SLUGS.includes(slug)
                   ? ' ويمكنك تنزيل النموذج كملف Excel بمعادلات جاهزة: عدّل الافتراضات الملوّنة فيتحدّث النموذج كله.'
                   : ` ولا نُنتج ملف ${t.format.toUpperCase()} بعد، لكن الهيكل الكامل جاهز للتنزيل الآن كملف Markdown تفتحه في أي محرر أو تنقله إلى ${t.format === 'pptx' ? 'PowerPoint أو Google Slides' : 'الأداة التي تعمل فيها'}.`}
-            {' '}وسجّل الدخول لتستخدم مساعد {t.agentSlug} في تخصيصه لشركتك.
+            {' '}
+            {agentExpert ? (
+              <>
+                وسجّل الدخول لتستخدم{' '}
+                <Link
+                  href={`/ai-experts/${agentExpert.slug}`}
+                  className="text-cyan-300 underline underline-offset-4 hover:text-cyan-200"
+                >
+                  {agentExpert.nameAr}
+                </Link>{' '}
+                في تخصيصه لشركتك.
+              </>
+            ) : (
+              'وسجّل الدخول لتخصيصه لشركتك.'
+            )}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
             <Link

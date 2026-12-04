@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { getExpertForAgentSlug } from "@/src/lib/seo/experts";
 import { getUseCaseBySlug, getAllUseCaseSlugs, USE_CASES } from "@/src/lib/seo/use-cases";
 import { SeoLandingShell, FeatureCheck } from "@/components/seo/SeoLandingShell";
 import { Clock, Award, Users, Zap } from "lucide-react";
@@ -146,14 +147,23 @@ export default async function UseCasePage({ params }: PageProps) {
         <section className="mb-16">
           <h2 className="text-3xl font-bold text-white mb-8">المساعدين المشاركون</h2>
           <div className="grid md:grid-cols-2 gap-3">
-            {uc.primaryAgents.map((agent) => (
-              <div key={agent} className="flex items-center gap-3 rounded-xl bg-white/[0.03] border border-white/10 p-4">
-                <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-cyan-500/20 to-indigo-500/20 flex items-center justify-center">
-                  <Zap className="w-5 h-5 text-cyan-300" />
-                </div>
-                <span className="text-zinc-200 font-medium">{agent.replace(/_/g, " ")}</span>
-              </div>
-            ))}
+            {uc.primaryAgents.map((agent) => {
+              const expert = getExpertForAgentSlug(agent);
+              return (
+                <Link
+                  key={agent}
+                  href={expert ? `/ai-experts/${expert.slug}` : "/ai-experts"}
+                  className="flex items-center gap-3 rounded-xl bg-white/[0.03] border border-white/10 p-4 hover:bg-white/[0.06] hover:border-cyan-500/30 transition-colors"
+                >
+                  <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-cyan-500/20 to-indigo-500/20 flex items-center justify-center">
+                    <Zap className="w-5 h-5 text-cyan-300" />
+                  </div>
+                  <span className="text-zinc-200 font-medium">
+                    {expert ? expert.nameAr : "مساعد كلميرون"}
+                  </span>
+                </Link>
+              );
+            })}
           </div>
         </section>
 
