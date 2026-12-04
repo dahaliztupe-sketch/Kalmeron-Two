@@ -78,13 +78,16 @@ export default function DilutionClient() {
           )}
           {r.kind === "ok" && (
             <div className="space-y-4">
-              <div className="flex items-center gap-3">
-                <TrendingDown className="w-6 h-6 text-indigo-300" />
-                <div className="text-2xl font-extrabold">
-                  {fmtPct(r.ownPctBefore)} ← {fmtPct(r.ownPctAfter)}
+              <div className="flex flex-wrap items-center gap-3">
+                <TrendingDown className="w-6 h-6 text-indigo-300 shrink-0" />
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-2xl font-extrabold">
+                  <span className="text-white/50 text-base font-bold">قبل الجولة</span>
+                  <span className="whitespace-nowrap">{fmtPct(r.ownPctBefore)}</span>
+                  <span className="text-white/50 text-base font-bold">وبعدها</span>
+                  <span className="whitespace-nowrap">{fmtPct(r.ownPctAfter)}</span>
                 </div>
               </div>
-              <div className="text-sm text-white/70">
+              <div className="text-sm text-white/70 leading-7">
                 تخسر {r.dilutionPoints.toFixed(1)} نقطة مئوية من ملكيتك، ويأخذ المستثمر{" "}
                 {fmtPct(r.investorPct)}.
               </div>
@@ -159,9 +162,9 @@ function Field({
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 flex items-center justify-between">
-      <span className="text-white/60">{label}</span>
-      <span className="font-bold">{value}</span>
+    <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <span className="text-white/60 shrink-0">{label}</span>
+      <span className="font-bold whitespace-nowrap">{value}</span>
     </div>
   );
 }
