@@ -112,6 +112,15 @@ alerts 06:00, weekly review Mon 05:00, restore drill 1st 03:00). Nobody has
 watched a full cycle yet. `runway-alerts` will find nothing to send until email
 is configured, which is why the calculator still says the alert is not enabled.
 
+Update 2026-12-04: the health probe ran at 01:00 UTC and the status page still
+said "no measurement yet". The cause was not the secret and not the schedule.
+The page reads `_health/probe-summary`, and the probe route never wrote that
+document: it logged its result and returned it to the caller only. Fixed in
+#314, which also makes the page run a live check when no summary is stored, so
+it never again shows an empty page while `/api/health` answers in under a
+second. The first stored measurement will appear after the next 01:00 UTC run;
+the live check covers the gap until then.
+
 ## 12. Signed-in walkthrough (auth fixed 2026-12-03; the walkthrough itself is still incomplete)
 
 Resolved on 2026-12-03. The owner approved one signed-in run, and the two
