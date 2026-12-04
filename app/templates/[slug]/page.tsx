@@ -90,7 +90,9 @@ export default async function TemplatePage({ params }: PageProps) {
             <FileText className="w-5 h-5 text-indigo-400 mb-2" />
             <div className="text-xs text-zinc-400">المخرج المقترح</div>
             <div className="text-lg font-semibold text-white">{t.format.toUpperCase()}</div>
-            <div className="text-[11px] text-zinc-500 mt-1">لا يوجد ملف للتنزيل بعد</div>
+            <div className="text-[11px] text-zinc-500 mt-1">
+              {t.format === 'docx' ? 'هيكل جاهز للتعبئة' : 'لا يوجد ملف للتنزيل بعد'}
+            </div>
           </div>
           <div className="rounded-xl bg-white/[0.03] border border-white/10 p-4">
             <Award className="w-5 h-5 text-amber-400 mb-2" />
@@ -136,17 +138,30 @@ export default async function TemplatePage({ params }: PageProps) {
         <div className="rounded-2xl bg-gradient-to-br from-cyan-500/10 to-indigo-600/10 border border-cyan-500/20 p-8 text-center mb-12">
           <h3 className="text-2xl font-bold text-white mb-2">ابنِ نسخة من هذا القالب</h3>
           <p className="text-zinc-400 mb-6">
-            محتوى القالب معروض في هذه الصفحة كاملًا لتنسخه وتستخدمه. الملف الجاهز للتنزيل
-            بصيغة {t.format.toUpperCase()} غير متاح بعد؛ سجّل الدخول لتستخدم مساعد {t.agentSlug} في
-            تخصيصه لشركتك.
+            محتوى القالب معروض في هذه الصفحة كاملًا لتنسخه وتستخدمه.
+            {t.format === 'docx'
+              ? ' ويمكنك تنزيل الهيكل كملف Word جاهز للتعبئة: كل قسم بعنوانه ووصف ما يحتويه وأسطر فارغة تكتب فيها.'
+              : ` الملف الجاهز للتنزيل بصيغة ${t.format.toUpperCase()} غير متاح بعد.`}
+            {' '}وسجّل الدخول لتستخدم مساعد {t.agentSlug} في تخصيصه لشركتك.
           </p>
-          <Link
-            href={`/auth/signup?template=${slug}`}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-medium hover:opacity-90 transition"
-          >
-            ابدأ الآن
-            <ArrowLeft className="w-4 h-4" />
-          </Link>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <Link
+              href={`/auth/signup?template=${slug}`}
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-medium hover:opacity-90 transition"
+            >
+              ابدأ الآن
+              <ArrowLeft className="w-4 h-4" />
+            </Link>
+            {t.format === 'docx' && (
+              <a
+                href={`/api/templates/${slug}/download`}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-white/15 text-white font-medium hover:bg-white/5 transition"
+              >
+                <Download className="w-4 h-4" />
+                نزّل الهيكل (Word)
+              </a>
+            )}
+          </div>
         </div>
 
         {related.length > 0 && (
