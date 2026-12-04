@@ -7,7 +7,7 @@ import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import type { ValidatedPlan } from "@/src/lib/plan/validated-plan";
-import { PlanView } from "@/components/plan/PlanView";
+import { PlanView, type StageGateView } from "@/components/plan/PlanView";
 import { CompanyDashboard } from "@/components/company/CompanyDashboard";
 import { saveLocalDraft, loadLocalDraft, clearLocalDraft } from "@/src/lib/plan/local-draft";
 
@@ -20,6 +20,7 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
   const [plan, setPlan] = useState<ValidatedPlan | null>(null);
   /** Web sources the plan was written against; empty when nothing was searched. */
   const [sources, setSources] = useState<{ title?: string; url: string }[]>([]);
+  const [stageGate, setStageGate] = useState<StageGateView | null>(null);
   const [fallbackText, setFallbackText] = useState<string | null>(null);
   const [degraded, setDegraded] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
@@ -134,6 +135,7 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
     setError(null);
     setPlan(null);
     setSources([]);
+    setStageGate(null);
     setRestored(null);
     setFallbackText(null);
     setDegraded(false);
@@ -170,6 +172,7 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
       if (data.plan) {
         setPlan(data.plan as ValidatedPlan);
         setSources(Array.isArray(data.sources) ? (data.sources as { title?: string; url: string }[]) : []);
+        setStageGate((data.stageGate as StageGateView) ?? null);
         setFromDraft(false);
         saveLocalDraft({ plan: data.plan as ValidatedPlan, idea, industry, uid: user?.uid ?? null });
       }
@@ -277,7 +280,7 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
               <button onClick={revoke} className="ms-3 underline text-rose-200">حذف الخطة وإلغاء الرابط</button>
             </div>
           )}
-          <PlanView plan={plan} sources={sources} />
+          <PlanView plan={plan} sources={sources} stageGate={stageGate} />
           {user ? (
             <>
               <div className="mt-8 flex flex-wrap items-center gap-3 print:hidden">
