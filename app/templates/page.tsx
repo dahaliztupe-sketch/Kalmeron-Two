@@ -8,7 +8,7 @@ import { FileText, Clock, Award, Download } from "lucide-react";
 export const metadata: Metadata = {
   title: "مكتبة قوالب لرواد الأعمال | كلميرون",
   description:
-    "أكثر من 25 قالب احترافي: خطط عمل، نماذج مالية، عقود قانونية، pitch decks، خطط تسويق، وأكثر. جاهز للتنزيل والتعديل.",
+    "25 قالبًا احترافيًا: خطط عمل، نماذج مالية، عقود قانونية، pitch decks، خطط تسويق، وأكثر. 23 منها جاهزة للتنزيل والتعديل الآن.",
   alternates: { canonical: "/templates" },
   openGraph: {
     title: "مكتبة قوالب لرواد الأعمال",
