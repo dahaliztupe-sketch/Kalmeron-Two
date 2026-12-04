@@ -78,14 +78,17 @@ export default function IntegrationsPage() {
         </div>
         <p className="text-sm text-zinc-400 leading-7 mb-6 max-w-2xl">
           {MCP_CANDIDATES.length} خوادم MCP من مزوّدين معروفين، كل واحد مربوط بالمساعد الذي يحتاجه فعلًا في شغله.
-          لا يوجد كود يتصل بأي منها بعد: محرّك المساعدين لا يملك عميل MCP، وهذا هو الحاجز المكتوب على كل بطاقة.
+          خادم واحد فقط له عميل MCP مكتوب ومُختبَر داخل هذا المستودع، وينتظر مفتاحًا في بيئة النشر ليعمل. الستة الباقية خطة: لا كود يتصل بها بعد. ولا واحد منها يعمل في الإنتاج حتى الآن، وهذا هو الحاجز المكتوب على كل بطاقة.
           وضعناها هنا لأنها الخطة، لا لأنها تعمل.
         </p>
 
         <div className="grid md:grid-cols-2 gap-4">
           {MCP_CANDIDATES.map((m) => {
-            const roleAr = agentRoleAr(m.agent);
-            const expert = getExpertForAgentSlug(m.agent);
+            const roleAr = m.agents
+              .map((a) => agentRoleAr(a))
+              .filter(Boolean)
+              .join(' · ');
+            const expert = getExpertForAgentSlug(m.agents[0]!);
             return (
               <div key={m.id} className="rounded-2xl bg-white/[0.03] border border-white/10 p-5">
                 <div className="flex items-start justify-between gap-3 mb-2">

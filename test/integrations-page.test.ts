@@ -33,9 +33,11 @@ describe("integrations page", () => {
   it("names every planned server's agent in Arabic, never as a slug", async () => {
     const src = await pageSource();
     for (const m of MCP_CANDIDATES) {
-      const label = agentRoleAr(m.agent);
-      expect(label, `no Arabic role for ${m.agent} in AGENT_ROLE_AR`).toBeTruthy();
-      expect(src, `the page prints the raw slug ${m.agent}`).not.toContain(m.agent);
+      for (const agent of m.agents) {
+        const label = agentRoleAr(agent);
+        expect(label, `no Arabic role for ${agent} in AGENT_ROLE_AR`).toBeTruthy();
+        expect(src, `the page prints the raw slug ${agent}`).not.toContain(agent);
+      }
     }
   });
 
@@ -59,7 +61,7 @@ describe("integrations page", () => {
   });
 
   it("gives every role label to an agent that exists in the catalog", () => {
-    const agents = new Set(MCP_CANDIDATES.map((m) => m.agent));
+    const agents = new Set(MCP_CANDIDATES.flatMap((m) => m.agents));
     for (const slug of Object.keys(AGENT_ROLE_AR)) {
       expect(agents.has(slug), `${slug} has a label but no planned server`).toBe(true);
     }

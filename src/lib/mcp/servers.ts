@@ -8,7 +8,9 @@
  *
  * Scoping is by agent, not global. `cfo_agent` may open the finance server and
  * nothing else: a tool list that one agent can reach is not a tool list the
- * whole company should hold.
+ * whole company should hold. One server can be scoped to several agents when
+ * they share the job it serves (the technical department reads GitHub), but
+ * every name in `agents` is a deliberate grant, not a default.
  */
 import { MCP_CANDIDATES, type McpCandidate } from "@/src/lib/integrations/catalog";
 import { McpClient, type McpClientOptions } from "./client";
@@ -38,7 +40,7 @@ export const MCP_SERVERS: Record<string, McpServerConfig> = {
     id: "github-mcp",
     url: "https://api.githubcopilot.com/mcp/",
     tokenEnv: "GITHUB_MCP_TOKEN",
-    agents: ["cto_agent"],
+    agents: ["cto_agent", "devops_engineer", "qa_manager"],
     allowTool: READ_ONLY_TOOL,
   },
 };
@@ -67,7 +69,7 @@ export function mcpAvailability(
 /** The servers an agent may use, from the catalog, filtered to what is wired. */
 export function mcpServersForAgent(agent: string): McpServerConfig[] {
   return MCP_CANDIDATES.filter(
-    (c: McpCandidate) => c.agent === agent && MCP_SERVERS[c.id]?.agents.includes(agent),
+    (c: McpCandidate) => c.agents.includes(agent) && MCP_SERVERS[c.id]?.agents.includes(agent),
   ).map((c) => MCP_SERVERS[c.id]!);
 }
 
