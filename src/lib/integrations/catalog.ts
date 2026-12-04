@@ -70,3 +70,132 @@ export const CONNECTORS: Record<ConnectorId, Connector> = {
 export function connectorNames(ids: readonly ConnectorId[]): string[] {
   return ids.map((id) => CONNECTORS[id].nameAr);
 }
+
+/**
+ * Vendor-run MCP servers worth wiring to an agent, per department.
+ *
+ * None of these is connected. The repo has no MCP client in the agent runtime,
+ * so every entry here is `planned` and must stay out of any page that says
+ * "متكامل مع". Each one is a server the vendor documents and runs itself; the
+ * URL is the vendor's own doc page, checked on 2026-12-04.
+ */
+export type McpCandidateId =
+  | "stripe-mcp"
+  | "hubspot-mcp"
+  | "github-mcp"
+  | "sentry-mcp"
+  | "linear-mcp"
+  | "notion-mcp"
+  | "figma-mcp";
+
+export interface McpCandidate {
+  id: McpCandidateId;
+  /** The agent that would use it, by the name in src/ai/agents/registry.ts. */
+  agent: string;
+  vendor: string;
+  /** What the agent would actually do with it. */
+  useAr: string;
+  /** How a client reaches it. */
+  transport: "remote-http" | "stdio";
+  /** What the founder has to have before it works. */
+  requires: string;
+  /** Honest cost note; "free" means no payment to the vendor for the MCP access itself. */
+  cost: "free" | "free-tier" | "paid-writes";
+  docsUrl: string;
+  status: "planned";
+  /** Why it is not live yet, in one line. */
+  blockedBy: string;
+}
+
+const NO_CLIENT = "لا يوجد MCP client في runtime الوكلاء بعد";
+
+export const MCP_CANDIDATES: readonly McpCandidate[] = [
+  {
+    id: "stripe-mcp",
+    agent: "cfo_agent",
+    vendor: "Stripe",
+    useAr: "قراءة المدفوعات والاشتراكات والمرتجعات، ومقارنة الإيراد الفعلي بتوقعات النموذج المالي.",
+    transport: "remote-http",
+    requires: "حساب Stripe + تفويض OAuth",
+    cost: "free",
+    docsUrl: "https://docs.stripe.com/mcp",
+    status: "planned",
+    blockedBy: NO_CLIENT,
+  },
+  {
+    id: "hubspot-mcp",
+    agent: "sales_coach",
+    vendor: "HubSpot",
+    useAr: "قراءة خط المبيعات وجهات الاتصال ليقول الوكيل أين تتعطل الصفقات فعلًا بدل التخمين.",
+    transport: "remote-http",
+    requires: "حساب HubSpot + تفويض OAuth",
+    cost: "free-tier",
+    docsUrl: "https://developers.hubspot.com/mcp",
+    status: "planned",
+    blockedBy: NO_CLIENT,
+  },
+  {
+    id: "github-mcp",
+    agent: "cto_agent",
+    vendor: "GitHub",
+    useAr: "قراءة المستودعات والـissues والـPRs لمراجعة حالة البناء قبل اقتراح خطة تقنية.",
+    transport: "remote-http",
+    requires: "GitHub App أو personal access token",
+    cost: "free",
+    docsUrl: "https://github.com/github/github-mcp-server",
+    status: "planned",
+    blockedBy: NO_CLIENT,
+  },
+  {
+    id: "sentry-mcp",
+    agent: "cto_agent",
+    vendor: "Sentry",
+    useAr: "قراءة الأخطاء الحقيقية في الإنتاج بدل تلخيصها من وصف المؤسس.",
+    transport: "remote-http",
+    requires: "مشروع Sentry + تفويض OAuth",
+    cost: "free-tier",
+    docsUrl: "https://docs.sentry.io/product/sentry-mcp/",
+    status: "planned",
+    blockedBy: NO_CLIENT,
+  },
+  {
+    id: "linear-mcp",
+    agent: "operations_manager",
+    vendor: "Linear",
+    useAr: "قراءة الدور والمهام المفتوحة لتحويل خطة العمل إلى مهام قابلة للتتبع.",
+    transport: "remote-http",
+    requires: "مساحة Linear + تفويض OAuth أو API key",
+    cost: "free-tier",
+    docsUrl: "https://linear.app/docs/mcp",
+    status: "planned",
+    blockedBy: NO_CLIENT,
+  },
+  {
+    id: "notion-mcp",
+    agent: "plan_builder",
+    vendor: "Notion",
+    useAr: "كتابة خطة العمل في مساحة الفريق بدل ملف يُنسخ يدويًا.",
+    transport: "remote-http",
+    requires: "مساحة Notion + تفويض OAuth",
+    cost: "free-tier",
+    docsUrl: "https://developers.notion.com/docs/mcp",
+    status: "planned",
+    blockedBy: NO_CLIENT,
+  },
+  {
+    id: "figma-mcp",
+    agent: "brand_builder",
+    vendor: "Figma",
+    useAr: "قراءة نظام التصميم والملفات ليقترح الوكيل واجهة متسقة مع الهوية.",
+    transport: "remote-http",
+    requires: "ملف Figma؛ الكتابة خارج المسودات تحتاج مقعد Full",
+    cost: "paid-writes",
+    docsUrl: "https://developers.figma.com/docs/figma-mcp-server/",
+    status: "planned",
+    blockedBy: NO_CLIENT,
+  },
+];
+
+export function plannedMcpFor(agent: string): McpCandidate[] {
+  return MCP_CANDIDATES.filter((c) => c.agent === agent);
+}
