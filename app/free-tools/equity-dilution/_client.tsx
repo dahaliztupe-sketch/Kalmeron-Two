@@ -60,7 +60,11 @@ export default function DilutionClient() {
           <Field label="التقييم قبل الجولة (ج.م)" value={inputs.preMoneyEgp} onChange={(v) => setField("preMoneyEgp", v)} placeholder="40,000,000" />
         </div>
 
-        <section className={`rounded-2xl border bg-gradient-to-br p-6 mb-6 ${tone}`}>
+        <section
+          role="status"
+          aria-live="polite"
+          className={`rounded-2xl border bg-gradient-to-br p-6 mb-6 ${tone}`}
+        >
           {r.kind === "empty" && (
             <div className="text-white/70">أدخل أرقامك للبدء.</div>
           )}

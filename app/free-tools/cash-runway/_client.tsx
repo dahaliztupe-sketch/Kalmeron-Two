@@ -159,6 +159,8 @@ export default function PublicRunwayPage() {
         {/* Result card */}
         <motion.section
           key={result.kind + String(result.months)}
+          role="status"
+          aria-live="polite"
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           className={`rounded-2xl border bg-gradient-to-br ${toneStyles} p-5 md:p-7 mb-6`}
