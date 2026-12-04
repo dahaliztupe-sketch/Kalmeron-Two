@@ -152,9 +152,19 @@
    - a build queue stuck behind a deployment that never finishes (Vercel,
      Deployments, newest entries and their logs),
    - the project's Git integration disconnected, so the hook has no new commit
-     to build.
+     to build,
+   - the free team near its Function Storage limit. Vercel warned the account
+     owner on 2026-12-03 that the team had used 75% of the included free tier.
+     Near the cap, deployments can queue for a long time or fail to start
+     without a build error. Clearing old deployments or upgrading the plan is
+     the owner's action, not something the repo can do.
 6. Nothing in the repo can diagnose those. They need the Vercel dashboard or a
    Vercel token with read access.
+
+Measured on 2026-12-04: hook fires at 07:03, 07:08 and 07:10 all returned 201
+PENDING, `/api/version` still answered the previous commit at 07:16, and no
+deployment-failure email arrived. That pattern (accepted, never built, no mail)
+points at the queue or an account limit, not at the code.
 
 While a release is stuck, keep merging to main. Every merge is a commit, CI
 still runs, and the backlog deploys together once the block clears.
