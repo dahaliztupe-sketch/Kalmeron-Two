@@ -1,11 +1,16 @@
 /**
- * Vercel Cron health probe — runs every 5 minutes.
+ * Vercel Cron health probe — runs once a day (01:00 UTC, see vercel.json).
  *
  * - Calls the internal /api/health endpoint.
- * - If status === 'degraded', writes a Sentry breadcrumb + log entry.
+ * - Writes the result to `_health/probe-summary`, which is the only thing the
+ *   public /status page reads. Before this write existed the page could never
+ *   leave "no measurement yet", however many times the probe ran.
+ * - If status !== 'healthy', also logs loudly so Sentry / Vercel Logs alert.
  * - Auth is enforced via CRON_SECRET (same convention as other crons).
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { Timestamp } from 'firebase-admin/firestore';
+import { adminDb } from '@/src/lib/firebase-admin';
 import { logger } from '@/src/lib/logger';
 
 export const runtime = 'nodejs';
@@ -55,7 +60,71 @@ async function handle(req: NextRequest): Promise<NextResponse> {
     logger.info({ event: 'health_probe_ok', durationMs });
   }
 
+  await writeSummary(status, payload, durationMs);
+
   return NextResponse.json({ probe: status, durationMs, payload });
+}
+
+/** How many probe results the summary keeps for the uptime figure. */
+const HISTORY_LIMIT = 30;
+
+type SummaryStatus = 'ok' | 'degraded' | 'down';
+
+function toSummaryStatus(probe: 'healthy' | 'degraded' | 'down'): SummaryStatus {
+  return probe === 'healthy' ? 'ok' : probe;
+}
+
+interface HistoryPoint {
+  t: number;
+  s: SummaryStatus;
+}
+
+/**
+ * Persist the probe result for the public /status page.
+ *
+ * Never throws: a failed write must not turn a working probe into a 500, and
+ * the probe's own response is still useful to whoever called it.
+ */
+async function writeSummary(
+  probe: 'healthy' | 'degraded' | 'down',
+  payload: unknown,
+  durationMs: number,
+): Promise<void> {
+  try {
+    const ref = adminDb.collection('_health').doc('probe-summary');
+    const now = Timestamp.now();
+    const prev = await ref.get();
+    const prevHistory = prev.exists
+      ? ((prev.data() as { history?: HistoryPoint[] }).history ?? [])
+      : [];
+    const history: HistoryPoint[] = [
+      ...prevHistory,
+      { t: now.toMillis(), s: toSummaryStatus(probe) },
+    ].slice(-HISTORY_LIMIT);
+
+    const checks = (payload as { checks?: Record<string, string> } | null)?.checks ?? {};
+    const spanMinutes = history.length > 1
+      ? Math.round((history[history.length - 1].t - history[0].t) / 60_000)
+      : 0;
+    const okCount = history.filter((h) => h.s === 'ok').length;
+
+    await ref.set({
+      updatedAt: now,
+      status: toSummaryStatus(probe),
+      checks,
+      durationMs,
+      // A single measurement is not an uptime percentage. Only report one once
+      // there is more than one probe to compare.
+      uptimePct: history.length > 1 ? (okCount / history.length) * 100 : null,
+      windowMinutes: spanMinutes > 0 ? spanMinutes : null,
+      history,
+    });
+  } catch (e) {
+    logger.error({
+      event: 'health_probe_summary_write_failed',
+      error: e instanceof Error ? e.message : String(e),
+    });
+  }
 }
 
 export const GET = handle;
