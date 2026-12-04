@@ -113,14 +113,15 @@ export default async function ExpertPage({ params }: PageProps) {
           </h2>
           <div className="space-y-3">
             {expert.exampleQuestions.map((q, i) => (
-              <div
+              <Link
                 key={i}
-                className="rounded-xl bg-white/[0.03] border border-white/10 p-4 text-zinc-200 hover:bg-white/[0.05] transition"
+                href={`/chat?q=${encodeURIComponent(q)}`}
+                className="block rounded-xl bg-white/[0.03] border border-white/10 p-4 text-zinc-200 hover:bg-white/[0.05] hover:border-cyan-500/30 transition"
               >
                 <span className="text-cyan-400 ml-2">«</span>
                 {q}
                 <span className="text-cyan-400 mr-2">»</span>
-              </div>
+              </Link>
             ))}
           </div>
         </section>

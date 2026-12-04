@@ -1,9 +1,9 @@
 import { generateText } from 'ai';
 import { MODELS } from '@/src/lib/gemini';
 import { CLO_SYSTEM_PROMPT } from './prompt';
+import { inferComplianceTask, buildCompliancePrompt, type ComplianceTaskId } from './compliance';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
-import { buildCompliancePrompt, type ComplianceTaskId } from './compliance';
 
 export interface CLOInput {
   message: string;
@@ -23,8 +23,10 @@ export async function cloAgentAction(input: CLOInput): Promise<string> {
         ? `${CLO_SYSTEM_PROMPT}\n\n${learnedAddon}`
         : CLO_SYSTEM_PROMPT;
 
-      const compliancePrompt = input.task
-        ? buildCompliancePrompt({ task: input.task, message: input.message, companyType: input.companyType, jurisdiction: input.jurisdiction })
+      // An explicit task wins; otherwise a distinctive question maps to one.
+      const task = input.task ?? inferComplianceTask(input.message) ?? undefined;
+      const compliancePrompt = task
+        ? buildCompliancePrompt({ task, message: input.message, companyType: input.companyType, jurisdiction: input.jurisdiction })
         : null;
 
       const { text } = await generateText({

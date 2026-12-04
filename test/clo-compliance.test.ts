@@ -6,6 +6,7 @@ import {
   COMPLIANCE_TASKS,
   getComplianceTask,
   buildCompliancePrompt,
+  inferComplianceTask,
 } from "@/src/ai/agents/clo/compliance";
 import { LEGAL_KNOWLEDGE } from "@/src/lib/company/knowledge/legal";
 import { EXPERTS } from "@/src/lib/seo/experts";
@@ -52,6 +53,17 @@ describe("compliance officer tasks", () => {
       expect(prompt!).toContain("[يحتاج مراجعة محام أو جهة]");
       expect(prompt!).toContain("ليست استشارة قانونية");
     }
+  });
+
+  it("maps the page's example questions to the right tasks, conservatively", () => {
+    // The expert page advertises these questions; each must reach its workflow.
+    expect(inferComplianceTask("هل تطبيقي ممتثل للقانون 151؟")).toBe("law151-checklist");
+    expect(inferComplianceTask("ابنيلي KYC flow لمنصة BNPL")).toBe("kyc-aml-draft");
+    expect(inferComplianceTask("إيه اللي لازم أراجعه لو كنت بأخدم أوروبا (GDPR)؟")).toBe("gdpr-checklist");
+    expect(inferComplianceTask("راجعلي Privacy Policy ضد PDPL السعودي")).toBe("pdpl-dpl-comparison");
+    // Unrelated legal questions fall back to the general analysis mode.
+    expect(inferComplianceTask("راجعلي عقد توريد مع مورّد صيني")).toBeNull();
+    expect(inferComplianceTask("")).toBeNull();
   });
 
   it("rejects an unknown task instead of improvising", () => {
