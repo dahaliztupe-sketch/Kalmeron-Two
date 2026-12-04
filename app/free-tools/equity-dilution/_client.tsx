@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import Link from "next/link";
 import { ArrowLeft, AlertTriangle, Calculator, TrendingDown } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { computeDilution, fmtPct, type DilutionInputs } from "@/src/lib/equity/dilution";
+import { usePersistedInputs } from "@/src/lib/free-tools/use-persisted-inputs";
 
 const fmtNum = (n: number) => new Intl.NumberFormat("ar-EG").format(Math.round(n));
 
@@ -16,7 +17,10 @@ const ZERO: DilutionInputs = {
 };
 
 export default function DilutionClient() {
-  const [inputs, setInputs] = useState<DilutionInputs>(ZERO);
+  const [inputs, setInputs] = usePersistedInputs<DilutionInputs>(
+    "kalmeron:equity-dilution:v1",
+    ZERO,
+  );
   const r = useMemo(() => computeDilution(inputs), [inputs]);
 
   const setField = (field: keyof DilutionInputs, value: number) =>
