@@ -683,6 +683,7 @@ export const AgentRegistry: Record<string, AgentDefinition> = {
       companyType: z.string().optional(),
       jurisdiction: z.enum(['egypt', 'uae', 'ksa', 'international']).optional(),
       urgency: z.enum(['low', 'medium', 'high']).optional(),
+      task: z.enum(['law151-checklist', 'privacy-policy-draft', 'gdpr-checklist', 'pdpl-dpl-comparison', 'kyc-aml-draft', 'audit-docs-checklist']).optional(),
     }),
     action: cloAgentAction,
     thinkingLabelAr: 'تحليل الإطار القانوني والامتثال التنظيمي...',
