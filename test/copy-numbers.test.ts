@@ -43,6 +43,9 @@ describe("copy numbers match the code they describe", () => {
     expect(readme).toContain(`${prompts} of them with their own prompt folder`);
     // The project-tree comment carries the same number.
     expect(readme).toContain(`# ${agents} specialized AI agent definitions`);
+    // So does the Arabic section, in Arabic-Indic digits.
+    const arabicDigits = String(agents).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)]);
+    expect(readme).toContain(`**${arabicDigits} تعريف مساعد**`);
   });
 
   it("use-cases metadata derives its count from the library, not a literal", () => {
