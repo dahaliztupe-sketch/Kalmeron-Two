@@ -603,3 +603,23 @@ export function getAllTemplateSlugs(): string[] {
 export function getTemplatesByCategory(category: SeoTemplate['category']): SeoTemplate[] {
   return TEMPLATES.filter((t) => t.category === category);
 }
+
+/**
+ * Formats the download route can actually produce today: Word, Excel and
+ * Notion-flavoured Markdown. Keep this in step with
+ * `app/api/templates/[slug]/download/route.ts`; anything else (pptx, figma,
+ * pdf) answers 409 and the page says so.
+ */
+const DOWNLOADABLE_FORMATS: ReadonlySet<SeoTemplate['format']> = new Set<SeoTemplate['format']>([
+  'docx',
+  'xlsx',
+  'notion',
+]);
+
+export function isTemplateDownloadable(template: SeoTemplate): boolean {
+  return DOWNLOADABLE_FORMATS.has(template.format);
+}
+
+export function getDownloadableTemplates(): SeoTemplate[] {
+  return TEMPLATES.filter(isTemplateDownloadable);
+}
