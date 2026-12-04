@@ -5,6 +5,7 @@ import { templateDocBuffer, templateFileName } from "@/src/lib/templates/docx";
 import { buildTemplateMarkdown, templateMarkdownFileName } from "@/src/lib/templates/markdown";
 import { buildFinancialModelXlsx, XLSX_TEMPLATE_SLUGS } from "@/src/lib/templates/xlsx";
 import { buildCapTableXlsx } from "@/src/lib/templates/xlsx-captable";
+import { buildCompensationBandsXlsx } from "@/src/lib/templates/xlsx-compensation";
 
 /**
  * The template pages promised a Word deliverable and shipped none. These tests
@@ -138,5 +139,29 @@ describe("cap table spreadsheet", () => {
     expect(formulaOf("B18")).toBe("B11+B17");
     expect(formulaOf("B19")).toContain("B17/B18");
     expect(formulaOf("B20")).toBe("B14+B15");
+  });
+});
+
+describe("compensation bands spreadsheet", () => {
+  it("derives midpoints, spreads and the position-in-band lookup", async () => {
+    const ExcelJS = (await import("exceljs")).default;
+    const buffer = await buildCompensationBandsXlsx();
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buffer as unknown as ArrayBuffer);
+    const ws = wb.getWorksheet("هيكل الرواتب");
+    expect(ws, "sheet missing").toBeTruthy();
+
+    const formulaOf = (addr: string): string => {
+      const v = ws!.getCell(addr).value as { formula?: string } | null;
+      return v && typeof v === "object" && "formula" in v ? String(v.formula) : "";
+    };
+
+    // Midpoint and spread are derived from the two inputs.
+    expect(formulaOf("C4")).toBe("(B4+D4)/2");
+    expect(formulaOf("E8")).toContain("(D8-B8)/B8");
+    // The person's position uses a lookup against the level, not a typed band.
+    expect(formulaOf("B13")).toContain("MATCH($B$11");
+    expect(formulaOf("B15")).toContain("MATCH($B$11");
+    expect(formulaOf("B16")).toContain("MATCH($B$11");
   });
 });
