@@ -50,3 +50,45 @@ describe("status page / health probe contract", () => {
     expect(page).not.toContain("كل 5 دقائق");
   });
 });
+
+describe("status page wording", () => {
+  const page = fs.readFileSync(PAGE, "utf-8");
+
+  /**
+   * Every check /api/health can return. A key missing from the label map shows
+   * up on an Arabic page as raw English ("pdfWorker"), which reads unfinished.
+   */
+  const HEALTH_KEYS = [
+    "firestore",
+    "knowledgeGraph",
+    "learningLoop",
+    "virtualMeeting",
+    "launchpad",
+    "expertFactory",
+    "virtualOffice",
+    "whatsapp",
+    "telegram",
+    "email",
+    "cron",
+    "firebaseAdmin",
+    "llmProviders",
+    "pdfWorker",
+    "egyptCalc",
+    "llmJudge",
+    "embeddingsWorker",
+    "stripe",
+    "fawry",
+  ];
+
+  it("has an Arabic label for every check the health route can return", () => {
+    const missing = HEALTH_KEYS.filter((k) => !page.includes(`${k}: '`));
+    expect(missing).toEqual([]);
+  });
+
+  it("translates the state words instead of printing the raw English", () => {
+    expect(page).toContain("stateAr(String(v))");
+    for (const state of ["connected", "unreachable", "not_deployed", "not_checked", "unconfigured"]) {
+      expect(page).toContain(`${state}: '`);
+    }
+  });
+});

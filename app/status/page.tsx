@@ -102,8 +102,37 @@ function labelAr(key: string): string {
     email: 'البريد الإلكتروني',
     cron: 'المهام المجدوَلة',
     firebaseAdmin: 'Firebase Admin',
+    llmProviders: 'مزوّدو الذكاء الاصطناعي',
+    pdfWorker: 'محرّك ملفات PDF',
+    egyptCalc: 'حاسبة الضرائب المصرية',
+    llmJudge: 'مُقيّم جودة المخرجات',
+    embeddingsWorker: 'محرّك البحث الدلالي',
+    stripe: 'المدفوعات الدولية',
+    fawry: 'فوري',
   };
+  // A raw English key on an Arabic page reads as a half-finished screen.
   return map[key] ?? key;
+}
+
+/** The state words come from /api/health in English; show them in Arabic. */
+function stateAr(state: string): string {
+  const map: Record<string, string> = {
+    connected: 'متصل',
+    ok: 'سليم',
+    operational: 'يعمل',
+    degraded: 'أداء منخفض',
+    down: 'متوقف',
+    unreachable: 'لا يستجيب',
+    disabled: 'معطّل',
+    configured: 'مُهيّأ',
+    unconfigured: 'غير مُهيّأ',
+    protected: 'محمي',
+    unprotected: 'غير محمي',
+    not_deployed: 'غير منشور',
+    not_checked: 'غير مفحوص',
+    unknown: 'غير معروف',
+  };
+  return map[state] ?? state;
 }
 
 export default async function StatusPage() {
@@ -153,7 +182,7 @@ export default async function StatusPage() {
           {Object.entries(checks).map(([k, v]) => (
             <div key={k} className={`rounded-xl border p-4 flex items-center justify-between ${pillColor(String(v))}`}>
               <span className="font-medium">{labelAr(k)}</span>
-              <span className="text-xs uppercase tracking-wider opacity-80">{String(v)}</span>
+              <span className="text-xs tracking-wider opacity-80">{stateAr(String(v))}</span>
             </div>
           ))}
         </div>
