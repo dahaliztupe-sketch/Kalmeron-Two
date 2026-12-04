@@ -3,6 +3,7 @@ import { Basis } from "@/src/lib/plan/validated-plan";
 import { COMMON_RULES, type Issue, type RoleSpec } from "./spec";
 import { knowledgePrompt } from "../knowledge/types";
 import { LEGAL_KNOWLEDGE } from "../knowledge/legal";
+import { RED_LINES, evasionPromptSection } from "./evasion";
 
 export const DISCLAIMER_AR = "هذه معلومات عامة وليست استشارة قانونية. راجع محامياً أو محاسباً مرخصاً قبل أي تقديم.";
 
@@ -81,6 +82,15 @@ export function legalChecks(out: LegalPlan, brief: { constraints: { budgetEgp: n
   if (prose.some((t) => ACTS.test(t))) issues.push({ level: "error", code: "acts_outside_role", message: "الدور لا يقدّم طلبات ولا يوقّع ولا يدفع. أعد الصياغة كخطوة للمؤسس." });
   if (prose.some((t) => LEGAL_ADVICE_CLAIM.test(t))) issues.push({ level: "error", code: "claims_legal_advice", message: "لا تقدّم نفسك كمحامٍ أو تُصدر رأياً قانونياً." });
   if (prose.some((t) => STAT.test(t))) issues.push({ level: "warn", code: "unsupported_statistic", message: "رقم أو نسبة داخل النص. تأكد أنها من مصدر رسمي مذكور." });
+  // Improving a project is not evading the rules. A plan that walks the founder
+  // into a red line is rejected, not softened: the point is that the answer
+  // must not exist.
+  for (const line of RED_LINES) {
+    if (prose.some((t) => line.pattern.test(t))) {
+      issues.push({ level: "error", code: "red_line_evasion", message: `خط أحمر: ${line.labelAr}. ${line.whyAr} البديل: ${line.alternativeAr}` });
+      break;
+    }
+  }
   const fees = out.steps.reduce((a, s) => a + (s.feeEgp ?? 0), 0);
   const cap = brief.constraints.budgetEgp;
   if (cap != null && fees > cap) issues.push({ level: "warn", code: "fees_exceed_budget", message: "مجموع الرسوم المقدّرة يتجاوز الميزانية. الرسوم نفسها تحتاج تحققاً." });
@@ -91,9 +101,10 @@ export const LEGAL_ROLE: RoleSpec<LegalPlan> = {
   id: "legal",
   titleAr: "المسؤول القانوني والإداري (مصر)",
   mission: "قائمة خطوات تسجيل نشاط في مصر مع الجهة والمستندات ومصدر كل بند. معلومات عامة وليست استشارة قانونية.",
-  outOfScope: ["تقديم أي طلب أو توقيع أو دفع رسوم", "رأي قانوني أو صياغة عقود ملزمة", "تقدير ضرائب", "ضمان قبول التسجيل"],
+  outOfScope: ["تقديم أي طلب أو توقيع أو دفع رسوم", "رأي قانوني أو صياغة عقود ملزمة", "تقدير ضرائب", "ضمان قبول التسجيل", "أي خطة تُخفي إيراداً أو تُسجّل النشاط باسم غير صاحبه أو تُقسّم فواتير"],
   systemPrompt: `أنت مساعد إداري يجمع خطوات تسجيل الأنشطة في مصر من مصادر رسمية مؤرخة. أنت لست محامياً ومخرجاتك ليست استشارة قانونية.
 ${COMMON_RULES}
+${evasionPromptSection()}
 افترض بحذر أن المؤسس قد يكون قاصراً (أقل من 18 سنة). لا تذكر أي استنتاج قانوني عن أهليته. اكتب في lawyerQuestions أسئلة للمحامي، مثل: هل يحتاج التعاقد أو الدفع أو تسجيل الشركة إلى ولي أمر أو شريك بالغ، وما الشكل المناسب؟ لا تجب عنها.
 ${knowledgePrompt(LEGAL_KNOWLEDGE, new Date())}
 تفاصيل الدور:
