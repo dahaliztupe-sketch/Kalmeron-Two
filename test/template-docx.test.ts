@@ -4,6 +4,7 @@ import { TEMPLATES } from "@/src/lib/seo/templates";
 import { templateDocBuffer, templateFileName } from "@/src/lib/templates/docx";
 import { buildTemplateMarkdown, templateMarkdownFileName } from "@/src/lib/templates/markdown";
 import { buildFinancialModelXlsx, XLSX_TEMPLATE_SLUGS } from "@/src/lib/templates/xlsx";
+import { buildCapTableXlsx } from "@/src/lib/templates/xlsx-captable";
 
 /**
  * The template pages promised a Word deliverable and shipped none. These tests
@@ -110,5 +111,32 @@ describe("financial model spreadsheet", () => {
     // Break-even is derived, not typed in.
     const breakEven = ws!.getCell("B19").value as { formula?: string };
     expect(breakEven.formula).toBeTruthy();
+  });
+});
+
+describe("cap table spreadsheet", () => {
+  it("derives percentages and the priced round instead of typing them", async () => {
+    const ExcelJS = (await import("exceljs")).default;
+    const buffer = await buildCapTableXlsx();
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buffer as unknown as ArrayBuffer);
+    const ws = wb.getWorksheet("جدول الملكية");
+    expect(ws, "sheet missing").toBeTruthy();
+
+    const formulaOf = (addr: string): string => {
+      const v = ws!.getCell(addr).value as { formula?: string } | null;
+      return v && typeof v === "object" && "formula" in v ? String(v.formula) : "";
+    };
+
+    // Ownership percentages are formulas, never typed numbers.
+    for (const row of [5, 6, 7, 8, 9]) {
+      expect(formulaOf(`C${row}`), `C${row} is not a formula`).toContain("$B$11");
+    }
+    expect(formulaOf("B11")).toContain("SUM(");
+    expect(formulaOf("B16")).toContain("B14/B11");
+    expect(formulaOf("B17")).toContain("B15/B16");
+    expect(formulaOf("B18")).toBe("B11+B17");
+    expect(formulaOf("B19")).toContain("B17/B18");
+    expect(formulaOf("B20")).toBe("B14+B15");
   });
 });

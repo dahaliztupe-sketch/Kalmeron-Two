@@ -10,7 +10,7 @@ import { NextResponse } from 'next/server';
 import { TEMPLATES } from '@/src/lib/seo/templates';
 import { templateDocBuffer, templateFileName } from '@/src/lib/templates/docx';
 import { buildTemplateMarkdown, templateMarkdownFileName } from '@/src/lib/templates/markdown';
-import { buildFinancialModelXlsx, xlsxFileName, XLSX_TEMPLATE_SLUGS } from '@/src/lib/templates/xlsx';
+import { xlsxFileName, XLSX_BUILDERS } from '@/src/lib/templates/xlsx';
 
 export const runtime = 'nodejs';
 
@@ -42,8 +42,9 @@ export async function GET(
     });
   }
 
-  if (template.format === 'xlsx' && XLSX_TEMPLATE_SLUGS.includes(template.slug)) {
-    const buffer = await buildFinancialModelXlsx();
+  const xlsxBuilder = XLSX_BUILDERS[template.slug];
+  if (template.format === 'xlsx' && xlsxBuilder) {
+    const buffer = await xlsxBuilder();
     return new Response(new Uint8Array(buffer), {
       headers: {
         'Content-Type': XLSX_MIME,
