@@ -169,6 +169,27 @@ points at the queue or an account limit, not at the code.
 While a release is stuck, keep merging to main. Every merge is a commit, CI
 still runs, and the backlog deploys together once the block clears.
 
+**Deploys are his to approve.** A hook fire reaches production, so no fire
+without his explicit yes for that deploy. The Git integration is disconnected,
+which means merging costs nothing and a deploy is always a deliberate act.
+
+**Acceptance check for a deploy.** One `/api/version` call for the commit, then
+one call per changed surface. For the template downloads (the outline fallback),
+that is:
+
+```
+curl -s -D- -o /tmp/pd.md https://kalmeron-two.vercel.app/api/templates/pitch-deck-seed/download | head -3
+head -1 /tmp/pd.md
+```
+
+Expect `200`, `content-type: text/markdown; charset=utf-8`, a `.md` filename in
+`content-disposition`, and a first line that is the template's Arabic title. Do
+the same for `go-to-market-canvas`. The deploy is done when both return the
+outline; a 409 means the old build is still serving.
+
+Do not fast-crawl the site to check links: on Hobby hosting those bursts return
+429 and look like a real outage. Pace requests, or check a handful by hand.
+
 ---
 
 ## 7. Standard postmortem template
