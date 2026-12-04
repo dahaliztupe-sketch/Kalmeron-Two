@@ -66,6 +66,9 @@ import { wellbeingCoachAction } from '@/src/ai/agents/wellbeing-coach/agent';
 import { contractReviewerAction } from '@/src/ai/agents/contract-reviewer/agent';
 import { customerDiscoveryAction } from '@/src/ai/agents/customer-discovery/agent';
 import { cofounderHealthCheckAction } from '@/src/ai/agents/cofounder-coach/agent';
+// أدوار جديدة — وظيفة مختلفة عن كل وكيل قائم
+import { procurementAdvisorAction } from '@/src/ai/agents/procurement-advisor/agent';
+import { arabicCopyReviewerAction } from '@/src/ai/agents/arabic-copy-reviewer/agent';
 
 export const TaskTools = {
   TaskCreate: {
@@ -156,6 +159,7 @@ export interface AgentDefinition {
     | 'CSAT_ANALYST' | 'KNOWLEDGE_BUILDER' | 'TICKET_MANAGER'
     // Additional agent intents
     | 'WELLBEING_COACH' | 'CONTRACT_REVIEWER' | 'CUSTOMER_DISCOVERY' | 'COFOUNDER_COACH'
+    | 'PROCUREMENT_ADVISOR' | 'ARABIC_COPY_REVIEWER'
     | 'TOOL';
   /** مرحلة رائد الأعمال المستهدفة — تستخدمها الواجهة لتجميع الوكلاء. */
   stage: AgentStage;
@@ -1418,6 +1422,53 @@ export const AgentRegistry: Record<string, AgentDefinition> = {
     }),
     action: cofounderHealthCheckAction as (input: unknown) => Promise<string>,
     thinkingLabelAr: 'يحلل ديناميكيات الفريق ويشخّص نقاط الخطر...',
+  },
+  // ═══ أدوار جديدة ═══
+  'procurement-advisor': {
+    name: 'procurement-advisor',
+    displayNameAr: 'مستشار المشتريات',
+    description: 'يقارن عروض الموردين ويكشف ما لا يقوله العرض (ضريبة، مدة توريد، ضمان)، ويجهّز ورقة تفاوض قبل الدفع.',
+    intent: 'PROCUREMENT_ADVISOR',
+    stage: 'tool',
+    graphNode: 'procurement_advisor_node',
+    preferredModel: 'PRO',
+    capabilities: ['vendor_comparison', 'quote_gap_detection', 'negotiation_prep'],
+    allowedTools: ['procurement.compare'],
+    softCostBudgetUsd: 0.06,
+    inputSchema: z.object({
+      item: z.string(),
+      quotes: z.array(z.object({
+        vendor: z.string(),
+        priceEgp: z.number(),
+        includesVat: z.boolean().optional(),
+        leadTimeDays: z.number().optional(),
+        notes: z.string().optional(),
+      })),
+      budgetEgp: z.number().optional(),
+      mustHaves: z.array(z.string()).optional(),
+    }),
+    action: procurementAdvisorAction as (input: unknown) => Promise<string>,
+    thinkingLabelAr: 'يقارن العروض ويكشف ما لم يُكتب فيها...',
+  },
+  'arabic-copy-reviewer': {
+    name: 'arabic-copy-reviewer',
+    displayNameAr: 'مراجع الصياغة العربية',
+    description: 'يراجع نصًا عربيًا موجودًا: خلط الفصحى والعامية، الادعاءات بلا دليل، الجُمل الطويلة، وتوحيد الأرقام — ويعيد ملاحظات لا إعلانًا جديدًا.',
+    intent: 'ARABIC_COPY_REVIEWER',
+    stage: 'tool',
+    graphNode: 'arabic_copy_reviewer_node',
+    preferredModel: 'FLASH',
+    capabilities: ['arabic_editing', 'dialect_consistency', 'claim_check'],
+    allowedTools: ['copy.scan'],
+    softCostBudgetUsd: 0.03,
+    inputSchema: z.object({
+      copy: z.string(),
+      dialect: z.enum(['msa', 'egyptian', 'auto']).optional(),
+      channel: z.string().optional(),
+      audience: z.string().optional(),
+    }),
+    action: arabicCopyReviewerAction as (input: unknown) => Promise<string>,
+    thinkingLabelAr: 'يقرأ النص ويحدد ما يضعفه...',
   },
 };
 

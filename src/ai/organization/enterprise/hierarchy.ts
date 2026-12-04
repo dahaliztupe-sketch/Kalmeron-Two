@@ -86,6 +86,7 @@ export const ENTERPRISE_EXECUTIVES: Record<ExecutiveRole, ExecutiveProfile> = {
     department: 'operations',
     directReports: [
       'operations-manager',
+      'procurement-advisor',
       'mistake-shield',
       'csat-analyst',
       'knowledge-builder',
@@ -107,6 +108,7 @@ export const ENTERPRISE_EXECUTIVES: Record<ExecutiveRole, ExecutiveProfile> = {
       'competitor-intel',
       'market-researcher',
       'content-creator',
+      'arabic-copy-reviewer',
       'seo-manager',
       'ads-manager',
       'acquisition-strategist',
@@ -218,7 +220,7 @@ export const ENTERPRISE_DEPARTMENTS: Record<DepartmentId, DepartmentProfile> = {
     id: 'operations',
     nameAr: 'إدارة العمليات',
     head: 'COO',
-    agents: ['coo-agent', 'operations-manager', 'mistake-shield'],
+    agents: ['coo-agent', 'operations-manager', 'mistake-shield', 'procurement-advisor'],
     capabilities: ['process-optimization', 'risk-management', 'okr', 'quality'],
   },
   marketing: {
@@ -232,6 +234,7 @@ export const ENTERPRISE_DEPARTMENTS: Record<DepartmentId, DepartmentProfile> = {
       'competitor-intel',
       'market-researcher',
       'content-creator',
+      'arabic-copy-reviewer',
       'seo-manager',
       'ads-manager',
       'acquisition-strategist',
