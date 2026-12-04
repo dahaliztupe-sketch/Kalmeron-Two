@@ -241,6 +241,12 @@ export default function PublicRunwayPage() {
               احفظ أرقامك مجاناً <ArrowLeft className="w-4 h-4" />
             </Link>
             <Link
+              href="/templates"
+              className="px-5 py-2.5 rounded-xl border border-white/15 text-white/80 hover:bg-white/5 text-sm font-bold flex items-center gap-2"
+            >
+              نزّل قالبًا جاهزًا (بدون تسجيل) <ArrowLeft className="w-4 h-4" />
+            </Link>
+            <Link
               href="/"
               className="px-5 py-2.5 rounded-xl border border-white/15 text-white/80 hover:bg-white/5 text-sm font-bold flex items-center gap-2"
             >

@@ -198,3 +198,10 @@ describe("template pages point at the free tool", () => {
     }
   });
 });
+
+describe("free tool links back to the templates", () => {
+  it("the calculator offers a downloadable template as a next step", () => {
+    const src = fs.readFileSync("app/free-tools/cash-runway/_client.tsx", "utf-8");
+    expect(src).toContain('href="/templates"');
+  });
+});
