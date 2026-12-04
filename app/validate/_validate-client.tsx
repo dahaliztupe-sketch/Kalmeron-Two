@@ -18,6 +18,8 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [plan, setPlan] = useState<ValidatedPlan | null>(null);
+  /** Web sources the plan was written against; empty when nothing was searched. */
+  const [sources, setSources] = useState<{ title?: string; url: string }[]>([]);
   const [fallbackText, setFallbackText] = useState<string | null>(null);
   const [degraded, setDegraded] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
@@ -131,6 +133,7 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
     setLoading(true);
     setError(null);
     setPlan(null);
+    setSources([]);
     setRestored(null);
     setFallbackText(null);
     setDegraded(false);
@@ -166,6 +169,7 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
       const data = await res.json();
       if (data.plan) {
         setPlan(data.plan as ValidatedPlan);
+        setSources(Array.isArray(data.sources) ? (data.sources as { title?: string; url: string }[]) : []);
         setFromDraft(false);
         saveLocalDraft({ plan: data.plan as ValidatedPlan, idea, industry, uid: user?.uid ?? null });
       }
@@ -273,7 +277,7 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
               <button onClick={revoke} className="ms-3 underline text-rose-200">حذف الخطة وإلغاء الرابط</button>
             </div>
           )}
-          <PlanView plan={plan} />
+          <PlanView plan={plan} sources={sources} />
           {user ? (
             <>
               <div className="mt-8 flex flex-wrap items-center gap-3 print:hidden">

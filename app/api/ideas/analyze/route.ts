@@ -8,6 +8,7 @@ import { logger } from '@/src/lib/logger';
 import xss from 'xss';
 import { consumeGuestQuota } from '@/src/lib/plan/guest-cap';
 import { withTransientRetry } from '@/src/lib/llm/transient-retry';
+import { buildPlanGrounding } from '@/src/lib/plan/grounding';
 import {
   parseValidatedPlan,
   planToMarkdown,
@@ -16,12 +17,22 @@ import {
   extractJson,
 } from '@/src/lib/plan/validated-plan';
 
-const PLAN_PROMPT = (idea: string, industry: string, stage: string) => `You are validating a startup idea for the Egyptian market. Be critical, not flattering.
+/**
+ * The access sentence inside both plan prompts. It has to match what actually
+ * happened: the prompt used to claim "no web access" even after the route began
+ * searching, and a model told it has no sources ignores the ones it is given.
+ */
+const ACCESS_RULE = (grounded: boolean) =>
+  grounded
+    ? 'A live web search was run for you just now; the numbered sources at the end of this prompt are real. Use only those for competitor, price and licence claims and cite the source number in brackets like [2]. Anything not in them stays basis "needs_check".'
+    : 'You have no web access: name only competitors you are confident exist and mark them needs_check.';
+
+const PLAN_PROMPT = (idea: string, industry: string, stage: string, grounded = false, sources = '') => `You are validating a startup idea for the Egyptian market. Be critical, not flattering.
 Idea: "${idea}"
 Industry: ${industry || 'unspecified'}. Stage: ${stage || 'unspecified'}.
 Return ONLY one JSON object, no prose, with exactly these keys:
 {"idea":string,"verdict":"proceed"|"refine"|"stop","verdictReason":string,"swot":{"strengths":[{"text":string,"basis":"assumption"|"user_fact"|"needs_check"}],"weaknesses":[...],"opportunities":[...],"threats":[...]},"targetCustomer":string,"competitors":[{"name":string,"note":string,"basis":"needs_check"}],"risks":[{"text":string,"basis":...}],"toVerify":[string],"nextSteps":[{"action":string,"costEgp":number|null,"days":integer}]}
-Rules: all text in Arabic. Use basis "user_fact" only for things stated in the idea text, otherwise "assumption" or "needs_check". Do not invent statistics, market sizes, prices or competitor revenue. You have no web access: name only competitors you are confident exist and mark them needs_check. toVerify lists 2 to 5 concrete facts the founder must check themselves before spending money (for example a license, a price, a competitor's current offer). 1 to 7 next steps, each doable in under 30 days.`;
+Rules: all text in Arabic. Use basis "user_fact" only for things stated in the idea text, otherwise "assumption" or "needs_check". Do not invent statistics, market sizes, prices or competitor revenue. ${ACCESS_RULE(grounded)} toVerify lists 2 to 5 concrete facts the founder must check themselves before spending money (for example a license, a price, a competitor's current offer). 1 to 7 next steps, each doable in under 30 days.${sources}`;
 
 /**
  * Guests get the same honesty rules in a smaller shape: five short fields instead
@@ -29,12 +40,12 @@ Rules: all text in Arabic. Use basis "user_fact" only for things stated in the i
  * customer description and a step list in one JSON object, which the guest model
  * sometimes fails to close twice in a row, and the route then drops to prose.
  */
-const COMPACT_PLAN_PROMPT = (idea: string, industry: string, stage: string) => `You are validating a startup idea for the Egyptian market. Be critical, not flattering.
+const COMPACT_PLAN_PROMPT = (idea: string, industry: string, stage: string, grounded = false, sources = '') => `You are validating a startup idea for the Egyptian market. Be critical, not flattering.
 Idea: "${idea}"
 Industry: ${industry || 'unspecified'}. Stage: ${stage || 'unspecified'}.
 Return ONLY one JSON object with exactly these keys:
 {"verdict":"proceed"|"refine"|"stop","verdictReason":string,"risks":[{"text":string,"basis":"assumption"|"user_fact"|"needs_check"}],"toVerify":[string],"nextSteps":[{"action":string,"days":integer}]}
-Rules: all text in Arabic. 1 to 3 risks, 1 to 3 toVerify items (concrete facts the founder must check before spending money), 1 to 3 next steps, each doable in under 30 days. Use basis "user_fact" only for things stated in the idea. Do not invent statistics, market sizes, prices or competitor revenue. You have no web access. No text outside the JSON object.`;
+Rules: all text in Arabic. 1 to 3 risks, 1 to 3 toVerify items (concrete facts the founder must check before spending money), 1 to 3 next steps, each doable in under 30 days. Use basis "user_fact" only for things stated in the idea. Do not invent statistics, market sizes, prices or competitor revenue. ${ACCESS_RULE(grounded)} No text outside the JSON object.${sources}`;
 
 /**
  * The compact shape as a JSON Schema, handed to Gemini as structured output.
@@ -118,6 +129,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'ideaDesc is required' }, { status: 400 });
     }
 
+    // P0-3: the core plan searches before it writes. Three queries, a hard time
+    // ceiling, and an honest flag when nothing came back.
+    const grounding =
+      body.format === 'plan'
+        ? await buildPlanGrounding(ideaDesc, industry)
+        : { ok: false, sources: [], queries: [], promptBlock: '', error: 'not_requested' as string | undefined };
+    const planSources = grounding.ok ? grounding.sources : [];
+    if (body.format === 'plan') {
+      logger.info(
+        { event: 'ideas_plan_grounding', grounded: grounding.ok, sources: planSources.length, reason: grounding.error },
+        'ideas_plan_grounding',
+      );
+    }
+
     let guestFailReason = '';
     if (body.format === 'plan' && isGuest) {
       // Smaller shape first for guests: easier to satisfy, same honesty fields.
@@ -135,7 +160,8 @@ export async function POST(request: NextRequest) {
           const resp = await withTransientRetry(() =>
             ai.models.generateContent({
               model,
-              contents: COMPACT_PLAN_PROMPT(ideaDesc, industry, startup_stage) + feedback,
+              contents:
+                COMPACT_PLAN_PROMPT(ideaDesc, industry, startup_stage, grounding.ok, grounding.promptBlock) + feedback,
               config: {
                 responseMimeType: 'application/json',
                 ...(useSchema ? { responseJsonSchema: COMPACT_JSON_SCHEMA } : {}),
@@ -162,6 +188,8 @@ export async function POST(request: NextRequest) {
               plan,
               compact: true,
               verification: verificationLinks(plan.toVerify),
+              grounded: grounding.ok,
+              sources: planSources,
             });
           }
           failReason = `shape:${compact.error.issues[0]?.path?.join('.') ?? ''}:${compact.error.issues[0]?.message ?? ''}`;
@@ -195,7 +223,7 @@ export async function POST(request: NextRequest) {
         try {
           const planResp = await ai.models.generateContent({
             model,
-            contents: PLAN_PROMPT(ideaDesc, industry, startup_stage) + feedback,
+            contents: PLAN_PROMPT(ideaDesc, industry, startup_stage, grounding.ok, grounding.promptBlock) + feedback,
             config: { responseMimeType: 'application/json' },
           });
           const parsed = parseValidatedPlan(planResp.text || '');
@@ -204,6 +232,8 @@ export async function POST(request: NextRequest) {
               result: planToMarkdown(parsed.plan),
               plan: parsed.plan,
               verification: verificationLinks(parsed.plan.toVerify),
+              grounded: grounding.ok,
+              sources: planSources,
             });
           }
           logger.warn({ event: 'ideas_plan_parse_failed', attempt, reason: parsed.error }, 'ideas_plan_parse_failed');
@@ -222,7 +252,8 @@ export async function POST(request: NextRequest) {
         Idea: "${ideaDesc}"
         My Target Industry is: ${industry} and Phase is ${startup_stage}.
         
-        You have no web access. Do not invent statistics, market sizes, prices or competitor figures; say when something is an assumption and list what the founder must verify.
+        ${ACCESS_RULE(grounding.ok)} Do not invent statistics, market sizes, prices or competitor figures; say when something is an assumption and list what the founder must verify.
+        ${grounding.promptBlock}
         Respond in professional, formal Arabic (الفصحى المعاصرة). Structure your response beautifully with Markdown:
         1. SWOT Analysis (نقاط القوة، الضعف، الفرص، التهديدات)
         2. Market Fit in Egypt (حجم السوق واحتياجاته)
@@ -239,6 +270,8 @@ export async function POST(request: NextRequest) {
       result: resultText,
       plan: null,
       degraded: 'plan_not_structured',
+      grounded: grounding.ok,
+      sources: planSources,
       // Diagnostic only, never rendered: which step of the structured path failed.
       degradedReason: guestFailReason || undefined,
     });

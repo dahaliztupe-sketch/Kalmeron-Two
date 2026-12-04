@@ -31,7 +31,14 @@ function Points({ title, items }: { title: string; items: ValidatedPlan["risks"]
   );
 }
 
-export function PlanView({ plan }: { plan: ValidatedPlan }) {
+export function PlanView({
+  plan,
+  sources = [],
+}: {
+  plan: ValidatedPlan;
+  /** Real web results the plan was written against. Empty means nothing was searched. */
+  sources?: { title?: string; url: string }[];
+}) {
   const v = VERDICT[plan.verdict];
   const swotEmpty =
     plan.swot.strengths.length === 0 &&
@@ -95,7 +102,9 @@ export function PlanView({ plan }: { plan: ValidatedPlan }) {
         <section className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-5">
           <h3 className="font-bold text-white mb-3">تحقق منها قبل أي إنفاق</h3>
           <p className="text-xs text-neutral-400 mb-3">
-            الروابط بحث جاهز على كل نقطة. التحليل نفسه لا يملك وصولاً للإنترنت، فالناتج افتراضات تحتاج تأكيداً منك.
+            {sources.length > 0
+              ? "الروابط تحت بحث جاهز على كل نقطة. التحليل استخدم مصادر الويب المذكورة أسفل الصفحة، وأي نقطة لم يجدها فيها تبقى افتراضاً يحتاج تأكيداً منك."
+              : "الروابط بحث جاهز على كل نقطة. التحليل نفسه لا يملك وصولاً للإنترنت، فالناتج افتراضات تحتاج تأكيداً منك."}
           </p>
           <ul className="space-y-2 text-sm text-neutral-300 list-disc pr-5">
             {verificationLinks(plan.toVerify).map((v, i) => (
@@ -108,6 +117,28 @@ export function PlanView({ plan }: { plan: ValidatedPlan }) {
                   className="text-cyan-300 underline whitespace-nowrap"
                 >
                   ابحث للتحقق
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {sources.length > 0 && (
+        <section className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">
+          <h3 className="font-bold text-white mb-3">مصادر الويب التي استند إليها التحليل</h3>
+          <p className="text-xs text-neutral-400 mb-3">
+            {sources.length} نتيجة من بحث حقيقي جرى وقت التحليل. افتحها وتأكد منها بنفسك قبل أي قرار.
+          </p>
+          <ul className="space-y-2 text-sm text-neutral-300 list-disc pr-5">
+            {sources.map((s, i) => (
+              <li key={i}>
+                <a
+                  href={s.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-cyan-300 underline break-all"
+                >
+                  {s.title || s.url}
                 </a>
               </li>
             ))}
