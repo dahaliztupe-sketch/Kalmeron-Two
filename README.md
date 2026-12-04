@@ -55,7 +55,7 @@
 
 ## 🌍 English
 
-**Kalmeron** is an early-stage AI operations hub purpose-built for Arabic-speaking founders. Instead of paying thousands per month for separate advisors, you get **62 AI agent definitions** in the registry, 55 of them with their own prompt folder (the number is what the code contains; quality per agent is not independently evaluated) — in fluent Modern Standard Arabic and Egyptian dialect, 24/7.
+**Kalmeron** is an early-stage AI operations hub purpose-built for Arabic-speaking founders. Instead of paying thousands per month for separate advisors, you get **62 AI agent definitions** in the registry, 55 of them with their own prompt folder (the number is what the code contains; quality per agent is not independently evaluated) — in fluent Modern Standard Arabic and Egyptian dialect, on demand.
 
 ### Core Features
 

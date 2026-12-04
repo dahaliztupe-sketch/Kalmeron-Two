@@ -36,7 +36,7 @@ interface Registration {
 
 // lexicon-allow
 const FEATURES = [
-  { icon: Bot, title: "وكيل ذكي 24/7", desc: "يتلقى أسئلتك عبر WhatsApp ويجيب فوراً بالذكاء الاصطناعي" },
+  { icon: Bot, title: "وكيل ذكي على واتساب", desc: "يتلقى أسئلتك عبر WhatsApp ويجيب فوراً بالذكاء الاصطناعي" },
   { icon: Zap, title: "ردود في ثوانٍ", desc: "يعالج رسالتك ويُرسل الرد مباشرة دون تدخل بشري" },
   { icon: Shield, title: "مُخصَّص لحسابك", desc: "كل محادثاتك مربوطة بحسابك ولا يراها أحد غيرك" },
   { icon: Clock, title: "سجل خاص بك", desc: "كل محادثة WhatsApp تُحفظ هنا في لوحة التحكم الخاصة بك" },
