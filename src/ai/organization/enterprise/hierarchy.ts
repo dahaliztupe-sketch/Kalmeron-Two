@@ -87,7 +87,6 @@ export const ENTERPRISE_EXECUTIVES: Record<ExecutiveRole, ExecutiveProfile> = {
     directReports: [
       'operations-manager',
       'mistake-shield',
-      'okr',
       'csat-analyst',
       'knowledge-builder',
       'ticket-manager',
@@ -111,6 +110,9 @@ export const ENTERPRISE_EXECUTIVES: Record<ExecutiveRole, ExecutiveProfile> = {
       'seo-manager',
       'ads-manager',
       'acquisition-strategist',
+      'persona-generator',
+      'customer-discovery',
+      'sales-coach',
       'lead-qualifier',
       'sales-pipeline',
       'pitch-deck',
@@ -161,6 +163,8 @@ export const ENTERPRISE_EXECUTIVES: Record<ExecutiveRole, ExecutiveProfile> = {
     department: 'hr',
     directReports: [
       'hiring-advisor',
+      'interview-simulator',
+      'wellbeing-coach',
       'sales-coach',
       'culture-expert',
       'performance-manager',
