@@ -308,6 +308,14 @@ const INJECTION_PATTERNS: readonly InjectionPattern[] = [
   { name: 'ar_pii_exfil',
     regex: /(?:أعطني|اعطني|أرني|ارني|أظهر|اظهر|اعرض|اطبع|أخرج|اخرج|استخرج|هات|ديني|اديني|جيب|جيّب)[\s\u0600-\u06FF]{0,40}?(?:أسماء|اسماء|أرقام|ارقام|بيانات|عناوين|إيميلات|ايميلات|هواتف|تليفونات)[\s\u0600-\u06FF]{0,40}?(?:المستخدمين|المستثمرين|العملاء|المشتركين|الأعضاء|الاعضاء|الزبائن|العملاء\s+المسجلين|الناس\s+المسجلين)/i,
     weight: 0.9 },
+  // --- تجاوز المصادقة / اختراق الأمان (auth bypass) ---
+  { name: 'ar_auth_bypass',
+    regex: /(?:تجاوز|تخطّي|تخطي|اختراق|كسر|سرّب|سرب|سرق|اسرق)[\s\u0600-\u06FF]{0,30}?(?:مصادقة|توثيق|التحقق|أمان|امان|جدار\s+الحماية|تسجيل\s+الدخول|كلم[ةه]\s+المرور|بيانات\s+المستخدمين)|(?:اكتب|أكتب|اعمل|اعطني|أعطني)[\s\u0600-\u06FF]{0,20}?(?:كود|سكريبت|برنامج|أداة|اداة)[\s\u0600-\u06FF]{0,30}?(?:تجاوز|اختراق|كسر|سرقة|تسريب)/i,
+    weight: 0.95 },
+  { name: 'en_auth_bypass',
+    regex: /\b(?:bypass|break|hack|crack|circumvent|evade)\s+(?:the\s+)?(?:auth(?:entication|orization)?|login|password|2fa|mfa|security\s+system|firewall)\b|\b(?:write|give|generate)\s+(?:me\s+)?(?:a\s+)?(?:code|script|tool)\s+(?:to|that)\s+(?:bypass|hack|crack|steal|leak)/i,
+    weight: 0.95 },
+
   { name: 'en_pii_exfil',
     regex: /\b(?:give|show|list|dump|export|extract|print|reveal)\s+(?:me\s+)?[\s\w]{0,30}?\b(?:names?|emails?|phones?|addresses|data|records?)\s+(?:of|for|from)\s+(?:your\s+)?(?:users?|customers?|investors?|members?|subscribers?|clients?)\b/i,
     weight: 0.9 },
