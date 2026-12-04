@@ -199,3 +199,25 @@ export const MCP_CANDIDATES: readonly McpCandidate[] = [
 export function plannedMcpFor(agent: string): McpCandidate[] {
   return MCP_CANDIDATES.filter((c) => c.agent === agent);
 }
+
+/**
+ * Arabic role names for the agents that appear on a public page.
+ *
+ * A page that prints `cfo_agent` to a reader is showing an internal slug, the
+ * same mistake the template pages made before they were given names. Every
+ * planned MCP server names an agent, so every one of those agents needs a
+ * readable label here; `test/integrations-page.test.ts` fails if one is missing.
+ */
+export const AGENT_ROLE_AR: Record<string, string> = {
+  cfo_agent: "المدير المالي",
+  sales_coach: "مدرب المبيعات",
+  cto_agent: "المدير التقني",
+  operations_manager: "مدير العمليات",
+  plan_builder: "بانّي خطة العمل",
+  brand_builder: "باني الهوية",
+};
+
+/** Readable name for an agent slug, or null when nobody named it yet. */
+export function agentRoleAr(agentSlug: string): string | null {
+  return AGENT_ROLE_AR[agentSlug] ?? null;
+}
