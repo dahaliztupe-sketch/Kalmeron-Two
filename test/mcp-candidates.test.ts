@@ -32,7 +32,10 @@ describe("MCP candidates", () => {
   it("name agents that exist in the agent registry", async () => {
     const registry = await fs.readFile(REGISTRY, "utf8");
     for (const c of MCP_CANDIDATES) {
-      expect(registry, `${c.id} points at unknown agent ${c.agent}`).toContain(`${c.agent}_node`);
+      expect(c.agents.length).toBeGreaterThan(0);
+      for (const agent of c.agents) {
+        expect(registry, `${c.id} points at unknown agent ${agent}`).toContain(`${agent}_node`);
+      }
     }
   });
 

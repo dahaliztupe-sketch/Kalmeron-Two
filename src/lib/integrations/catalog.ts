@@ -90,8 +90,11 @@ export type McpCandidateId =
 
 export interface McpCandidate {
   id: McpCandidateId;
-  /** The agent that would use it, by the name in src/ai/agents/registry.ts. */
-  agent: string;
+  /**
+   * The agents that would use it, by the name in src/ai/agents/registry.ts.
+   * A list, not one name: reading a repository is not a job only the CTO has.
+   */
+  agents: string[];
   vendor: string;
   /** What the agent would actually do with it. */
   useAr: string;
@@ -112,7 +115,7 @@ const NO_CLIENT = "لا يوجد MCP client في runtime الوكلاء بعد";
 export const MCP_CANDIDATES: readonly McpCandidate[] = [
   {
     id: "stripe-mcp",
-    agent: "cfo_agent",
+    agents: ["cfo_agent"],
     vendor: "Stripe",
     useAr: "قراءة المدفوعات والاشتراكات والمرتجعات، ومقارنة الإيراد الفعلي بتوقعات النموذج المالي.",
     transport: "remote-http",
@@ -124,7 +127,7 @@ export const MCP_CANDIDATES: readonly McpCandidate[] = [
   },
   {
     id: "hubspot-mcp",
-    agent: "sales_coach",
+    agents: ["sales_coach"],
     vendor: "HubSpot",
     useAr: "قراءة خط المبيعات وجهات الاتصال ليقول الوكيل أين تتعطل الصفقات فعلًا بدل التخمين.",
     transport: "remote-http",
@@ -136,7 +139,7 @@ export const MCP_CANDIDATES: readonly McpCandidate[] = [
   },
   {
     id: "github-mcp",
-    agent: "cto_agent",
+    agents: ["cto_agent", "devops_engineer", "qa_manager"],
     vendor: "GitHub",
     useAr: "قراءة المستودعات والـissues والـPRs لمراجعة حالة البناء قبل اقتراح خطة تقنية.",
     transport: "remote-http",
@@ -148,7 +151,7 @@ export const MCP_CANDIDATES: readonly McpCandidate[] = [
   },
   {
     id: "sentry-mcp",
-    agent: "cto_agent",
+    agents: ["cto_agent"],
     vendor: "Sentry",
     useAr: "قراءة الأخطاء الحقيقية في الإنتاج بدل تلخيصها من وصف المؤسس.",
     transport: "remote-http",
@@ -160,7 +163,7 @@ export const MCP_CANDIDATES: readonly McpCandidate[] = [
   },
   {
     id: "linear-mcp",
-    agent: "operations_manager",
+    agents: ["operations_manager"],
     vendor: "Linear",
     useAr: "قراءة الدور والمهام المفتوحة لتحويل خطة العمل إلى مهام قابلة للتتبع.",
     transport: "remote-http",
@@ -172,7 +175,7 @@ export const MCP_CANDIDATES: readonly McpCandidate[] = [
   },
   {
     id: "notion-mcp",
-    agent: "plan_builder",
+    agents: ["plan_builder"],
     vendor: "Notion",
     useAr: "كتابة خطة العمل في مساحة الفريق بدل ملف يُنسخ يدويًا.",
     transport: "remote-http",
@@ -184,7 +187,7 @@ export const MCP_CANDIDATES: readonly McpCandidate[] = [
   },
   {
     id: "figma-mcp",
-    agent: "brand_builder",
+    agents: ["brand_builder"],
     vendor: "Figma",
     useAr: "قراءة نظام التصميم والملفات ليقترح الوكيل واجهة متسقة مع الهوية.",
     transport: "remote-http",
@@ -197,7 +200,7 @@ export const MCP_CANDIDATES: readonly McpCandidate[] = [
 ];
 
 export function plannedMcpFor(agent: string): McpCandidate[] {
-  return MCP_CANDIDATES.filter((c) => c.agent === agent);
+  return MCP_CANDIDATES.filter((c) => c.agents.includes(agent));
 }
 
 /**
@@ -215,6 +218,8 @@ export const AGENT_ROLE_AR: Record<string, string> = {
   operations_manager: "مدير العمليات",
   plan_builder: "بانّي خطة العمل",
   brand_builder: "باني الهوية",
+  devops_engineer: "مهندس DevOps",
+  qa_manager: "مدير ضبط الجودة",
 };
 
 /** Readable name for an agent slug, or null when nobody named it yet. */
