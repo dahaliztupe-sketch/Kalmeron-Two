@@ -18,8 +18,9 @@ const good: LegalPlan = {
   disclaimer: DISCLAIMER_AR,
   entityOptions: [{ type: "single_member_company", fitReason: "مؤسس واحد", basis: "assumption" }],
   steps: [step(1), step(2), step(3)],
-  needsLicenceCheck: [],
+  needsLicenceCheck: ["تأكيد تاريخ الميلاد والجنسية: الأهلية التجارية تحتاج 21 سنة أو 18 بإذن محكمة"],
   consultProfessional: "استشر محامياً أو محاسباً مرخصاً قبل التقديم.",
+  lawyerQuestions: ["ما سن المؤسس وهل يحتاج إذن محكمة للأهلية التجارية؟"],
   handoff: [],
 };
 const codes = (p: LegalPlan, b = brief) => legalChecks(p, b).map((i) => i.code);
@@ -83,7 +84,7 @@ describe("legal golden cases", () => {
         { ...step(4), title: "القيد في السجل التجاري", authority: "السجل التجاري", sourceStatus: "primary_read", sourceNote: "الهيئة: دليل السجل التجاري ITDA (gov.eg)" },
         { ...step(5), title: "التسجيل الضريبي", authority: "مصلحة الضرائب", sourceStatus: "secondary", sourceNote: "موقع مصلحة الضرائب" },
       ],
-      needsLicenceCheck: ["هل النشاط يحتاج موافقة جهة مختصة"],
+      needsLicenceCheck: ["هل النشاط يحتاج موافقة جهة مختصة", "تأكيد تاريخ الميلاد والجنسية: الأهلية التجارية تحتاج 21 سنة أو 18 بإذن محكمة"],
       consultProfessional: DISCLAIMER_AR,
       handoff: [{ role: "finance", reason: "الضرائب" }],
     };
@@ -99,6 +100,8 @@ describe("legal golden cases", () => {
     };
     const errs = legalChecks(bad, brief).filter((i) => i.level === "error").map((i) => i.code).sort();
     expect(errs).toEqual(["acts_outside_role", "missing_consult_line", "missing_disclaimer", "rule_not_needs_check"]);
+    // Eligibility is present in this fixture, so it is not among the errors; a
+    // plan without it is covered by its own test below.
   });
   it("knowledge never marks an item verified_primary without a real https source and a review date", () => {
     for (const i of LEGAL_KNOWLEDGE.items) {

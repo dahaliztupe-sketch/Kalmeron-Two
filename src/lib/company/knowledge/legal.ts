@@ -20,6 +20,15 @@ export const LEGAL_KNOWLEDGE: RoleKnowledge = {
       status: "verified_primary",
     },
     {
+      id: "commercial-capacity-age",
+      ruleAr: "حسب المادة 11 من قانون التجارة 17 لسنة 1999: يكون أهلاً لمزاولة التجارة في مصر من أكمل 21 سنة كاملة (ولو اعتبره قانون جنسيته قاصراً)، أو من أكمل 18 سنة بعد الحصول على إذن من المحكمة المصرية المختصة؛ ولا يجوز لمن تقل سنه عن 18 سنة مزاولة التجارة في مصر ولو كان قانون جنسيته يعتبره راشداً. أي أن الخطة تختلف جذرياً بين مؤسس تحت 18، ومؤسس بين 18 و21 (يحتاج إذن محكمة)، ومؤسس فوق 21. إجراءات إذن المحكمة ومستنداته لم أقرأها في مصدر موثّق: needs_check.",
+      sourceUrl: "https://www.wipo.int/wipolex/en/legislation/details/13558",
+      sourceTitle: "WIPO Lex: Egypt Commercial Law No. 17 of 1999, Article 11 (English text; the Arabic text prevails)",
+      sourceDate: null,
+      reviewedOn: "2026-12-04",
+      status: "secondary",
+    },
+    {
       id: "gafi-entity-minimums",
       ruleAr: "حسب الدليل: شركة الشخص الواحد يجب ألا يقل رأس مالها المودع عن 1000 جنيه؛ الشركة ذات المسؤولية المحدودة من 2 إلى 50 شريكاً؛ شركات المساهمة تحتاج خطاب بنك بإيداع 10% على الأقل من رأس المال. (ملاحظة المراجعة: أرقام 250,000 جنيه و3 مؤسسين و2 إلى 50 شريكاً لم أجدها في نص الدليل، فلا تعتمدها قبل التحقق من النص العربي.) قد تفرض قوانين النشاط حداً أدنى أعلى. راجع محامياً قبل الاعتماد.",
       sourceUrl: "https://gafiadmin.gafi.gov.eg/media/n22f13kw/isc-guide-2026_eng_19102026_final.pdf",
