@@ -7,6 +7,10 @@
   },
   "crons": [
     {
+      "path": "/api/cron/daily-brief",
+      "schedule": "0 * * * *"
+    },
+    {
       "path": "/api/cron/health-probe",
       "schedule": "0 1 * * *"
     },

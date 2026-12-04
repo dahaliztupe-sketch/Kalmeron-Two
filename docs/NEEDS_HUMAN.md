@@ -248,7 +248,7 @@ Two ways to unblock, either is fine:
 
 This is the same shape as item 17: a CI fix that needs a scope only he can grant.
 
-## 20. The daily brief has a delivery pipeline but no schedule (needs one word)
+## 20. The daily brief is now scheduled (resolved 2026-12-04)
 
 `/api/cron/daily-brief` exists and is safe to call by hand: it walks users in
 pages of 200, sends only to the people whose chosen hour has arrived in their own
@@ -256,14 +256,16 @@ timezone, skips anyone whose channel has no credentials on this deployment, and
 writes one delivery document per user per local day so a second run does nothing.
 Four tests cover the hour matching, the timezone fallback and the day key.
 
-It is not on a schedule, because adding one means editing `vercel.json`, which is
-hosting configuration. That is his call, not the agent's.
-
-To switch it on, add one entry to the `crons` array in `vercel.json`:
+He approved the schedule on 2026-12-04 at 02:03 ("على الإضافة"), so the entry is
+now in the `crons` array in `vercel.json`:
 
 ```json
 { "path": "/api/cron/daily-brief", "schedule": "0 * * * *" }
 ```
+
+Revert path: delete that one line from `vercel.json` and put
+`/api/cron/daily-brief` back into `INTENTIONALLY_UNSCHEDULED` in
+`test/cron-schedule.test.ts`. Nothing else depends on the schedule.
 
 Hourly, because each user picked their own hour; the route decides who is due.
 Until a delivery channel has credentials (`RESEND_API_KEY` or `SENDGRID_API_KEY`
@@ -271,5 +273,6 @@ for email, `WHATSAPP_ACCESS_TOKEN` + `WHATSAPP_PHONE_NUMBER_ID` for WhatsApp),
 every run reports `noDestination` and sends nothing — which is the honest state
 today, and visible in the run summary rather than silent.
 
-While it is unscheduled, `test/cron-schedule.test.ts` lists it as deliberately
-off with this reason, so it cannot quietly become dead code that looks alive.
+`test/cron-schedule.test.ts` still guards the list: a cron route is either
+scheduled or written down as deliberately off, so none can quietly become dead
+code that looks alive.
