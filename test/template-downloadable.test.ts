@@ -40,3 +40,25 @@ describe("template downloads", () => {
     }
   });
 });
+
+describe("template agent links", () => {
+  it("resolves every template's assistant to a real expert page", async () => {
+    const { getExpertForAgentSlug } = await import("@/src/lib/seo/experts");
+    for (const t of TEMPLATES) {
+      const expert = getExpertForAgentSlug(t.agentSlug);
+      expect(expert, `${t.slug} points at ${t.agentSlug}`).toBeDefined();
+    }
+  });
+});
+
+describe("use-case agent links", () => {
+  it("names every participating assistant in Arabic", async () => {
+    const { USE_CASES } = await import("@/src/lib/seo/use-cases");
+    const { getExpertForAgentSlug } = await import("@/src/lib/seo/experts");
+    for (const uc of USE_CASES) {
+      for (const agent of uc.primaryAgents) {
+        expect(getExpertForAgentSlug(agent), `${uc.slug} → ${agent}`).toBeDefined();
+      }
+    }
+  });
+});
