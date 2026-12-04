@@ -18,6 +18,8 @@ const CHANNELS: {
   icon: typeof Mail;
   title: string;
   description: string;
+  href?: string;
+  linkLabel?: string;
 }[] = [
   {
     icon: Building2,
@@ -26,8 +28,10 @@ const CHANNELS: {
   },
   {
     icon: MessageCircle,
-    title: "الدعم الفنّي",
-    description: "قناة الدعم الرسمية قيد التجهيز.",
+    title: "الملاحظات",
+    description: "قناة ملاحظات فقط — نقرأ كل الرسائل لكن لا نعد برد.",
+    href: "/feedback",
+    linkLabel: "أرسل ملاحظة",
   },
   {
     icon: Sparkles,
@@ -80,6 +84,14 @@ export default function ContactPage({
                 <p className="text-sm text-neutral-400 leading-relaxed mb-5 flex-1">
                   {c.description}
                 </p>
+                {c.href && (
+                  <Link
+                    href={c.href}
+                    className="text-sm text-blue-300 hover:text-blue-200 underline underline-offset-4"
+                  >
+                    {c.linkLabel}
+                  </Link>
+                )}
               </article>
             );
           })}
