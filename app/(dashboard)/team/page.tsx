@@ -19,7 +19,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import {
   ArrowLeft, Users, Loader2, UserPlus, Trash2, AlertTriangle, ShieldCheck,
 } from "lucide-react";
-import { WorkspaceInsights } from "./_workspace-insights";
+import { WorkspaceInsights } from "./_workspace-insights"; // lexicon-allow: code identifier, not user-facing copy
 
 type Role = "owner" | "finance" | "ops" | "viewer";
 

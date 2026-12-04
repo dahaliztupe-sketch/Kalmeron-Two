@@ -198,7 +198,7 @@ export default async function DepartmentPage({ params }: { params: Promise<{ dep
                   <Bot className="w-3.5 h-3.5" />
                   {members.length > 0
                     ? `${members.length} مساعدين متخصصون`
-                    : "لا يوجد وكلاء متخصصون بعد"}
+                    : "لا يوجد مساعدون أذكياء متخصصون بعد"}
                 </span>
                 {connectorNames(dep.connectors).length > 0 && (
                   <span className="flex items-center gap-1.5">
@@ -253,7 +253,7 @@ export default async function DepartmentPage({ params }: { params: Promise<{ dep
           </h2>
           {members.length === 0 && (
             <div className="glass-panel rounded-2xl p-6 text-sm text-text-secondary leading-relaxed">
-              هذا القسم موجود في الهيكل التنظيمي، لكن لم يُخصَّص له وكلاء متخصصون بعد.
+              هذا القسم موجود في الهيكل التنظيمي، لكن لم يُخصَّص له مساعدون أذكياء بعد.
               ما تراه أعلاه هو ما يغطّيه القسم فعلاً؛ الفريق يأتي في مرحلة لاحقة.
               {head && (
                 <>
