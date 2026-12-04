@@ -73,6 +73,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${siteUrl}/validate`, lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
     { url: `${siteUrl}/quality`, lastModified: now, changeFrequency: 'monthly', priority: 0.5 },
     { url: `${siteUrl}/free-tools/cash-runway`, lastModified: now, changeFrequency: 'monthly', priority: 0.6 },
+    { url: `${siteUrl}/free-tools/equity-dilution`, lastModified: now, changeFrequency: 'monthly', priority: 0.6 },
   ];
 
   const useCasePages: MetadataRoute.Sitemap = getAllUseCaseSlugs().map((slug) => ({
