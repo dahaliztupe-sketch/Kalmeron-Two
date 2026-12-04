@@ -33,3 +33,7 @@ A run **fails CI** if *any* intent drops below threshold by more than 5 percenta
 ## CI
 
 Nightly via `.github/workflows/eval.yml`. Results posted to Langfuse and Slack.
+
+## Known borderline cases
+
+- `router-027` ("اعملي executive summary لعرض على مستثمر ملاك لمنصة EdTech.") — sampled 2026-12-04 (offset 26): router chose `PITCH_DECK`, dataset expects `PLAN_BUILDER`. Genuinely borderline (an executive summary for an investor is pitch-adjacent). A single re-run attempt timed out on free-tier API latency, so flakiness is not ruled out. Decision deferred per owner; do not "fix" the router for this case without his go-ahead.
