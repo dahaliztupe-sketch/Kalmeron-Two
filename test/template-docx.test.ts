@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import { TEMPLATES } from "@/src/lib/seo/templates";
 import { templateDocBuffer, templateFileName } from "@/src/lib/templates/docx";
+import { buildTemplateMarkdown, templateMarkdownFileName } from "@/src/lib/templates/markdown";
 
 /**
  * The template pages promised a Word deliverable and shipped none. These tests
@@ -54,5 +55,29 @@ describe("templates index copy", () => {
   it("counts the downloadable templates instead of hard-coding a number", () => {
     expect(index).toContain("docxCount");
     expect(index).toMatch(/format === 'docx'/);
+  });
+});
+
+describe("Notion templates as Markdown", () => {
+  const notion = TEMPLATES.filter((t) => t.format === "notion");
+
+  it("there is at least one Notion template", () => {
+    expect(notion.length).toBeGreaterThan(0);
+  });
+
+  it("every Notion template builds a Markdown outline with its sections", () => {
+    for (const t of notion) {
+      const md = buildTemplateMarkdown(t);
+      expect(md.startsWith(`# ${t.titleAr}`), `${t.slug} missing title`).toBe(true);
+      for (const s of t.sections) {
+        expect(md, `${t.slug} missing section ${s.title}`).toContain(s.title);
+      }
+      expect(md, `${t.slug} does not say it is an outline`).toContain("هذا الملف هيكل، لا خطة مكتملة");
+      expect(md.trim().length).toBeGreaterThan(200);
+    }
+  });
+
+  it("names the Markdown file after the template", () => {
+    expect(templateMarkdownFileName(notion[0])).toBe(`${notion[0].slug}.md`);
   });
 });

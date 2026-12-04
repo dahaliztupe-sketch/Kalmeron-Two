@@ -91,7 +91,7 @@ export default async function TemplatePage({ params }: PageProps) {
             <div className="text-xs text-zinc-400">المخرج المقترح</div>
             <div className="text-lg font-semibold text-white">{t.format.toUpperCase()}</div>
             <div className="text-[11px] text-zinc-500 mt-1">
-              {t.format === 'docx' ? 'هيكل جاهز للتعبئة' : 'لا يوجد ملف للتنزيل بعد'}
+              {t.format === 'docx' || t.format === 'notion' ? 'هيكل جاهز للتعبئة' : 'لا يوجد ملف للتنزيل بعد'}
             </div>
           </div>
           <div className="rounded-xl bg-white/[0.03] border border-white/10 p-4">
@@ -141,7 +141,9 @@ export default async function TemplatePage({ params }: PageProps) {
             محتوى القالب معروض في هذه الصفحة كاملًا لتنسخه وتستخدمه.
             {t.format === 'docx'
               ? ' ويمكنك تنزيل الهيكل كملف Word جاهز للتعبئة: كل قسم بعنوانه ووصف ما يحتويه وأسطر فارغة تكتب فيها.'
-              : ` الملف الجاهز للتنزيل بصيغة ${t.format.toUpperCase()} غير متاح بعد.`}
+              : t.format === 'notion'
+                ? ' ويمكنك تنزيل الهيكل كملف Markdown تستورده إلى Notion كصفحات بعناوينها ومهامها.'
+                : ` الملف الجاهز للتنزيل بصيغة ${t.format.toUpperCase()} غير متاح بعد.`}
             {' '}وسجّل الدخول لتستخدم مساعد {t.agentSlug} في تخصيصه لشركتك.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
@@ -152,13 +154,13 @@ export default async function TemplatePage({ params }: PageProps) {
               ابدأ الآن
               <ArrowLeft className="w-4 h-4" />
             </Link>
-            {t.format === 'docx' && (
+            {(t.format === 'docx' || t.format === 'notion') && (
               <a
                 href={`/api/templates/${slug}/download`}
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-white/15 text-white font-medium hover:bg-white/5 transition"
               >
                 <Download className="w-4 h-4" />
-                نزّل الهيكل (Word)
+                {t.format === 'docx' ? 'نزّل الهيكل (Word)' : 'نزّل الهيكل (Markdown)'}
               </a>
             )}
           </div>

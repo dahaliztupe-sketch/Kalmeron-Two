@@ -9,6 +9,7 @@
 import { NextResponse } from 'next/server';
 import { TEMPLATES } from '@/src/lib/seo/templates';
 import { templateDocBuffer, templateFileName } from '@/src/lib/templates/docx';
+import { buildTemplateMarkdown, templateMarkdownFileName } from '@/src/lib/templates/markdown';
 
 export const runtime = 'nodejs';
 
@@ -24,12 +25,25 @@ export async function GET(
   if (!template) {
     return NextResponse.json({ error: 'template_not_found' }, { status: 404 });
   }
+  if (template.format === 'notion') {
+    // Notion imports Markdown as pages with headings and to-dos, so this is the
+    // same outline in the format the page promises.
+    const markdown = buildTemplateMarkdown(template);
+    return new Response(markdown, {
+      headers: {
+        'Content-Type': 'text/markdown; charset=utf-8',
+        'Content-Disposition': `attachment; filename="${templateMarkdownFileName(template)}"`,
+        'Cache-Control': 'public, max-age=86400, immutable',
+      },
+    });
+  }
+
   if (template.format !== 'docx') {
     return NextResponse.json(
       {
         error: 'format_not_available',
         format: template.format,
-        message: `هذا القالب مخرجاته ${template.format.toUpperCase()} ولا يتوفر ملف Word له.`,
+        message: `هذا القالب مخرجاته ${template.format.toUpperCase()} ولا يتوفر ملف للتنزيل بعد.`,
       },
       { status: 409 },
     );
