@@ -8,8 +8,9 @@
  * Protect with: Authorization: Bearer <CRON_SECRET> (Vercel Cron) or the
  * x-cron-secret header. Fails closed when CRON_SECRET is unset.
  *
- * Not scheduled yet: adding the schedule is a hosting config change and waits
- * for the owner. Until then this route only runs when called by hand.
+ * Scheduled in vercel.json as "0 * * * *" (hourly). Each run only sends to
+ * users whose local hour has arrived, and the deterministic document id makes
+ * a repeat run in the same local day a no-op.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldPath } from 'firebase-admin/firestore';

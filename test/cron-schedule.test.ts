@@ -18,8 +18,6 @@ const INTENTIONALLY_UNSCHEDULED: Record<string, string> = {
   "/api/cron/weekly-okr": "feeds a feature that is still frozen",
   "/api/cron/consolidate-skills": "feeds a feature that is still frozen",
   "/api/cron/opportunity-alerts": "feeds a feature that is still frozen",
-  "/api/cron/daily-brief":
-    "ready and safe to run by hand, but scheduling it is a hosting change that waits for the owner's approval",
 };
 
 function routePaths(): string[] {
