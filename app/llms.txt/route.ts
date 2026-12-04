@@ -37,6 +37,7 @@ export async function GET() {
   lines.push(`- [Use cases](${siteUrl}/use-cases): 10+ deep guides covering entrepreneur journeys.`);
   lines.push(`- [Blog](${siteUrl}/blog): thought leadership for Arab founders.`);
   lines.push(`- [Experts](${siteUrl}/ai-experts): directory of all specialized AI agents.`);
+  lines.push(`- [Integrations](${siteUrl}/integrations): which tools are connected today and which are only planned, kept separate.`);
   lines.push('');
 
   lines.push('## Experts (specialized AI agents)');
