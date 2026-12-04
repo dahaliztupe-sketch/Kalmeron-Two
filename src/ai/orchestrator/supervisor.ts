@@ -142,8 +142,8 @@ export const SupervisorState = Annotation.Root({
 const INTENT_CLASSIFIER_PROMPT = `أنت المنسق الذكي لمنصة كلميرون. صنّف نية رسالة المستخدم إلى إحدى الفئات التالية فقط وأجب بالكلمة المفتاحية وحدها:
 
 ━━ وكلاء المشاريع المتخصصون ━━
-- IDEA_VALIDATOR: عندما يطلب تقييم فكرة مشروع أو تحليل SWOT أو دراسة الجدوى.
-- PLAN_BUILDER: عندما يطلب خطة عمل أو Business Plan أو خطوات تنفيذية.
+- IDEA_VALIDATOR: عندما يطلب تقييم فكرة مشروع أو تحليل SWOT.
+- PLAN_BUILDER: عندما يطلب خطة عمل أو Business Plan أو دراسة جدوى أو خطوات تنفيذية.
 - MISTAKE_SHIELD: عندما يسأل عن أخطاء محتملة، تحذيرات، أو مخاطر.
 - SUCCESS_MUSEUM: عندما يسأل عن قصص نجاح شركات أو كيف نجحت شركة معينة.
 - OPPORTUNITY_RADAR: عندما يسأل عن منح، مسابقات، تمويل، أو هاكاثونات.
@@ -206,8 +206,8 @@ function heuristicIntent(message: string): string {
   if (/(منحة|مسابقة|تمويل|هاكاثون|grant|funding)/i.test(m)) return 'OPPORTUNITY_RADAR';
   if (/(قصة\s+نجاح|كيف\s+نجحت|success|case\s+study|متحف)/i.test(m)) return 'SUCCESS_MUSEUM';
   if (/(خطأ|أخطاء|تحذير|مخاطر|risk|warning)/i.test(m)) return 'MISTAKE_SHIELD';
-  if (/(خطة|business\s*plan|خطوات\s+تنفيذ)/i.test(m)) return 'PLAN_BUILDER';
-  if (/(فكرة|swot|جدوى|تقييم\s+فكرة|validate)/i.test(m)) return 'IDEA_VALIDATOR';
+  if (/(خطة|business\s*plan|خطوات\s+تنفيذ|دراسة\s+جدوى|جدوى)/i.test(m)) return 'PLAN_BUILDER';
+  if (/(فكرة|swot|تقييم\s+فكرة|validate)/i.test(m)) return 'IDEA_VALIDATOR';
   return 'GENERAL_CHAT';
 }
 
