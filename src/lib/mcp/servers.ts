@@ -44,7 +44,7 @@ export interface McpAvailability {
 /** Whether this process can open a session with one server right now. */
 export function mcpAvailability(
   serverId: string,
-  env: NodeJS.ProcessEnv = process.env,
+  env: Record<string, string | undefined> = process.env,
 ): McpAvailability {
   const server = MCP_SERVERS[serverId];
   if (!server) return { id: serverId, ready: false, reason: "no client in this runtime yet" };
@@ -71,7 +71,7 @@ export function mcpServersForAgent(agent: string): McpServerConfig[] {
 export function connectForAgent(
   agent: string,
   serverId: string,
-  env: NodeJS.ProcessEnv = process.env,
+  env: Record<string, string | undefined> = process.env,
   overrides: Partial<McpClientOptions> = {},
 ): McpClient {
   const server = MCP_SERVERS[serverId];

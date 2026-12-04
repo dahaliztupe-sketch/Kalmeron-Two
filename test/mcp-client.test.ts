@@ -178,7 +178,7 @@ describe("mcp client", () => {
 
 describe("mcp server registry", () => {
   it("wires only servers that exist in the catalog", () => {
-    const catalogIds = new Set(MCP_CANDIDATES.map((c) => c.id));
+    const catalogIds = new Set<string>(MCP_CANDIDATES.map((c) => c.id));
     for (const id of Object.keys(MCP_SERVERS)) {
       expect(catalogIds.has(id), `${id} has a client but is not a catalog candidate`).toBe(true);
     }
