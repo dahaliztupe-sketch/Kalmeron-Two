@@ -12,7 +12,7 @@ import { getExpertForAgentSlug } from "@/src/lib/seo/experts";
 export const metadata: Metadata = {
   title: "التكاملات: ما يعمل الآن وما هو قيد التجهيز | كلميرون",
   description:
-    "قائمة صريحة بتكاملات كلميرون: الستة الموصولة فعليًا في المنتج، والسبعة المدروسة التي تنتظر عميل MCP. لا شيء هنا يُدّعى قبل أن يعمل.",
+    "قائمة صريحة بتكاملات كلميرون: الستة الموصولة فعليًا في المنتج، وسبعة خوادم MCP مدروسة: واحد منها يعمل في الإنتاج الآن والباقي خطة. لا شيء هنا يُدّعى قبل أن يعمل.",
   alternates: { canonical: "/integrations" },
 };
 
@@ -24,6 +24,8 @@ const COST_AR: Record<McpCandidate["cost"], string> = {
 
 /** Every planned card carries this, and nothing planned is shown without it. */
 const PLANNED_LABEL = "قيد التجهيز — غير موصول";
+/** A server marked live only after a real call succeeded from production. */
+const LIVE_LABEL = "يعمل الآن — مُثبت في الإنتاج";
 
 const liveConnectors = Object.values(CONNECTORS);
 
@@ -78,7 +80,7 @@ export default function IntegrationsPage() {
         </div>
         <p className="text-sm text-zinc-400 leading-7 mb-6 max-w-2xl">
           {MCP_CANDIDATES.length} خوادم MCP من مزوّدين معروفين، كل واحد مربوط بالمساعد الذي يحتاجه فعلًا في شغله.
-          خادم واحد فقط له عميل MCP مكتوب ومُختبَر داخل هذا المستودع، وينتظر مفتاحًا في بيئة النشر ليعمل. الستة الباقية خطة: لا كود يتصل بها بعد. ولا واحد منها يعمل في الإنتاج حتى الآن، وهذا هو الحاجز المكتوب على كل بطاقة.
+          خادم واحد منها يعمل فعلًا: له عميل مكتوب ومُختبَر داخل هذا المستودع، ونجح منه نداء قراءة حقيقي من بيئة الإنتاج. الستة الباقية خطة: لا كود يتصل بها بعد، وهذا هو الحاجز المكتوب على كل بطاقة منها.
           وضعناها هنا لأنها الخطة، لا لأنها تعمل.
         </p>
 
@@ -96,9 +98,15 @@ export default function IntegrationsPage() {
                     {m.vendor}
                     <span className="text-zinc-500 font-normal"> · {roleAr}</span>
                   </h3>
-                  <span className="shrink-0 rounded-full bg-amber-500/15 text-amber-300 text-xs px-3 py-1">
-                    {PLANNED_LABEL}
-                  </span>
+                  {m.status === "live" ? (
+                    <span className="shrink-0 rounded-full bg-emerald-500/15 text-emerald-300 text-xs px-3 py-1">
+                      {LIVE_LABEL}
+                    </span>
+                  ) : (
+                    <span className="shrink-0 rounded-full bg-amber-500/15 text-amber-300 text-xs px-3 py-1">
+                      {PLANNED_LABEL}
+                    </span>
+                  )}
                 </div>
                 <p className="text-sm text-zinc-300 leading-7 mb-3">{m.useAr}</p>
                 <dl className="text-xs text-zinc-400 space-y-1">
@@ -110,10 +118,12 @@ export default function IntegrationsPage() {
                     <dt className="inline text-zinc-500">التكلفة عند المزوّد: </dt>
                     <dd className="inline">{COST_AR[m.cost]}</dd>
                   </div>
-                  <div>
-                    <dt className="inline text-zinc-500">الحاجز: </dt>
-                    <dd className="inline">{m.blockedBy}</dd>
-                  </div>
+                  {m.blockedBy ? (
+                    <div>
+                      <dt className="inline text-zinc-500">الحاجز: </dt>
+                      <dd className="inline">{m.blockedBy}</dd>
+                    </div>
+                  ) : null}
                 </dl>
                 <div className="mt-3 flex flex-wrap gap-4 text-xs">
                   <a

@@ -14,11 +14,16 @@ const REGISTRY = path.join("src", "ai", "agents", "registry.ts");
 const DEPARTMENTS_PAGE = path.join("app", "(dashboard)", "departments", "[department]", "page.tsx");
 
 describe("MCP candidates", () => {
-  it("are all planned and all documented on the vendor's own site", () => {
+  it("are documented on the vendor's own site, and every planned one says why", () => {
     for (const c of MCP_CANDIDATES) {
-      expect(c.status).toBe("planned");
       expect(c.docsUrl.startsWith("https://")).toBe(true);
-      expect(c.blockedBy.length).toBeGreaterThan(0);
+      if (c.status === "planned") {
+        expect(c.blockedBy?.length ?? 0, `${c.id} is planned without a reason`).toBeGreaterThan(0);
+      } else {
+        // Live is a claim a real call already backed; no blocker remains.
+        expect(c.status).toBe("live");
+        expect(c.blockedBy, `${c.id} is live but still carries a blocker`).toBeUndefined();
+      }
     }
   });
 

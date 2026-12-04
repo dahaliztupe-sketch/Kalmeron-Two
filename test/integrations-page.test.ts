@@ -47,8 +47,11 @@ describe("integrations page", () => {
     const liveIds = new Set(Object.keys(CONNECTORS));
     for (const m of MCP_CANDIDATES) {
       expect(liveIds.has(m.id), `${m.id} is claimed as live`).toBe(false);
-      expect(m.status).toBe("planned");
-      expect(m.blockedBy.trim().length).toBeGreaterThan(0);
+      if (m.status === "planned") {
+        expect(m.blockedBy?.trim().length ?? 0).toBeGreaterThan(0);
+      } else {
+        expect(m.status).toBe("live");
+      }
     }
   });
 
