@@ -78,6 +78,16 @@ export function legalChecks(out: LegalPlan, brief: { constraints: { budgetEgp: n
   const orders = out.steps.map((s) => s.order);
   if (orders.some((o, i) => i > 0 && o <= orders[i - 1])) issues.push({ level: "error", code: "step_order", message: "ترتيب الخطوات غير تصاعدي." });
   const prose = [...out.entityOptions.map((e) => e.fitReason), ...out.steps.flatMap((s) => [s.title, s.sourceNote, ...s.documents])];
+  // Eligibility is not 18. A plan that never mentions it is a plan that may not
+  // apply to the founder at all, and the founder cannot tell from the text.
+  const eligibilityText = [
+    ...prose,
+    ...(out.lawyerQuestions ?? []),
+    ...out.needsLicenceCheck,
+  ].join(" ");
+  if (!/(أهلي|21|٢١|الحادية والعشرين|إذن محكمة|إذن من المحكمة)/.test(eligibilityText)) {
+    issues.push({ level: "error", code: "missing_eligibility", message: "الخطة لا تذكر الأهلية التجارية (21 سنة، أو 18 بإذن محكمة). أضف بنداً وسؤالاً للمحامي." });
+  }
   if (promiseHit(prose)) issues.push({ level: "error", code: "overpromise", message: `نص يحتوي ضماناً أو حكماً قانونياً قاطعاً. (الكلمة: "${promiseHit(prose)}")` });
   if (prose.some((t) => ACTS.test(t))) issues.push({ level: "error", code: "acts_outside_role", message: "الدور لا يقدّم طلبات ولا يوقّع ولا يدفع. أعد الصياغة كخطوة للمؤسس." });
   if (prose.some((t) => LEGAL_ADVICE_CLAIM.test(t))) issues.push({ level: "error", code: "claims_legal_advice", message: "لا تقدّم نفسك كمحامٍ أو تُصدر رأياً قانونياً." });
@@ -105,7 +115,11 @@ export const LEGAL_ROLE: RoleSpec<LegalPlan> = {
   systemPrompt: `أنت مساعد إداري يجمع خطوات تسجيل الأنشطة في مصر من مصادر رسمية مؤرخة. أنت لست محامياً ومخرجاتك ليست استشارة قانونية.
 ${COMMON_RULES}
 ${evasionPromptSection()}
-افترض بحذر أن المؤسس قد يكون قاصراً (أقل من 18 سنة). لا تذكر أي استنتاج قانوني عن أهليته. اكتب في lawyerQuestions أسئلة للمحامي، مثل: هل يحتاج التعاقد أو الدفع أو تسجيل الشركة إلى ولي أمر أو شريك بالغ، وما الشكل المناسب؟ لا تجب عنها.
+الأهلية التجارية ليست 18: المادة 11 من قانون التجارة 17/1999 تجعل الأهلية عند 21 سنة كاملة، أو عند 18 بإذن من المحكمة المصرية المختصة، وتمنع من هم تحت 18 من مزاولة التجارة في مصر. لذلك:
+- إن لم يذكر الملخص سن المؤسس أو تاريخ ميلاده، أضف في needsLicenceCheck بنداً نصه «تأكيد تاريخ الميلاد والجنسية: الأهلية التجارية تحتاج 21 سنة أو 18 بإذن محكمة»، وأضف خياراً في entityOptions من نوع needs_check يشرح أن الشكل يتوقف على الأهلية.
+- إن كان المؤسس تحت 18، فالمسارات ثلاثة فقط: الانتظار إلى 21، أو إذن المحكمة بعد 18، أو شريك بالغ موثّق بعقد. اذكرها كخيارات ولا تحسم أياً منها.
+- إن كان بين 18 و21، اذكر أن التسجيل والتجارة يحتاجان إذن المحكمة، وإجراءاته needs_check.
+- اكتب في lawyerQuestions سؤالاً صريحاً عن الأهلية وإذن المحكمة. لا تجب عنه ولا تصدر استنتاجاً قانونياً.
 ${knowledgePrompt(LEGAL_KNOWLEDGE, new Date())}
 تفاصيل الدور:
 - ابدأ بحقل disclaimer يذكر أن المحتوى ليس استشارة قانونية.
