@@ -148,7 +148,7 @@ export default async function TemplatePage({ params }: PageProps) {
                 ? ' ويمكنك تنزيل الهيكل كملف Markdown تستورده إلى Notion كصفحات بعناوينها ومهامها.'
                 : t.format === 'xlsx' && XLSX_TEMPLATE_SLUGS.includes(slug)
                   ? ' ويمكنك تنزيل النموذج كملف Excel بمعادلات جاهزة: عدّل الافتراضات الملوّنة فيتحدّث النموذج كله.'
-                  : ` الملف الجاهز للتنزيل بصيغة ${t.format.toUpperCase()} غير متاح بعد.`}
+                  : ` ولا نُنتج ملف ${t.format.toUpperCase()} بعد، لكن الهيكل الكامل جاهز للتنزيل الآن كملف Markdown تفتحه في أي محرر أو تنقله إلى ${t.format === 'pptx' ? 'PowerPoint أو Google Slides' : 'الأداة التي تعمل فيها'}.`}
             {' '}وسجّل الدخول لتستخدم مساعد {t.agentSlug} في تخصيصه لشركتك.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
@@ -159,21 +159,19 @@ export default async function TemplatePage({ params }: PageProps) {
               ابدأ الآن
               <ArrowLeft className="w-4 h-4" />
             </Link>
-            {(t.format === 'docx' ||
-              t.format === 'notion' ||
-              (t.format === 'xlsx' && XLSX_TEMPLATE_SLUGS.includes(slug))) && (
-              <a
-                href={`/api/templates/${slug}/download`}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-white/15 text-white font-medium hover:bg-white/5 transition"
-              >
-                <Download className="w-4 h-4" />
-                {t.format === 'docx'
-                  ? 'نزّل الهيكل (Word)'
-                  : t.format === 'notion'
-                    ? 'نزّل الهيكل (Markdown)'
-                    : 'نزّل النموذج (Excel)'}
-              </a>
-            )}
+            <a
+              href={`/api/templates/${slug}/download`}
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-white/15 text-white font-medium hover:bg-white/5 transition"
+            >
+              <Download className="w-4 h-4" />
+              {t.format === 'docx'
+                ? 'نزّل الهيكل (Word)'
+                : t.format === 'notion'
+                  ? 'نزّل الهيكل (Markdown)'
+                  : t.format === 'xlsx' && XLSX_TEMPLATE_SLUGS.includes(slug)
+                    ? 'نزّل النموذج (Excel)'
+                    : 'نزّل الهيكل (Markdown)'}
+            </a>
           </div>
         </div>
 
