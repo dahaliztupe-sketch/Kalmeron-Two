@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ENTERPRISE_DEPARTMENTS } from "@/src/ai/organization/enterprise/hierarchy";
+import { ENTERPRISE_DEPARTMENTS, ENTERPRISE_EXECUTIVES } from "@/src/ai/organization/enterprise/hierarchy";
 import { AgentRegistry } from "@/src/ai/agents/registry";
 
 /**
@@ -42,5 +42,42 @@ describe("department staffing", () => {
       (id) => !(id in AgentRegistry) || staffed.has(id),
     );
     expect(stale, `exempt list is out of date: ${stale.join(", ")}`).toEqual([]);
+  });
+});
+
+describe("executive reports", () => {
+  const departments = Object.values(ENTERPRISE_DEPARTMENTS);
+
+  it("never names a direct report that does not exist", () => {
+    // The CEO reports to himself by role name (CFO, COO, ...); everyone else
+    // lists agent ids. Both are valid, an invented key is not.
+    const roles = new Set(Object.keys(ENTERPRISE_EXECUTIVES));
+    const ghosts: string[] = [];
+    for (const exec of Object.values(ENTERPRISE_EXECUTIVES)) {
+      for (const id of exec.directReports) {
+        if (id in AgentRegistry || roles.has(id)) continue;
+        ghosts.push(`${exec.role}: ${id}`);
+      }
+    }
+    expect(ghosts, `unknown direct reports: ${ghosts.join(", ")}`).toEqual([]);
+  });
+
+  it("has each department head reporting every agent in that department", () => {
+    const gaps: string[] = [];
+    for (const dept of departments) {
+      const head = ENTERPRISE_EXECUTIVES[dept.head];
+      const reports = new Set(head.directReports);
+      for (const id of dept.agents) {
+        if (id === head.agentId) continue;
+        if (!reports.has(id)) gaps.push(`${dept.id}: ${id} missing from ${head.role} reports`);
+      }
+    }
+    expect(gaps, `org chart and department pages disagree:\n${gaps.join("\n")}`).toEqual([]);
+  });
+
+  it("points every department at a real executive", () => {
+    for (const dept of departments) {
+      expect(ENTERPRISE_EXECUTIVES[dept.head], `${dept.id} has no executive`).toBeDefined();
+    }
   });
 });
