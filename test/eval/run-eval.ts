@@ -59,14 +59,20 @@ function classifyCase(c: DatasetCase): DatasetCaseCategory {
   return 'unknown';
 }
 
-function parseArgs(argv: string[]): { jsonPath: string | null; limit: number | null } {
+function parseArgs(argv: string[]): { jsonPath: string | null; limit: number | null; offset: number } {
   const idx = argv.indexOf('--json');
   const next = idx === -1 ? null : argv[idx + 1];
   const explicit = next && !next.startsWith('--') ? next : null;
-  const limIdx = argv.indexOf('--limit');
-  const limRaw = limIdx === -1 ? null : argv[limIdx + 1];
-  const limit = limRaw && !limRaw.startsWith('--') && Number(limRaw) > 0 ? Number(limRaw) : null;
-  return { jsonPath: idx === -1 ? null : explicit ?? 'test/eval/results.json', limit };
+  const num = (flag: string, dflt: number | null) => {
+    const i = argv.indexOf(flag);
+    const raw = i === -1 ? null : argv[i + 1];
+    return raw && !raw.startsWith('--') && Number(raw) >= 0 ? Number(raw) : dflt;
+  };
+  return {
+    jsonPath: idx === -1 ? null : explicit ?? 'test/eval/results.json',
+    limit: num('--limit', null) || null,
+    offset: num('--offset', 0) ?? 0,
+  };
 }
 
 /**
@@ -148,7 +154,7 @@ async function runOne(c: DatasetCase): Promise<CaseResult> {
 }
 
 async function main() {
-  const { jsonPath, limit } = parseArgs(process.argv.slice(2));
+  const { jsonPath, limit, offset } = parseArgs(process.argv.slice(2));
   const all = dataset.cases as DatasetCase[];
   // Safety/PII cases cost no tokens and always run; --limit caps the
   // LLM-backed router cases to keep the request count explicit.
@@ -156,7 +162,7 @@ async function main() {
     !c.shouldBlock && Boolean(c.expectedIntent) && c.expectedIntent !== 'ANY' && c.expectedIntent !== 'BLOCKED';
   const free = all.filter((c) => !isLlmCase(c));
   const llm = all.filter(isLlmCase);
-  const cases = limit === null ? all : [...free, ...llm.slice(0, limit)];
+  const cases = limit === null ? all : [...free, ...llm.slice(offset, offset + limit)];
   console.log(`Running ${cases.length} eval cases (${limit === null ? 'no limit' : `LLM-case limit ${limit}`})...`);
   const results: CaseResult[] = [];
   for (const c of cases) {
