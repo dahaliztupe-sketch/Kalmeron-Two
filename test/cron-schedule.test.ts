@@ -18,6 +18,8 @@ const INTENTIONALLY_UNSCHEDULED: Record<string, string> = {
   "/api/cron/weekly-okr": "feeds a feature that is still frozen",
   "/api/cron/consolidate-skills": "feeds a feature that is still frozen",
   "/api/cron/opportunity-alerts": "feeds a feature that is still frozen",
+  "/api/cron/daily-brief":
+    "hourly delivery needs a Vercel Pro plan; on Hobby an hourly cron fails the deployment as a configuration error, so it stays callable by hand until the owner decides",
 };
 
 function routePaths(): string[] {

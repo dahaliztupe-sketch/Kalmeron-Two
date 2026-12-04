@@ -40,6 +40,8 @@ The live site is now current: main was deployed on 2026-12-03 with a Vercel depl
 
 Residual: the Vercel project's GitHub integration stopped triggering builds after 2026-11-28, so a push to main does not deploy by itself. Every release currently needs the hook. Reconnecting the Git integration in Vercel is a dashboard setting on the owner's account.
 
+Update 2026-12-04 03:12: he chose "you do it yourself" rather than checking the dashboard, so a vault request is open for a Vercel access token with read access (a login entry named "Vercel", password field, sandbox use allowed). With it the deployment list and build logs can be read from here. Read access is enough; project settings stay his.
+
 Update 2026-12-04 02:28: the hook itself stopped landing deployments. Four triggers between 02:05 and 02:26 each returned a queued job id, and production still served the build from 01:57. `/api/org-chart` returned the pre-02:05 department membership and the new `/api/version` route returned 404, which a fresh deployment would not do. Either deployments are paused by an account usage or spend limit, or the build queue is stuck. Both are visible only in the Vercel dashboard: Deployments for anything after 02:05, Settings then Usage for a limit that pauses deployments. `GET /api/version` now reports the deployed commit, so the next check is one call instead of an inference from behaviour.
 
 ## 2. Billing code (code side resolved)
