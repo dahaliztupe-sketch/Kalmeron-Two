@@ -181,16 +181,25 @@ export default async function TemplatePage({ params }: PageProps) {
           <div>
             <div className="text-white font-semibold mb-1">جرّب أداة مجانية بدون تسجيل</div>
             <div className="text-sm text-zinc-400">
-              حاسبة السيولة: ثلاثة أرقام تُدخلها في المتصفح، وتعرف كم شهرًا يبقى رصيدك. لا حساب ولا بريد.
+              أداتان تعملان في المتصفح: كم شهرًا يبقى رصيدك، وكم سهمًا تفقد في الجولة القادمة. لا حساب ولا بريد.
             </div>
           </div>
-          <Link
-            href="/free-tools/cash-runway"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-white/15 text-white text-sm font-medium hover:bg-white/5 transition"
-          >
-            افتح الحاسبة
-            <ArrowLeft className="w-4 h-4" />
-          </Link>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href="/free-tools/cash-runway"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-white/15 text-white text-sm font-medium hover:bg-white/5 transition"
+            >
+              حاسبة السيولة
+              <ArrowLeft className="w-4 h-4" />
+            </Link>
+            <Link
+              href="/free-tools/equity-dilution"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-white/15 text-white text-sm font-medium hover:bg-white/5 transition"
+            >
+              حاسبة تخفيف الملكية
+              <ArrowLeft className="w-4 h-4" />
+            </Link>
+          </div>
         </div>
 
         {related.length > 0 && (

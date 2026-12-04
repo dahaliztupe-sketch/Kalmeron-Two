@@ -57,15 +57,23 @@ export default function TemplatesIndexPage() {
         <div>
           <div className="text-white font-semibold mb-1">قبل أن تنزّل أي قالب</div>
           <div className="text-sm text-zinc-400">
-            حاسبة السيولة مجانية وبدون تسجيل: ثلاثة أرقام، وتعرف كم شهرًا يبقى رصيدك.
+            أداتان مجانيتان بلا تسجيل: كم شهرًا يبقى رصيدك، وكم سهمًا تفقد في الجولة القادمة.
           </div>
         </div>
-        <Link
-          href="/free-tools/cash-runway"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-white/15 text-white text-sm font-medium hover:bg-white/5 transition"
-        >
-          افتح الحاسبة
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href="/free-tools/cash-runway"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-white/15 text-white text-sm font-medium hover:bg-white/5 transition"
+          >
+            حاسبة السيولة
+          </Link>
+          <Link
+            href="/free-tools/equity-dilution"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-white/15 text-white text-sm font-medium hover:bg-white/5 transition"
+          >
+            حاسبة تخفيف الملكية
+          </Link>
+        </div>
       </div>
 
       {Object.entries(grouped).map(([cat, items]) => (
