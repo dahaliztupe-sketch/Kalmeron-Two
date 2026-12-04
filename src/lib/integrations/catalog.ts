@@ -147,7 +147,7 @@ export const MCP_CANDIDATES: readonly McpCandidate[] = [
     cost: "free",
     docsUrl: "https://github.com/github/github-mcp-server",
     // Proven 2026-12-04: a real github-mcp__list_branches call succeeded from
-    // production via /api/diagnostics/mcp against dahaliztupe-sketch/Kalmeron-Two.
+    // production via the internal MCP diagnostics route against our own repo.
     status: "live",
   },
   {
