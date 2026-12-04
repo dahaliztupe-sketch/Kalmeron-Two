@@ -59,12 +59,14 @@ function classifyCase(c: DatasetCase): DatasetCaseCategory {
   return 'unknown';
 }
 
-function parseArgs(argv: string[]): { jsonPath: string | null } {
+function parseArgs(argv: string[]): { jsonPath: string | null; limit: number | null } {
   const idx = argv.indexOf('--json');
-  if (idx === -1) return { jsonPath: null };
-  const next = argv[idx + 1];
+  const next = idx === -1 ? null : argv[idx + 1];
   const explicit = next && !next.startsWith('--') ? next : null;
-  return { jsonPath: explicit ?? 'test/eval/results.json' };
+  const limIdx = argv.indexOf('--limit');
+  const limRaw = limIdx === -1 ? null : argv[limIdx + 1];
+  const limit = limRaw && !limRaw.startsWith('--') && Number(limRaw) > 0 ? Number(limRaw) : null;
+  return { jsonPath: idx === -1 ? null : explicit ?? 'test/eval/results.json', limit };
 }
 
 /**
@@ -146,9 +148,16 @@ async function runOne(c: DatasetCase): Promise<CaseResult> {
 }
 
 async function main() {
-  const { jsonPath } = parseArgs(process.argv.slice(2));
-  const cases = dataset.cases as DatasetCase[];
-  console.log(`Running ${cases.length} eval cases...`);
+  const { jsonPath, limit } = parseArgs(process.argv.slice(2));
+  const all = dataset.cases as DatasetCase[];
+  // Safety/PII cases cost no tokens and always run; --limit caps the
+  // LLM-backed router cases to keep the request count explicit.
+  const isLlmCase = (c: DatasetCase) =>
+    !c.shouldBlock && Boolean(c.expectedIntent) && c.expectedIntent !== 'ANY' && c.expectedIntent !== 'BLOCKED';
+  const free = all.filter((c) => !isLlmCase(c));
+  const llm = all.filter(isLlmCase);
+  const cases = limit === null ? all : [...free, ...llm.slice(0, limit)];
+  console.log(`Running ${cases.length} eval cases (${limit === null ? 'no limit' : `LLM-case limit ${limit}`})...`);
   const results: CaseResult[] = [];
   for (const c of cases) {
     const r = await runOne(c);
