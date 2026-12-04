@@ -6,7 +6,7 @@ import { ArrowLeft, Clock, Zap } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "حالات الاستخدام | دليل عملي لكل مرحلة من رحلتك",
-  description: "أكثر من 10 حالة استخدام تفصيلية: من إطلاق مطعم سحابي إلى الحصول على تمويل seed، إلى التوسع للسوق الخليجي.",
+  description: `أكثر من ${USE_CASES.length} حالة استخدام تفصيلية: من إطلاق مطعم سحابي إلى الحصول على تمويل seed، إلى التوسع للسوق الخليجي.`,
   alternates: { canonical: "/use-cases" },
 };
 
