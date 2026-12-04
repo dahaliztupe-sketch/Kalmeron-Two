@@ -1,14 +1,14 @@
 /**
  * The home page may not promise a deletion the product does not perform.
  *
- * `POST /api/account/delete` records a request and schedules nothing; the
- * privacy page says so. The trust badge used to read "تصدير وحذف ذاتي", which a
- * reader takes as "I can delete my account myself". Data export and data
- * deletion are both real and self-serve (`/api/user/delete`), so the badge now
- * talks about data, not the account.
+ * `POST /api/account/delete` performs full deletion: it wipes the saved data
+ * through the shared executor in src/lib/account/delete-account.ts and then
+ * deletes the Firebase Auth account. The trust badge reads "data", not
+ * "account", which stays true: the badge talks about what the visitor controls,
+ * and account deletion is a real, irreversible step behind a confirm dialog.
  *
- * This test keeps the two in step: if account deletion ever becomes automatic,
- * the route stops saying "request only" and the badge may say more.
+ * This test keeps the two in step: the account route must really delete, and
+ * the data route must really wipe.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
@@ -27,19 +27,21 @@ describe("deletion claims", () => {
     }
   });
 
-  it("keeps the account route honest about what it does", () => {
+  it("makes the account route actually delete, not just record a request", () => {
     const route = read("app/api/account/delete/route.ts");
-    const automatic = /adminAuth\.deleteUser|deleteUser\(/.test(route);
-    if (!automatic) {
-      expect(route).toContain("طلب الحذف فقط");
-    }
+    expect(route).toContain("deleteAccountFully");
+    expect(route).not.toContain("طلب الحذف فقط");
+    const executor = read("src/lib/account/delete-account.ts");
+    expect(executor).toContain("adminAuth.deleteUser");
   });
 
   it("still deletes saved data for real", () => {
-    // The badge leans on this: if /api/user/delete ever stops deleting, the
+    // The badge leans on this: if the shared wipe ever stops deleting, the
     // badge becomes a lie in the other direction.
     const route = read("app/api/user/delete/route.ts");
-    expect(route).toMatch(/USER_FIELD_COLLECTIONS|USER_DOC_COLLECTIONS/);
-    expect(route).toMatch(/\.delete\(\)|batch|commit/);
+    expect(route).toContain("deleteUserData");
+    const executor = read("src/lib/account/delete-account.ts");
+    expect(executor).toMatch(/USER_FIELD_COLLECTIONS|USER_DOC_COLLECTIONS/);
+    expect(executor).toMatch(/\.delete\(\)|recursiveDelete/);
   });
 });
