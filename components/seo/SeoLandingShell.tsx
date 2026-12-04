@@ -178,6 +178,9 @@ export function SeoLandingShell({
                 </Link>
               </li>
               <li>
+                <Link href="/free-tools" className="hover:text-zinc-300">
+                  الأدوات المجانية
+                </Link>
               </li>
               <li>
                 <Link href="/templates" className="hover:text-zinc-300">
@@ -195,6 +198,9 @@ export function SeoLandingShell({
                 </Link>
               </li>
               <li>
+                <Link href="/changelog" className="hover:text-zinc-300">
+                  سجل التحديثات
+                </Link>
               </li>
               <li>
                 <Link href="/ai-experts" className="hover:text-zinc-300">
@@ -202,6 +208,9 @@ export function SeoLandingShell({
                 </Link>
               </li>
               <li>
+                <Link href="/status" className="hover:text-zinc-300">
+                  حالة النظام
+                </Link>
               </li>
             </ul>
           </div>
