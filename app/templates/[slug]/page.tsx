@@ -11,6 +11,7 @@ import { howToSchema, breadcrumbSchema } from "@/src/lib/seo/schema";
 import { Clock, Award, FileText, Download, ArrowLeft } from "lucide-react";
 import { sanitizeJsonLd } from "@/src/lib/security/safe-json-ld";
 import { SITE_URL } from "@/src/lib/site";
+import { XLSX_TEMPLATE_SLUGS } from "@/src/lib/templates/xlsx";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -91,7 +92,9 @@ export default async function TemplatePage({ params }: PageProps) {
             <div className="text-xs text-zinc-400">المخرج المقترح</div>
             <div className="text-lg font-semibold text-white">{t.format.toUpperCase()}</div>
             <div className="text-[11px] text-zinc-500 mt-1">
-              {t.format === 'docx' || t.format === 'notion' ? 'هيكل جاهز للتعبئة' : 'لا يوجد ملف للتنزيل بعد'}
+              {t.format === 'docx' || t.format === 'notion' || (t.format === 'xlsx' && XLSX_TEMPLATE_SLUGS.includes(slug))
+                ? 'هيكل جاهز للتعبئة'
+                : 'لا يوجد ملف للتنزيل بعد'}
             </div>
           </div>
           <div className="rounded-xl bg-white/[0.03] border border-white/10 p-4">
@@ -143,7 +146,9 @@ export default async function TemplatePage({ params }: PageProps) {
               ? ' ويمكنك تنزيل الهيكل كملف Word جاهز للتعبئة: كل قسم بعنوانه ووصف ما يحتويه وأسطر فارغة تكتب فيها.'
               : t.format === 'notion'
                 ? ' ويمكنك تنزيل الهيكل كملف Markdown تستورده إلى Notion كصفحات بعناوينها ومهامها.'
-                : ` الملف الجاهز للتنزيل بصيغة ${t.format.toUpperCase()} غير متاح بعد.`}
+                : t.format === 'xlsx' && XLSX_TEMPLATE_SLUGS.includes(slug)
+                  ? ' ويمكنك تنزيل النموذج كملف Excel بمعادلات جاهزة: عدّل الافتراضات الملوّنة فيتحدّث النموذج كله.'
+                  : ` الملف الجاهز للتنزيل بصيغة ${t.format.toUpperCase()} غير متاح بعد.`}
             {' '}وسجّل الدخول لتستخدم مساعد {t.agentSlug} في تخصيصه لشركتك.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
@@ -154,13 +159,19 @@ export default async function TemplatePage({ params }: PageProps) {
               ابدأ الآن
               <ArrowLeft className="w-4 h-4" />
             </Link>
-            {(t.format === 'docx' || t.format === 'notion') && (
+            {(t.format === 'docx' ||
+              t.format === 'notion' ||
+              (t.format === 'xlsx' && XLSX_TEMPLATE_SLUGS.includes(slug))) && (
               <a
                 href={`/api/templates/${slug}/download`}
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-white/15 text-white font-medium hover:bg-white/5 transition"
               >
                 <Download className="w-4 h-4" />
-                {t.format === 'docx' ? 'نزّل الهيكل (Word)' : 'نزّل الهيكل (Markdown)'}
+                {t.format === 'docx'
+                  ? 'نزّل الهيكل (Word)'
+                  : t.format === 'notion'
+                    ? 'نزّل الهيكل (Markdown)'
+                    : 'نزّل النموذج (Excel)'}
               </a>
             )}
           </div>
