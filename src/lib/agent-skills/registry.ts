@@ -84,7 +84,9 @@ export type AgentName =
   | 'customer_discovery'
   | 'customer_discovery_script'
   | 'weekly_planner'
-  | 'weekly_reviewer';
+  | 'weekly_reviewer'
+  | 'procurement_advisor'
+  | 'arabic_copy_reviewer';
 
 /** قائمة منتقاة لكلّ وكيل: أهمّ 3-5 مهارات تُحقن في system prompt. */
 export const AGENT_SKILL_REGISTRY: Record<AgentName, string[]> = {
@@ -543,6 +545,16 @@ export const AGENT_SKILL_REGISTRY: Record<AgentName, string[]> = {
     'c-level-advisor/company-os/SKILL.md',
     'c-level-advisor/chief-of-staff/SKILL.md',
     'c-level-advisor/executive-mentor/skills/postmortem/SKILL.md',
+  ],
+  procurement_advisor: [
+    'kalmeron-seeds/coo-egypt/SKILL.md',
+    'c-level-advisor/coo-advisor/SKILL.md',
+    'business-growth-skills/revenue-operations/SKILL.md',
+  ],
+  arabic_copy_reviewer: [
+    'kalmeron-seeds/marketing-egypt/SKILL.md',
+    'kalmeron-seeds/cmo-egypt/SKILL.md',
+    'product-skills/landing-page-generator/SKILL.md',
   ],
 };
 
