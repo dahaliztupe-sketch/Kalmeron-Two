@@ -23,6 +23,12 @@ export function Footer() {
             <FLink href="/chat">مستشار كلميرون</FLink>
             <FLink href="/ideas/analyze">تحليل الفكرة</FLink>
           </FooterCol>
+          <FooterCol heading="أدوات مجانية">
+            <FLink href="/free-tools">الأدوات المجانية</FLink>
+            <FLink href="/free-tools/cash-runway">حاسبة السيولة</FLink>
+            <FLink href="/free-tools/equity-dilution">حاسبة تخفيف الملكية</FLink>
+            <FLink href="/templates">القوالب</FLink>
+          </FooterCol>
           <FooterCol heading="قانوني">
             <FLink href="/privacy">سياسة الخصوصية</FLink>
             <FLink href="/terms">شروط الاستخدام</FLink>
