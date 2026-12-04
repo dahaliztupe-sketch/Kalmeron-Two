@@ -139,15 +139,21 @@
    deployment exists.
 3. Wait two minutes and check `/api/version` again. Cache-bypass with a query
    string; the CDN otherwise answers for the old build.
-4. If the commit does not change, stop triggering. Repeated triggers only queue
-   more jobs. The remaining causes are outside the repository:
+4. If the commit does not change, read the deployment failure notification
+   before theorising. Vercel emails the account owner the build's own error, and
+   that email has the cause in one line. A configuration error in `vercel.json`
+   fails the whole deployment: on a Hobby account, a cron expression that runs
+   more often than daily does exactly that, and every later merge inherits the
+   failure.
+5. Otherwise, stop triggering. Repeated triggers only queue more jobs. The
+   remaining causes are outside the repository:
    - deployments paused by an account usage or spend limit (Vercel, Settings,
      Usage),
    - a build queue stuck behind a deployment that never finishes (Vercel,
      Deployments, newest entries and their logs),
    - the project's Git integration disconnected, so the hook has no new commit
      to build.
-5. Nothing in the repo can diagnose those. They need the Vercel dashboard or a
+6. Nothing in the repo can diagnose those. They need the Vercel dashboard or a
    Vercel token with read access.
 
 While a release is stuck, keep merging to main. Every merge is a commit, CI
