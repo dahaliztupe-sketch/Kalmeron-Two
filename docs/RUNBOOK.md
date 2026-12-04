@@ -126,6 +126,35 @@
 
 ---
 
+## 6b. Scenario: a release does not reach production
+
+**Symptom:** main has the change, CI is green, and the site behaves as before.
+
+1. Ask the deployment what it is: `curl -s https://kalmeron-two.vercel.app/api/version`.
+   It returns the commit, branch, environment and deployment id of the build
+   that answered. If `commit` is not the commit you expected, the release did
+   not land; stop looking at the code.
+2. Trigger the deploy hook once: `curl -X POST "$(cat ~/.kalmeron/deploy-hook)"`.
+   A 201 with a queued job id means the request was accepted. It does not mean a
+   deployment exists.
+3. Wait two minutes and check `/api/version` again. Cache-bypass with a query
+   string; the CDN otherwise answers for the old build.
+4. If the commit does not change, stop triggering. Repeated triggers only queue
+   more jobs. The remaining causes are outside the repository:
+   - deployments paused by an account usage or spend limit (Vercel, Settings,
+     Usage),
+   - a build queue stuck behind a deployment that never finishes (Vercel,
+     Deployments, newest entries and their logs),
+   - the project's Git integration disconnected, so the hook has no new commit
+     to build.
+5. Nothing in the repo can diagnose those. They need the Vercel dashboard or a
+   Vercel token with read access.
+
+While a release is stuck, keep merging to main. Every merge is a commit, CI
+still runs, and the backlog deploys together once the block clears.
+
+---
+
 ## 7. Standard postmortem template
 
 ```
