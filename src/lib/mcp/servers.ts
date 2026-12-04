@@ -22,7 +22,16 @@ export interface McpServerConfig {
   tokenEnv: string;
   /** Agent slugs allowed to open a session with this server. */
   agents: string[];
+  /**
+   * Which of the server's tools an agent may see or call. Read-only by name:
+   * a token scope is the second lock, this is the first, so a write tool is
+   * never offered to a model even if the token would allow it.
+   */
+  allowTool: (toolName: string) => boolean;
 }
+
+/** get_*, list_* and search_* only. Everything else on a vendor server can write. */
+export const READ_ONLY_TOOL = (name: string): boolean => /^(get|list|search)_/.test(name);
 
 export const MCP_SERVERS: Record<string, McpServerConfig> = {
   "github-mcp": {
@@ -30,6 +39,7 @@ export const MCP_SERVERS: Record<string, McpServerConfig> = {
     url: "https://api.githubcopilot.com/mcp/",
     tokenEnv: "GITHUB_MCP_TOKEN",
     agents: ["cto_agent"],
+    allowTool: READ_ONLY_TOOL,
   },
 };
 

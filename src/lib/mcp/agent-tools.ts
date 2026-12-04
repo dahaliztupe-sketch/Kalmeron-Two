@@ -56,6 +56,7 @@ export async function agentTools(
     try {
       const listed: McpTool[] = await makeClient(server.id).listTools();
       for (const tool of listed) {
+        if (!server.allowTool(tool.name)) continue;
         tools.push({
           name: `${server.id}__${tool.name}`,
           description: tool.description ?? tool.name,
@@ -93,6 +94,10 @@ export async function callAgentTool(
 
   if (!MCP_SERVERS[serverId]?.agents.includes(agent)) {
     throw new Error(`${agent} may not call ${serverId}`);
+  }
+
+  if (!MCP_SERVERS[serverId]!.allowTool(serverTool)) {
+    throw new Error(`${serverTool} is not a read-only tool on ${serverId}`);
   }
 
   const result = await makeClient(serverId).callTool(serverTool, args);
