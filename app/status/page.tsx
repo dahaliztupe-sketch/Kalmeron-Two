@@ -47,7 +47,18 @@ async function loadSummary(): Promise<ProbeSummary | null> {
  * visitors "no measurement yet" even though /api/health answers in under a
  * second — a status page that refuses to look is worse than no status page.
  */
+/**
+ * The live check is cached for a minute. Without it every visitor to a public
+ * page triggers a full health run (Firestore read plus sidecar pings), which
+ * costs a second of latency per view and turns the status page into load on
+ * the thing it is measuring.
+ */
+const LIVE_TTL_MS = 60_000;
+let liveCache: { at: number; value: ProbeSummary | null } | null = null;
+
 async function liveSummary(): Promise<ProbeSummary | null> {
+  const now = Date.now();
+  if (liveCache && now - liveCache.at < LIVE_TTL_MS) return liveCache.value;
   try {
     const raw = process.env.NEXT_PUBLIC_APP_URL || process.env.VERCEL_URL;
     if (!raw) return null;
@@ -67,16 +78,44 @@ async function liveSummary(): Promise<ProbeSummary | null> {
     };
     const status: ProbeSummary['status'] =
       body.status === 'healthy' ? 'ok' : body.status === 'degraded' ? 'degraded' : 'down';
-    return {
+    const value: ProbeSummary = {
       status,
       checks: body.checks ?? {},
       live: true,
       liveAt: body.timestamp,
     };
+    liveCache = { at: now, value };
+    return value;
   } catch {
+    liveCache = { at: now, value: null };
     return null;
   }
 }
+
+/**
+ * Group the checks by what a visitor actually cares about. Nineteen flat rows
+ * made the page read as a wall of internal module names; nothing is hidden —
+ * a key that fits no group falls through to "أخرى".
+ */
+const CHECK_GROUPS: { title: string; note?: string; keys: string[] }[] = [
+  {
+    title: 'الخدمات الأساسية',
+    keys: ['firestore', 'firebaseAdmin', 'llmProviders', 'cron'],
+  },
+  {
+    title: 'المدفوعات والمراسلة',
+    keys: ['stripe', 'fawry', 'email', 'whatsapp', 'telegram'],
+  },
+  {
+    title: 'المحرّكات المساعدة',
+    keys: ['pdfWorker', 'egyptCalc', 'llmJudge', 'embeddingsWorker'],
+  },
+  {
+    title: 'وحدات داخلية',
+    note: 'وحدات تعمل داخل التطبيق نفسه، ولا يوجد لها فحص مستقل. حالتها هنا تعني أن أحدًا لم يقسها، لا أنها معطّلة.',
+    keys: ['learningLoop', 'virtualMeeting', 'launchpad', 'expertFactory', 'virtualOffice', 'knowledgeGraph'],
+  },
+];
 
 function pillColor(state: string): string {
   if (state === 'ok' || state === 'connected' || state === 'operational') return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
@@ -145,6 +184,19 @@ export default async function StatusPage() {
   const measured = summary !== null;
   const overall: 'ok' | 'degraded' | 'down' | 'unknown' = summary?.status ?? 'unknown';
   const checks = summary?.checks ?? {};
+  const groupedChecks = (() => {
+    const entries = Object.entries(checks) as [string, unknown][];
+    const used = new Set<string>();
+    const groups = CHECK_GROUPS.map((g) => {
+      const mine = entries.filter(([k]) => g.keys.includes(k));
+      mine.forEach(([k]) => used.add(k));
+      return { title: g.title, note: g.note, entries: mine };
+    });
+    const rest = entries.filter(([k]) => !used.has(k));
+    if (rest.length > 0) groups.push({ title: 'أخرى', note: undefined, entries: rest });
+    return groups.filter((g) => g.entries.length > 0);
+  })();
+
   const updated = summary?.updatedAt?.toMillis?.()
     ? new Date(summary.updatedAt.toMillis!()).toLocaleString('ar-EG')
     : summary?.live && summary.liveAt
@@ -172,20 +224,25 @@ export default async function StatusPage() {
           )}
         </div>
 
-        <h2 className="text-xl font-semibold mb-4">الخدمات</h2>
-        <div className="grid sm:grid-cols-2 gap-3">
-          {Object.entries(checks).length === 0 && (
-            <div className="text-neutral-400 text-sm col-span-full">
-              لم يصل أي قياس بعد، وتعذّر الفحص المباشر الآن. تعيد الصفحة المحاولة عند كل فتح.
+        {Object.entries(checks).length === 0 && (
+          <div className="text-neutral-400 text-sm">
+            لم يصل أي قياس بعد، وتعذّر الفحص المباشر الآن. تعيد الصفحة المحاولة عند كل فتح.
+          </div>
+        )}
+        {groupedChecks.map((group) => (
+          <section key={group.title} className="mb-8">
+            <h2 className="text-xl font-semibold mb-2">{group.title}</h2>
+            {group.note && <p className="text-xs text-neutral-400 mb-3 leading-6">{group.note}</p>}
+            <div className="grid sm:grid-cols-2 gap-3">
+              {group.entries.map(([k, v]) => (
+                <div key={k} className={`rounded-xl border p-4 flex items-center justify-between ${pillColor(String(v))}`}>
+                  <span className="font-medium">{labelAr(k)}</span>
+                  <span className="text-xs tracking-wider opacity-80">{stateAr(String(v))}</span>
+                </div>
+              ))}
             </div>
-          )}
-          {Object.entries(checks).map(([k, v]) => (
-            <div key={k} className={`rounded-xl border p-4 flex items-center justify-between ${pillColor(String(v))}`}>
-              <span className="font-medium">{labelAr(k)}</span>
-              <span className="text-xs tracking-wider opacity-80">{stateAr(String(v))}</span>
-            </div>
-          ))}
-        </div>
+          </section>
+        ))}
 
         <LiveWorkers />
 
