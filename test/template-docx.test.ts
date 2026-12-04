@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { TEMPLATES } from "@/src/lib/seo/templates";
 import { templateDocBuffer, templateFileName } from "@/src/lib/templates/docx";
 import { buildTemplateMarkdown, templateMarkdownFileName } from "@/src/lib/templates/markdown";
+import { buildFinancialModelXlsx, XLSX_TEMPLATE_SLUGS } from "@/src/lib/templates/xlsx";
 
 /**
  * The template pages promised a Word deliverable and shipped none. These tests
@@ -79,5 +80,35 @@ describe("Notion templates as Markdown", () => {
 
   it("names the Markdown file after the template", () => {
     expect(templateMarkdownFileName(notion[0])).toBe(`${notion[0].slug}.md`);
+  });
+});
+
+describe("financial model spreadsheet", () => {
+  it("builds a real xlsx and every month after the first is a formula", async () => {
+    const ExcelJS = (await import("exceljs")).default;
+    const buffer = await buildFinancialModelXlsx();
+    expect(buffer.subarray(0, 2).toString("latin1")).toBe("PK");
+
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buffer as unknown as ArrayBuffer);
+    const ws = wb.getWorksheet("النموذج");
+    expect(ws, "sheet missing").toBeTruthy();
+
+    const formulaOf = (addr: string): string => {
+      const v = ws!.getCell(addr).value as { formula?: string } | null;
+      return v && typeof v === "object" && "formula" in v ? String(v.formula) : "";
+    };
+
+    // Month 1 pulls from the assumptions, later months chain off the previous one.
+    expect(formulaOf("B12")).toContain("$B$5");
+    expect(formulaOf("C12")).toContain("$B$6");
+    expect(formulaOf("S12")).toContain("R12");
+    expect(formulaOf("B13")).toContain("$B$4");
+    expect(formulaOf("S17")).toContain("R17");
+    expect(formulaOf("B19")).toContain("$B$9");
+
+    // Break-even is derived, not typed in.
+    const breakEven = ws!.getCell("B19").value as { formula?: string };
+    expect(breakEven.formula).toBeTruthy();
   });
 });

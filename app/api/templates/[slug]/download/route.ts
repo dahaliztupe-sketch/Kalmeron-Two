@@ -10,8 +10,12 @@ import { NextResponse } from 'next/server';
 import { TEMPLATES } from '@/src/lib/seo/templates';
 import { templateDocBuffer, templateFileName } from '@/src/lib/templates/docx';
 import { buildTemplateMarkdown, templateMarkdownFileName } from '@/src/lib/templates/markdown';
+import { buildFinancialModelXlsx, xlsxFileName, XLSX_TEMPLATE_SLUGS } from '@/src/lib/templates/xlsx';
 
 export const runtime = 'nodejs';
+
+const XLSX_MIME =
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 const DOCX_MIME =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -33,6 +37,18 @@ export async function GET(
       headers: {
         'Content-Type': 'text/markdown; charset=utf-8',
         'Content-Disposition': `attachment; filename="${templateMarkdownFileName(template)}"`,
+        'Cache-Control': 'public, max-age=86400, immutable',
+      },
+    });
+  }
+
+  if (template.format === 'xlsx' && XLSX_TEMPLATE_SLUGS.includes(template.slug)) {
+    const buffer = await buildFinancialModelXlsx();
+    return new Response(new Uint8Array(buffer), {
+      headers: {
+        'Content-Type': XLSX_MIME,
+        'Content-Disposition': `attachment; filename="${xlsxFileName(template.slug)}"`,
+        'Content-Length': String(buffer.byteLength),
         'Cache-Control': 'public, max-age=86400, immutable',
       },
     });

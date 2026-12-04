@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { TEMPLATES } from "@/src/lib/seo/templates";
+import { XLSX_TEMPLATE_SLUGS } from "@/src/lib/templates/xlsx";
 import { SeoLandingShell } from "@/components/seo/SeoLandingShell";
 import { FileText, Clock, Award, Download } from "lucide-react";
 
@@ -41,12 +42,15 @@ export default function TemplatesIndexPage() {
 
   const docxCount = TEMPLATES.filter((t) => t.format === 'docx').length;
   const notionCount = TEMPLATES.filter((t) => t.format === 'notion').length;
+  const xlsxCount = TEMPLATES.filter(
+    (t) => t.format === 'xlsx' && XLSX_TEMPLATE_SLUGS.includes(t.slug),
+  ).length;
 
   return (
     <SeoLandingShell
       eyebrow={`${TEMPLATES.length} قالب احترافي`}
       title="مكتبة القوالب"
-      description={`قوالب مكتوبة بالعربية. ${docxCount} منها تُنزَّل كملف Word، و${notionCount} كملف Markdown جاهز للاستيراد إلى Notion، والباقي مخرَجه نص عربي تنسخه إلى أداتك. كل قالب يحتاج مراجعة قبل الاستخدام.`}
+      description={`قوالب مكتوبة بالعربية. ${docxCount} منها تُنزَّل كملف Word، و${notionCount} كملف Markdown جاهز للاستيراد إلى Notion، و${xlsxCount} كملف Excel بمعادلات جاهزة، والباقي مخرَجه نص عربي تنسخه إلى أداتك. كل قالب يحتاج مراجعة قبل الاستخدام.`}
       breadcrumbs={[{ label: "القوالب" }]}
     >
       {Object.entries(grouped).map(([cat, items]) => (
@@ -80,13 +84,19 @@ export default function TemplatesIndexPage() {
                   </span>
                 </div>
               </Link>
-              {(t.format === 'docx' || t.format === 'notion') && (
+              {(t.format === 'docx' ||
+                t.format === 'notion' ||
+                (t.format === 'xlsx' && XLSX_TEMPLATE_SLUGS.includes(t.slug))) && (
                 <a
                   href={`/api/templates/${t.slug}/download`}
                   className="mt-2 inline-flex items-center gap-1 text-xs text-cyan-300 hover:text-cyan-200"
                 >
                   <Download className="w-3 h-3" />{' '}
-                  {t.format === 'docx' ? 'نزّل الهيكل (Word)' : 'نزّل الهيكل (Markdown)'}
+                  {t.format === 'docx'
+                    ? 'نزّل الهيكل (Word)'
+                    : t.format === 'notion'
+                      ? 'نزّل الهيكل (Markdown)'
+                      : 'نزّل النموذج (Excel)'}
                 </a>
               )}
               </div>
