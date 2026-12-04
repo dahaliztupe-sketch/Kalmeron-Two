@@ -220,7 +220,7 @@ export default function DepartmentsPage() {
               >
                 {[
                   { label: "الأقسام", value: String(departments.length), icon: Building2 },
-                  { label: "وكلاء داخل الأقسام", value: String(agentsInDepartments), icon: MessageSquareText },
+                  { label: "مساعدون أذكياء داخل الأقسام", value: String(agentsInDepartments), icon: MessageSquareText },
                   { label: "أدوار قيادية", value: String(executiveCount), icon: Network },
                 ].map((stat) => {
                   const Icon = stat.icon;
@@ -263,7 +263,7 @@ export default function DepartmentsPage() {
                             <Icon className="w-5 h-5 text-white" />
                           </div>
                           <span className="text-[10px] font-semibold text-text-secondary bg-white/[0.05] border border-white/[0.08] px-2 py-0.5 rounded-full">
-                            {dept.agentCount > 0 ? `${dept.agentCount} وكلاء` : "قيد التجهيز"}
+                            {dept.agentCount > 0 ? `${dept.agentCount} مساعدون أذكياء` : "قيد التجهيز"}
                           </span>
                         </div>
 

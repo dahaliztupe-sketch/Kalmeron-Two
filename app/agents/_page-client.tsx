@@ -324,7 +324,7 @@ export default function AgentsPage() {
                 «تحقّق من فكرتك»، ومخرجاته مسودات غير مراجعة بشرياً.
               </p>
               <p className="text-[11px] text-neutral-500 mt-2 max-w-2xl leading-relaxed">
-                الأدوار المعلَّمة بـ«متاح الآن» لها وكيل حقيقي مسجّل في المنصة ويمكن فتح محادثة معه.
+                الأدوار المعلَّمة بـ«متاح الآن» لها مساعد ذكي حقيقي مسجّل في المنصة ويمكن فتح محادثة معه.
                 الأدوار بدون العلامة مخطَّطة ولم تُبنَ بعد — لا نضع العلامة على دور غير موجود.
               </p>
             </div>
@@ -533,7 +533,7 @@ export default function AgentsPage() {
                           {isAgentAvailable(agent.id) && (
                             <span
                               className="shrink-0 flex items-center gap-1 text-[9px] font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-1.5 py-0.5 rounded-full"
-                              title="وكيل حقيقي في السجل، تقدر تفتح محادثة معه الآن"
+                              title="مساعد ذكي حقيقي في السجل، تقدر تفتح محادثة معه الآن"
                             >
                               <span className="w-1 h-1 rounded-full bg-emerald-400" />
                               متاح الآن
