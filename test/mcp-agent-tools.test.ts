@@ -84,4 +84,21 @@ describe("agent tools", () => {
     expect(result).toEqual({ text: "done", isError: false });
     expect(client.callTool).toHaveBeenCalledWith("list_issues", { owner: "x" });
   });
+
+  it("never offers or runs a write tool", async () => {
+    const client = fakeClient({
+      listTools: vi.fn(async () => [
+        { name: "list_issues" },
+        { name: "create_pull_request" },
+        { name: "add_issue_comment" },
+        { name: "search_code" },
+      ]),
+    });
+    const { tools } = await agentTools("cto_agent", WITH_TOKEN, () => client);
+    expect(tools.map((t) => t.serverTool)).toEqual(["list_issues", "search_code"]);
+    await expect(
+      callAgentTool("cto_agent", "github-mcp__create_pull_request", {}, WITH_TOKEN, () => client),
+    ).rejects.toThrow(/read-only/);
+    expect(client.callTool).not.toHaveBeenCalled();
+  });
 });
