@@ -83,7 +83,6 @@ export type AgentName =
   | 'cofounder_coach'
   | 'customer_discovery'
   | 'customer_discovery_script'
-  | 'okr_agent'
   | 'weekly_planner'
   | 'weekly_reviewer';
 
@@ -534,12 +533,6 @@ export const AGENT_SKILL_REGISTRY: Record<AgentName, string[]> = {
   customer_discovery_script: [
     'product-skills/product-discovery/SKILL.md',
     'product-skills/ux-researcher-designer/SKILL.md',
-  ],
-  okr_agent: [
-    'c-level-advisor/coo-advisor/SKILL.md',
-    'c-level-advisor/company-os/SKILL.md',
-    'c-level-advisor/strategic-alignment/SKILL.md',
-    'pro-workflow/SKILL.md',
   ],
   weekly_planner: [
     'c-level-advisor/company-os/SKILL.md',
