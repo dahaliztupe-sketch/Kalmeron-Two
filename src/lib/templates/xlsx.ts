@@ -12,6 +12,7 @@
  */
 import ExcelJS from 'exceljs';
 import { BRAND } from '@/src/lib/brand';
+import { buildCapTableXlsx } from '@/src/lib/templates/xlsx-captable';
 
 const MONTHS = 18;
 
@@ -149,8 +150,14 @@ export async function buildFinancialModelXlsx(): Promise<Buffer> {
   return Buffer.from(buffer);
 }
 
+/** One builder per template slug. A slug absent here has no file yet. */
+export const XLSX_BUILDERS: Readonly<Record<string, () => Promise<Buffer>>> = {
+  'financial-model-saas': buildFinancialModelXlsx,
+  'cap-table': buildCapTableXlsx,
+};
+
 /** Templates that get a real spreadsheet today. */
-export const XLSX_TEMPLATE_SLUGS: readonly string[] = ['financial-model-saas'];
+export const XLSX_TEMPLATE_SLUGS: readonly string[] = Object.keys(XLSX_BUILDERS);
 
 export function xlsxFileName(slug: string): string {
   return `${slug}.xlsx`;
