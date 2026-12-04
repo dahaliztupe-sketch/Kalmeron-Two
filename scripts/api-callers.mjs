@@ -117,6 +117,7 @@ const INTENTIONAL = {
     "kept for the billing screen, which stays off until real prices exist (needs-human item 2)",
   "/api/billing/usage/events":
     "kept for the billing screen, which stays off until real prices exist (needs-human item 2)",
+  "/api/version": "deployment identity for checking which build is live; called by hand, never by the app",
   "/api/actions/request":
     "duplicate HTTP entry to requestAction: in-repo agents call the registry in process, this stays for an external integration holding an API key",
 };
