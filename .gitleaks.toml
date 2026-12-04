@@ -43,11 +43,15 @@ regexes = [
 paths = [
   # All user-uploaded reference material — never shipped, never executed.
   '''attached_assets/.*''',
-  # Audit / threat-model docs that document the public Firebase key.
+  # Audit / threat-model docs that document the public Firebase key. The two
+  # without an archive/ prefix were moved out of docs/archive at some point,
+  # which silently stopped the allowlist from matching them.
   '''docs/archive/PROJECT_ASSESSMENT_AND_HUMAN_TASKS\.md''',
+  '''docs/PROJECT_ASSESSMENT_AND_HUMAN_TASKS\.md''',
   '''docs/SECRETS_ROTATION\.md''',
   '''docs/archive/AUDIT_SWEEP_FINAL_REPORT\.md''',
   '''docs/archive/INVESTOR_READINESS_AUDIT_2026_04_25\.md''',
+  '''docs/INVESTOR_READINESS_AUDIT_2026_04_25\.md''',
   # CHANGELOG entries that reference the rotation history.
   '''CHANGELOG\.md''',
   # Historical files (removed from HEAD) that contain only the public
@@ -55,4 +59,7 @@ paths = [
   # history, so allowlist their paths.
   '''docs/HEDGING_PLAN\.md''',
   '''firebase-applet-config\.json''',
+  # Replit config, removed from HEAD: history still holds the public Firebase
+  # web config block. Not part of the deployed app.
+  '''\.replit''',
 ]
