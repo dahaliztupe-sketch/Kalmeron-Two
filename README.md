@@ -55,11 +55,11 @@
 
 ## 🌍 English
 
-**Kalmeron** is an early-stage AI operations hub purpose-built for Arabic-speaking founders. Instead of paying thousands per month for separate advisors, you get **60 AI agent definitions** in the registry, 53 of them with their own prompt folder (the number is what the code contains; quality per agent is not independently evaluated) — in fluent Modern Standard Arabic and Egyptian dialect, 24/7.
+**Kalmeron** is an early-stage AI operations hub purpose-built for Arabic-speaking founders. Instead of paying thousands per month for separate advisors, you get **62 AI agent definitions** in the registry, 55 of them with their own prompt folder (the number is what the code contains; quality per agent is not independently evaluated) — in fluent Modern Standard Arabic and Egyptian dialect, 24/7.
 
 ### Core Features
 
-- **60 specialized AI agent definitions** — finance, legal, marketing, product, ops, market research, and strategy
+- **62 specialized AI agent definitions** — finance, legal, marketing, product, ops, market research, and strategy
 - **Arabic-first design** — full RTL, IBM Plex Sans Arabic, optical refinements for Arabic typography
 - **Egyptian legal corpus** — searchable database of laws, rulings, and contract templates
 - **Egypt Calc** — income tax, VAT, and social insurance calculator tuned for Egyptian law
@@ -211,7 +211,7 @@ node scripts/check-audit.mjs audit-report.json  # npm audit gate
 │   ├── llm-judge/          # LLM output quality evaluation
 │   └── embeddings-worker/  # Multilingual embedding service
 ├── src/
-│   ├── ai/agents/          # 60 specialized AI agent definitions
+│   ├── ai/agents/          # 62 specialized AI agent definitions
 │   ├── lib/                # Core domain logic & utilities
 │   └── components/         # Domain-specific components
 ├── public/brand/           # Logo SVGs, favicons, OG images
