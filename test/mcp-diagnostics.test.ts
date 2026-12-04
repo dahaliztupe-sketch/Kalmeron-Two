@@ -7,7 +7,7 @@
  * write tool cannot make it call one.
  */
 import { describe, it, expect, vi } from "vitest";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { runMcpDiagnostics } from "@/src/lib/mcp/diagnostics";
 import type { McpClient } from "@/src/lib/mcp/client";
@@ -72,13 +72,16 @@ describe("mcp diagnostics", () => {
 
   it("is not linked from any page", () => {
     const offenders: string[] = [];
+    // readdirSync with withFileTypes: one directory listing instead of stat-then-read,
+    // which CodeQL flags as a file-system race (alert #1049). A test does not race,
+    // but the check is right that the pattern is unsafe by construction.
     const walk = (dir: string) => {
-      for (const entry of readdirSync(dir)) {
-        const full = path.join(dir, entry);
-        if (statSync(full).isDirectory()) {
-          if (entry === "node_modules" || entry.startsWith(".")) continue;
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
           walk(full);
-        } else if (/\.(tsx|ts)$/.test(entry) && !full.includes("api/diagnostics")) {
+        } else if (entry.isFile() && /\.(tsx|ts)$/.test(entry.name) && !full.includes("api/diagnostics")) {
           if (readFileSync(full, "utf8").includes("/api/diagnostics/mcp")) offenders.push(full);
         }
       }
