@@ -53,6 +53,21 @@ export default function TemplatesIndexPage() {
       description={`قوالب مكتوبة بالعربية. ${docxCount} منها تُنزَّل كملف Word، و${notionCount} كملف Markdown جاهز للاستيراد إلى Notion، و${xlsxCount} كملف Excel بمعادلات جاهزة، والباقي مخرَجه نص عربي تنسخه إلى أداتك. كل قالب يحتاج مراجعة قبل الاستخدام.`}
       breadcrumbs={[{ label: "القوالب" }]}
     >
+      <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 mb-10 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div className="text-white font-semibold mb-1">قبل أن تنزّل أي قالب</div>
+          <div className="text-sm text-zinc-400">
+            حاسبة السيولة مجانية وبدون تسجيل: ثلاثة أرقام، وتعرف كم شهرًا يبقى رصيدك.
+          </div>
+        </div>
+        <Link
+          href="/free-tools/cash-runway"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-white/15 text-white text-sm font-medium hover:bg-white/5 transition"
+        >
+          افتح الحاسبة
+        </Link>
+      </div>
+
       {Object.entries(grouped).map(([cat, items]) => (
         <section key={cat} className="mb-12">
           <h2 className="text-2xl font-bold text-white mb-6">{CATEGORY_AR[cat] || cat}</h2>

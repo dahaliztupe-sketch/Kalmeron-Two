@@ -177,6 +177,22 @@ export default async function TemplatePage({ params }: PageProps) {
           </div>
         </div>
 
+        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 mb-12 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div className="text-white font-semibold mb-1">جرّب أداة مجانية بدون تسجيل</div>
+            <div className="text-sm text-zinc-400">
+              حاسبة السيولة: ثلاثة أرقام تُدخلها في المتصفح، وتعرف كم شهرًا يبقى رصيدك. لا حساب ولا بريد.
+            </div>
+          </div>
+          <Link
+            href="/free-tools/cash-runway"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-white/15 text-white text-sm font-medium hover:bg-white/5 transition"
+          >
+            افتح الحاسبة
+            <ArrowLeft className="w-4 h-4" />
+          </Link>
+        </div>
+
         {related.length > 0 && (
           <section>
             <h2 className="text-2xl font-bold text-white mb-6">قوالب ذات صلة</h2>

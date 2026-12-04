@@ -189,3 +189,12 @@ describe("KPI dashboard spreadsheet", () => {
     expect(formulaOf("B17")).toContain("$B$7"); // ratio against CAC
   });
 });
+
+describe("template pages point at the free tool", () => {
+  it("both the index and every template page link to the signed-out calculator", () => {
+    for (const file of ["app/templates/page.tsx", "app/templates/[slug]/page.tsx"]) {
+      const src = fs.readFileSync(file, "utf-8");
+      expect(src, `${file} does not link the free tool`).toContain("/free-tools/cash-runway");
+    }
+  });
+});
