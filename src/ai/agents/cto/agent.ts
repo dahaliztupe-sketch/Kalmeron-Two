@@ -1,4 +1,5 @@
-import { generateText } from 'ai';
+import { generateText, stepCountIs } from 'ai';
+import { safeMcpTools } from '@/src/lib/mcp/ai-sdk';
 import { MODELS } from '@/src/lib/gemini';
 import { CTO_SYSTEM_PROMPT } from './prompt';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
@@ -25,9 +26,17 @@ export async function ctoAgentAction(input: CTOInput): Promise<string> {
         ? `${CTO_SYSTEM_PROMPT}\n\n${learnedAddon}`
         : CTO_SYSTEM_PROMPT;
 
+      // GitHub is the one MCP server wired for this agent. When its token is
+      // missing the list is empty and the answer is written from the prompt
+      // alone, exactly as before this existed.
+      const { tools } = await safeMcpTools('cto_agent');
+      const toolNote = Object.keys(tools).length
+        ? `\n\nلديك أدوات GitHub حقيقية (بادئة github-mcp__) تقرأ بها المستودعات والـissues والـPRs. استخدمها بدل التخمين، واذكر ما لم تستطع قراءته بدل افتراضه.`
+        : '';
+
       const { text } = await generateText({
         model: MODELS.FLASH,
-        system: systemPrompt,
+        system: `${systemPrompt}${toolNote}`,
         prompt: `Stack الحالي: ${input.currentTechStack || 'غير محدد'}
 حجم الفريق التقني: ${input.teamSize || 'غير محدد'}
 مرحلة المنتج: ${input.stage || 'غير محددة'}
@@ -40,6 +49,7 @@ export async function ctoAgentAction(input: CTOInput): Promise<string> {
 3. المقايضات (Trade-offs) والمخاطر
 4. خارطة تقنية للتنفيذ
 5. مؤشرات النجاح التقني`,
+        ...(Object.keys(tools).length ? { tools, stopWhen: stepCountIs(3) } : {}),
       });
 
       return text;
