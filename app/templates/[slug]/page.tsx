@@ -6,6 +6,7 @@ import {
   getTemplateBySlug,
   getAllTemplateSlugs,
 } from "@/src/lib/seo/templates";
+import { getExpertForAgentSlug } from "@/src/lib/seo/experts";
 import { SeoLandingShell } from "@/components/seo/SeoLandingShell";
 import { howToSchema, breadcrumbSchema } from "@/src/lib/seo/schema";
 import { Clock, Award, FileText, Download, ArrowLeft } from "lucide-react";
