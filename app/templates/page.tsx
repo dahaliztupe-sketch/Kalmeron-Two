@@ -40,12 +40,13 @@ export default function TemplatesIndexPage() {
   }, {});
 
   const docxCount = TEMPLATES.filter((t) => t.format === 'docx').length;
+  const notionCount = TEMPLATES.filter((t) => t.format === 'notion').length;
 
   return (
     <SeoLandingShell
       eyebrow={`${TEMPLATES.length} قالب احترافي`}
       title="مكتبة القوالب"
-      description={`قوالب مكتوبة بالعربية. ${docxCount} منها تُنزَّل الآن كملف Word جاهز للتعبئة، والباقي مخرَجه نص عربي تنسخه إلى أداتك. كل قالب يحتاج مراجعة قبل الاستخدام.`}
+      description={`قوالب مكتوبة بالعربية. ${docxCount} منها تُنزَّل كملف Word، و${notionCount} كملف Markdown جاهز للاستيراد إلى Notion، والباقي مخرَجه نص عربي تنسخه إلى أداتك. كل قالب يحتاج مراجعة قبل الاستخدام.`}
       breadcrumbs={[{ label: "القوالب" }]}
     >
       {Object.entries(grouped).map(([cat, items]) => (
@@ -79,12 +80,13 @@ export default function TemplatesIndexPage() {
                   </span>
                 </div>
               </Link>
-              {t.format === 'docx' && (
+              {(t.format === 'docx' || t.format === 'notion') && (
                 <a
                   href={`/api/templates/${t.slug}/download`}
                   className="mt-2 inline-flex items-center gap-1 text-xs text-cyan-300 hover:text-cyan-200"
                 >
-                  <Download className="w-3 h-3" /> نزّل الهيكل (Word)
+                  <Download className="w-3 h-3" />{' '}
+                  {t.format === 'docx' ? 'نزّل الهيكل (Word)' : 'نزّل الهيكل (Markdown)'}
                 </a>
               )}
               </div>
