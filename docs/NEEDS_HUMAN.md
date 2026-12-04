@@ -254,7 +254,7 @@ Two ways to unblock, either is fine:
 
 This is the same shape as item 17: a CI fix that needs a scope only he can grant.
 
-## 20. The daily brief needs Vercel Pro for the schedule he approved (open)
+## 20. The daily brief stays manual until there are real users (deferred by the owner 2026-12-04)
 
 `/api/cron/daily-brief` exists and is safe to call by hand: it walks users in
 pages of 200, sends only to the people whose chosen hour has arrived in their own
@@ -267,16 +267,21 @@ added, and it broke every deployment: Vercel Hobby allows daily cron jobs only,
 and an hourly expression is a configuration error that fails the whole
 deployment. Removed again in #312, which is what restored deployments.
 
-So the decision now is a spend decision, and his alone: hourly per-user
-delivery needs Vercel Pro, about 20 dollars a month. On Hobby the only legal
-schedule is daily, and a single daily run reaches only the users whose chosen
-hour happens to match that one UTC hour, so a daily schedule would be close to
-useless for this feature.
+Hourly per-user delivery needs Vercel Pro, about 20 dollars a month. Asked on
+2026-12-04, he said no: leave the daily brief manual for now. The reason written
+here is the one he gave, and it holds: the feature cannot send anything until a
+delivery channel has credentials (item 18), and there are no real users to send
+to yet. Paying for a schedule before either exists would buy nothing.
 
-Until he decides, `/api/cron/daily-brief` stays callable by hand and
-`test/cron-schedule.test.ts` records why it is unscheduled. It would still send
-nothing without a delivery channel credential (see item 18), so nothing is lost
-by waiting.
+Deferred, not dropped. Revisit when both of these are true:
+- an email or WhatsApp channel is configured in production, so a brief can
+  actually leave the building;
+- there are real accounts whose chosen delivery hour matters.
+
+Then the decision is one line in `vercel.json` plus a plan upgrade, and the
+route already does the per-user hour matching and per-day idempotency.
+Until then `/api/cron/daily-brief` stays callable by hand and
+`test/cron-schedule.test.ts` records why it is unscheduled.
 
 Hourly, because each user picked their own hour; the route decides who is due.
 Until a delivery channel has credentials (`RESEND_API_KEY` or `SENDGRID_API_KEY`
