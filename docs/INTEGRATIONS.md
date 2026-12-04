@@ -51,3 +51,20 @@ Sources, one per row:
 - Anything whose free tier needs a card on file before it answers.
 - Tools that only make sense with data we do not hold, such as payroll or
   banking rails: the promise would outrun what the product can see.
+
+## The MCP client
+
+`src/lib/mcp/client.ts` speaks Streamable HTTP + JSON-RPC 2.0: `initialize`,
+`tools/list`, `tools/call`, one POST per call, session id carried forward.
+`src/lib/mcp/servers.ts` decides which agent may open which server and reads the
+token from an environment variable, never from a literal.
+
+Wired today: **GitHub** (`https://api.githubcopilot.com/mcp/`, token env
+`GITHUB_MCP_TOKEN`, agent `cto_agent`). Verified against the live server on
+2026-12-04: `initialize` returned `github-mcp-server` with a session id and
+`tools/list` returned 46 tools.
+
+Still `planned` in the catalog until `GITHUB_MCP_TOKEN` exists in the
+deployment, because "the client can talk to it" and "the product can use it"
+are different claims. The other six servers have no client yet, and adding one
+means adding it to `MCP_SERVERS` with its own agent scope and its own test.
