@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import fs from "node:fs";
 import { TEMPLATES } from "@/src/lib/seo/templates";
 import { templateDocBuffer, templateFileName } from "@/src/lib/templates/docx";
 
@@ -40,5 +41,18 @@ describe("template .docx", () => {
       expect(t.sections.length, `${t.slug} has no sections`).toBeGreaterThan(0);
       expect(t.outcomes.length, `${t.slug} has no outcomes`).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("templates index copy", () => {
+  const index = fs.readFileSync("app/templates/page.tsx", "utf-8");
+
+  it("does not still claim Word downloads are unavailable", () => {
+    expect(index).not.toContain("تنزيل ملف DOCX");
+  });
+
+  it("counts the downloadable templates instead of hard-coding a number", () => {
+    expect(index).toContain("docxCount");
+    expect(index).toMatch(/format === 'docx'/);
   });
 });
