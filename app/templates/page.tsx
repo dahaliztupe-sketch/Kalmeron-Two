@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { TEMPLATES } from "@/src/lib/seo/templates";
 import { SeoLandingShell } from "@/components/seo/SeoLandingShell";
-import { FileText, Clock, Award } from "lucide-react";
+import { FileText, Clock, Award, Download } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "مكتبة قوالب لرواد الأعمال | كلميرون",
@@ -39,11 +39,13 @@ export default function TemplatesIndexPage() {
     return acc;
   }, {});
 
+  const docxCount = TEMPLATES.filter((t) => t.format === 'docx').length;
+
   return (
     <SeoLandingShell
       eyebrow={`${TEMPLATES.length} قالب احترافي`}
       title="مكتبة القوالب"
-      description="قوالب مكتوبة بالعربية، والمخرَج الآن نص عربي تنسخه إلى أداتك. تنزيل ملف DOCX أو PPTX أو XLSX غير متاح بعد، وكل قالب يحتاج مراجعة قبل الاستخدام."
+      description={`قوالب مكتوبة بالعربية. ${docxCount} منها تُنزَّل الآن كملف Word جاهز للتعبئة، والباقي مخرَجه نص عربي تنسخه إلى أداتك. كل قالب يحتاج مراجعة قبل الاستخدام.`}
       breadcrumbs={[{ label: "القوالب" }]}
     >
       {Object.entries(grouped).map(([cat, items]) => (
@@ -51,10 +53,10 @@ export default function TemplatesIndexPage() {
           <h2 className="text-2xl font-bold text-white mb-6">{CATEGORY_AR[cat] || cat}</h2>
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
             {items.map((t) => (
+              <div key={t.slug}>
               <Link
-                key={t.slug}
                 href={`/templates/${t.slug}`}
-                className="group rounded-2xl bg-white/[0.03] border border-white/10 p-5 hover:bg-white/[0.06] hover:border-cyan-500/30 transition-all"
+                className="group block rounded-2xl bg-white/[0.03] border border-white/10 p-5 hover:bg-white/[0.06] hover:border-cyan-500/30 transition-all"
               >
                 <div className="flex items-start gap-3 mb-3">
                   <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-cyan-500/20 to-indigo-600/20 flex items-center justify-center">
@@ -77,6 +79,15 @@ export default function TemplatesIndexPage() {
                   </span>
                 </div>
               </Link>
+              {t.format === 'docx' && (
+                <a
+                  href={`/api/templates/${t.slug}/download`}
+                  className="mt-2 inline-flex items-center gap-1 text-xs text-cyan-300 hover:text-cyan-200"
+                >
+                  <Download className="w-3 h-3" /> نزّل الهيكل (Word)
+                </a>
+              )}
+              </div>
             ))}
           </div>
         </section>
