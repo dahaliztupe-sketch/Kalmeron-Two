@@ -105,9 +105,9 @@ export interface McpCandidate {
   /** Honest cost note; "free" means no payment to the vendor for the MCP access itself. */
   cost: "free" | "free-tier" | "paid-writes";
   docsUrl: string;
-  status: "planned";
-  /** Why it is not live yet, in one line. */
-  blockedBy: string;
+  status: "planned" | "live";
+  /** Why it is not live yet, in one line. Absent once live and proven. */
+  blockedBy?: string;
 }
 
 const NO_CLIENT = "لا يوجد MCP client في runtime الوكلاء بعد";
@@ -146,8 +146,9 @@ export const MCP_CANDIDATES: readonly McpCandidate[] = [
     requires: "GitHub App أو personal access token",
     cost: "free",
     docsUrl: "https://github.com/github/github-mcp-server",
-    status: "planned",
-    blockedBy: "client built; waits on GITHUB_MCP_TOKEN in the deployment",
+    // Proven 2026-12-04: a real github-mcp__list_branches call succeeded from
+    // production via /api/diagnostics/mcp against dahaliztupe-sketch/Kalmeron-Two.
+    status: "live",
   },
   {
     id: "sentry-mcp",
