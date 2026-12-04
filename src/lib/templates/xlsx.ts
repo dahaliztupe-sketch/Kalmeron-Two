@@ -14,6 +14,7 @@ import ExcelJS from 'exceljs';
 import { BRAND } from '@/src/lib/brand';
 import { buildCapTableXlsx } from '@/src/lib/templates/xlsx-captable';
 import { buildCompensationBandsXlsx } from '@/src/lib/templates/xlsx-compensation';
+import { buildKpiDashboardXlsx } from '@/src/lib/templates/xlsx-kpi';
 
 const MONTHS = 18;
 
@@ -156,6 +157,7 @@ export const XLSX_BUILDERS: Readonly<Record<string, () => Promise<Buffer>>> = {
   'financial-model-saas': buildFinancialModelXlsx,
   'cap-table': buildCapTableXlsx,
   'compensation-band': buildCompensationBandsXlsx,
+  'kpi-dashboard': buildKpiDashboardXlsx,
 };
 
 /** Templates that get a real spreadsheet today. */
