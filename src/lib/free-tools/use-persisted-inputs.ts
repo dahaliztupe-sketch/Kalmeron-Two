@@ -11,7 +11,7 @@ import { restoreInputs } from "./persisted-inputs";
 export function usePersistedInputs<T extends object>(
   storageKey: string,
   initial: T,
-): [T, (updater: (prev: T) => T) => void] {
+): [T, (updater: (prev: T) => T) => void, () => void] {
   const [value, setValue] = useState<T>(initial);
   const hydrated = useRef(false);
 
@@ -37,5 +37,14 @@ export function usePersistedInputs<T extends object>(
     }
   }, [storageKey, value]);
 
-  return [value, setValue];
+  const reset = () => {
+    setValue(initial);
+    try {
+      window.localStorage.removeItem(storageKey);
+    } catch {
+      // Storage blocked: the fields still clear for this visit.
+    }
+  };
+
+  return [value, setValue, reset];
 }

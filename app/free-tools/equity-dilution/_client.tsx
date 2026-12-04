@@ -17,7 +17,7 @@ const ZERO: DilutionInputs = {
 };
 
 export default function DilutionClient() {
-  const [inputs, setInputs] = usePersistedInputs<DilutionInputs>(
+  const [inputs, setInputs, resetInputs] = usePersistedInputs<DilutionInputs>(
     "kalmeron:equity-dilution:v1",
     ZERO,
   );
@@ -62,6 +62,17 @@ export default function DilutionClient() {
           <Field label="إجمالي الأسهم قبل الجولة" value={inputs.totalShares} onChange={(v) => setField("totalShares", v)} placeholder="10,000,000" />
           <Field label="مبلغ الجولة (ج.م)" value={inputs.investmentEgp} onChange={(v) => setField("investmentEgp", v)} placeholder="10,000,000" />
           <Field label="التقييم قبل الجولة (ج.م)" value={inputs.preMoneyEgp} onChange={(v) => setField("preMoneyEgp", v)} placeholder="40,000,000" />
+        </div>
+
+        <div className="flex items-center justify-between gap-3 mb-8 text-xs text-white/45">
+          <span>أرقامك تبقى في هذا المتصفح فقط، ولا تُرسل إلى أي خادم.</span>
+          <button
+            type="button"
+            onClick={resetInputs}
+            className="shrink-0 underline underline-offset-4 hover:text-white/70 transition-colors"
+          >
+            امسح الأرقام
+          </button>
         </div>
 
         <section
