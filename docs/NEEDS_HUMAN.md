@@ -40,6 +40,8 @@ The live site is now current: main was deployed on 2026-12-03 with a Vercel depl
 
 Residual: the Vercel project's GitHub integration stopped triggering builds after 2026-11-28, so a push to main does not deploy by itself. Every release currently needs the hook. Reconnecting the Git integration in Vercel is a dashboard setting on the owner's account.
 
+Update 2026-12-04 02:28: the hook itself stopped landing deployments. Four triggers between 02:05 and 02:26 each returned a queued job id, and production still served the build from 01:57. `/api/org-chart` returned the pre-02:05 department membership and the new `/api/version` route returned 404, which a fresh deployment would not do. Either deployments are paused by an account usage or spend limit, or the build queue is stuck. Both are visible only in the Vercel dashboard: Deployments for anything after 02:05, Settings then Usage for a limit that pauses deployments. `GET /api/version` now reports the deployed commit, so the next check is one call instead of an inference from behaviour.
+
 ## 2. Billing code (code side resolved)
 
 `/api/billing/checkout` and `/api/billing/fawry/checkout` both return 503 with an Arabic "not enabled yet" message when their keys are absent, which is the case today. `/pricing` says the product is experimental and no payment is taken, and that is true.
