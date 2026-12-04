@@ -25,6 +25,10 @@ interface ProbeSummary {
   checks?: Record<string, string>;
   windowMinutes?: number;
   uptimePct?: number;
+  /** Set when the summary came from a check run while rendering, not the cron. */
+  live?: boolean;
+  /** ISO timestamp of a live check. */
+  liveAt?: string;
 }
 
 async function loadSummary(): Promise<ProbeSummary | null> {
@@ -32,6 +36,43 @@ async function loadSummary(): Promise<ProbeSummary | null> {
     const doc = await adminDb.collection('_health').doc('probe-summary').get();
     if (!doc.exists) return null;
     return doc.data() as ProbeSummary;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Check the services now, for when the daily probe has not stored a summary
+ * yet (a fresh deployment, or the first day). Without this the page told
+ * visitors "no measurement yet" even though /api/health answers in under a
+ * second — a status page that refuses to look is worse than no status page.
+ */
+async function liveSummary(): Promise<ProbeSummary | null> {
+  try {
+    const raw = process.env.NEXT_PUBLIC_APP_URL || process.env.VERCEL_URL;
+    if (!raw) return null;
+    const base = raw.startsWith('http') ? raw : `https://${raw}`;
+    // `base` comes from operator-controlled env vars and the path is a fixed
+    // literal; no user input reaches the URL.
+    // codeql[js/server-side-request-forgery]
+    const res = await fetch(`${base}/api/health`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as {
+      status?: string;
+      checks?: Record<string, string>;
+      timestamp?: string;
+    };
+    const status: ProbeSummary['status'] =
+      body.status === 'healthy' ? 'ok' : body.status === 'degraded' ? 'degraded' : 'down';
+    return {
+      status,
+      checks: body.checks ?? {},
+      live: true,
+      liveAt: body.timestamp,
+    };
   } catch {
     return null;
   }
@@ -66,7 +107,8 @@ function labelAr(key: string): string {
 }
 
 export default async function StatusPage() {
-  const summary = await loadSummary();
+  const stored = await loadSummary();
+  const summary = stored ?? (await liveSummary());
   // No summary means the scheduled probe has not reported yet — usually because
   // CRON_SECRET was just added. That is "nothing measured", not "degraded": the
   // page used to open on an amber "some services are running slowly" badge that
@@ -76,7 +118,9 @@ export default async function StatusPage() {
   const checks = summary?.checks ?? {};
   const updated = summary?.updatedAt?.toMillis?.()
     ? new Date(summary.updatedAt.toMillis!()).toLocaleString('ar-EG')
-    : 'لم يتم القياس بعد';
+    : summary?.live && summary.liveAt
+      ? `${new Date(summary.liveAt).toLocaleString('ar-EG')} (فحص مباشر)`
+      : 'لم يتم القياس بعد';
 
   const headlineAr =
     !measured ? 'لم يصل أي قياس بعد'
@@ -92,9 +136,9 @@ export default async function StatusPage() {
 
         <div className={`rounded-2xl border p-6 mb-8 ${pillColor(overall)}`}>
           <div className="text-2xl font-bold">{headlineAr}</div>
-          {typeof summary?.uptimePct === 'number' && (
+          {typeof summary?.uptimePct === 'number' && typeof summary.windowMinutes === 'number' && (
             <div className="text-sm mt-2 opacity-80">
-              نسبة الجاهزية خلال آخر {summary.windowMinutes ?? 60} دقيقة: {summary.uptimePct.toFixed(2)}%
+              نسبة الجاهزية خلال آخر {summary.windowMinutes} دقيقة: {summary.uptimePct.toFixed(2)}%
             </div>
           )}
         </div>
@@ -103,7 +147,7 @@ export default async function StatusPage() {
         <div className="grid sm:grid-cols-2 gap-3">
           {Object.entries(checks).length === 0 && (
             <div className="text-neutral-400 text-sm col-span-full">
-              لم يصل أي قياس بعد. سيظهر التفصيل خلال دقائق من تشغيل المهام المجدوَلة.
+              لم يصل أي قياس بعد، وتعذّر الفحص المباشر الآن. تعيد الصفحة المحاولة عند كل فتح.
             </div>
           )}
           {Object.entries(checks).map(([k, v]) => (
@@ -118,7 +162,9 @@ export default async function StatusPage() {
 
         <div className="mt-10 text-sm text-neutral-400 leading-7">
           <p>
-            هذه الصفحة تُحدَّث تلقائيًا كل 5 دقائق من مهمّة فحص داخلية.
+            تفحص هذه الصفحة الخدمات مباشرة عند فتحها، وتحفظ نتيجة الفحص المجدول مرة
+            واحدة يوميًا (الحد المجاني في الاستضافة يمنع تكرار الفحص أكثر من مرة
+            يوميًا).
             للحوادث الكبرى، يرجى مراجعة <a href="/trust" className="underline hover:text-white">مركز الثقة</a>{' '}
           </p>
         </div>
