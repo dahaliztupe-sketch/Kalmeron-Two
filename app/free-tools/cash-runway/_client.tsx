@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import {
@@ -22,6 +22,7 @@ import {
   fmtMonths,
 } from "@/src/lib/runway/calc";
 import type { RunwayInputs } from "@/src/lib/runway/types";
+import { usePersistedInputs } from "@/src/lib/free-tools/use-persisted-inputs";
 
 const fmtEgp = (n: number) =>
   new Intl.NumberFormat("ar-EG").format(Math.round(n));
@@ -34,7 +35,10 @@ const ZERO: RunwayInputs = {
 };
 
 export default function PublicRunwayPage() {
-  const [inputs, setInputs] = useState<RunwayInputs>(ZERO);
+  const [inputs, setInputs] = usePersistedInputs<RunwayInputs>(
+    "kalmeron:cash-runway:v1",
+    ZERO,
+  );
 
   const result = useMemo(() => computeRunway(inputs), [inputs]);
   const recs = useMemo(
