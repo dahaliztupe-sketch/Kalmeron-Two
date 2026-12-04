@@ -2,9 +2,9 @@
  * The actual file behind "المخرج المقترح DOCX".
  *
  * The template pages described a Word deliverable that did not exist. This
- * serves the outline as a real .docx. Templates whose format is something else
- * (xlsx, pptx, notion, figma) answer 409 with the format named, instead of
- * quietly handing out a Word file with the wrong extension.
+ * serves the outline as a real .docx, Excel templates as a workbook with
+ * formulas, and everything else (notion, pptx, figma) as the Markdown outline
+ * the page describes. Nothing here hands out a file with the wrong extension.
  */
 import { NextResponse } from 'next/server';
 import { TEMPLATES } from '@/src/lib/seo/templates';
@@ -56,14 +56,17 @@ export async function GET(
   }
 
   if (template.format !== 'docx') {
-    return NextResponse.json(
-      {
-        error: 'format_not_available',
-        format: template.format,
-        message: `هذا القالب مخرجاته ${template.format.toUpperCase()} ولا يتوفر ملف للتنزيل بعد.`,
+    // The format we cannot build yet (pptx, figma) still gets the full outline,
+    // as Markdown, rather than a 409. The file name and the page both say which
+    // format it is, so nobody is handed a .md file believing it is a deck.
+    const markdown = buildTemplateMarkdown(template);
+    return new Response(markdown, {
+      headers: {
+        'Content-Type': 'text/markdown; charset=utf-8',
+        'Content-Disposition': `attachment; filename="${templateMarkdownFileName(template)}"`,
+        'Cache-Control': 'public, max-age=86400, immutable',
       },
-      { status: 409 },
-    );
+    });
   }
 
   const buffer = await templateDocBuffer(template);

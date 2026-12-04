@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Calculator, PieChart } from "lucide-react";
 import { SeoLandingShell } from "@/components/seo/SeoLandingShell";
-import { getDownloadableTemplates } from "@/src/lib/seo/templates";
+import { TEMPLATES } from "@/src/lib/seo/templates";
 import { sanitizeJsonLd } from "@/src/lib/security/safe-json-ld";
 import { freeToolSchema, freeToolsBreadcrumbs } from "@/src/lib/seo/free-tools-schema";
 
@@ -81,8 +81,8 @@ export default function FreeToolsPage() {
           <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
             <h2 className="text-lg font-bold text-white mb-2">أو ابدأ من قالب جاهز</h2>
             <p className="text-sm text-zinc-400 leading-7">
-              {getDownloadableTemplates().length} قالبًا يمكن تنزيلها الآن بلا تسجيل: Word، وMarkdown لـ Notion، وExcel بمعادلات
-              حقيقية.{" "}
+              {TEMPLATES.length} قالبًا يمكن تنزيلها الآن بلا تسجيل: Word، وExcel بمعادلات، وهيكل Markdown لكل
+              قالب لا تُنتجه صيغته الأصلية بعد.{" "}
               <Link href="/templates" className="text-cyan-300 underline hover:text-cyan-200">
                 تصفّح القوالب
               </Link>
