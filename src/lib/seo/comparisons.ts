@@ -274,7 +274,7 @@ export const COMPARISONS: Comparison[] = [
       { plan: 'احترافي', kalmeron: 'لم يُحدد بعد', competitor: '$30/user' },
       { plan: 'فريق', kalmeron: 'لم يُحدد بعد', competitor: '$200/user (Studio)' },
     ],
-    verdictAr: 'إذا كنت ستارت أب أو SME عربية، كلميرون أفضل بـ 90%. إذا كنت مؤسسة كبرى على Microsoft 365، Copilot منطقي.',
+    verdictAr: 'إذا كنت ستارت أب أو SME عربية، كلميرون مصمم لحالتك بالتحديد. إذا كنت مؤسسة كبرى على Microsoft 365، Copilot منطقي.',
     category: 'business-ai',
   },
   {
