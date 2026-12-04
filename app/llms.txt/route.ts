@@ -4,13 +4,17 @@
  * AI-native equivalent of robots.txt + sitemap.
  *
  * Spec reference: https://llmstxt.org
+ *
+ * The industries and competitor-comparison pages were removed from the app and
+ * now redirect to the home page. Listing them here sent AI crawlers to 35 dead
+ * links, so those sections are gone until the pages come back. `isRedirectedPath`
+ * is imported so a future redirect can be filtered rather than advertised.
  */
 
 import { EXPERTS } from '@/src/lib/seo/experts';
 import { USE_CASES } from '@/src/lib/seo/use-cases';
-import { COMPARISONS } from '@/src/lib/seo/comparisons';
-import { INDUSTRIES } from '@/src/lib/seo/industries';
 import { BLOG_POSTS } from '@/src/lib/seo/blog-posts';
+import { isRedirectedPath } from '@/src/lib/seo/redirected-paths';
 
 export const dynamic = 'force-static';
 export const revalidate = 3600;
@@ -31,8 +35,6 @@ export async function GET() {
   lines.push(`- [Home](${siteUrl}/): platform overview, value proposition, CTAs.`);
   lines.push(`- [Pricing](${siteUrl}/pricing): plans (Free / Pro / Founder / Enterprise), monthly + annual.`);
   lines.push(`- [Use cases](${siteUrl}/use-cases): 10+ deep guides covering entrepreneur journeys.`);
-  lines.push(`- [Industries](${siteUrl}/industries): 8 verticals with market data and case studies.`);
-  lines.push(`- [Compare](${siteUrl}/compare): head-to-head with ChatGPT, Claude, Manus, Lovable, Copilot.`);
   lines.push(`- [Blog](${siteUrl}/blog): thought leadership for Arab founders.`);
   lines.push(`- [Experts](${siteUrl}/ai-experts): directory of all specialized AI agents.`);
   lines.push('');
@@ -49,18 +51,6 @@ export async function GET() {
   }
   lines.push('');
 
-  lines.push('## Industries served');
-  for (const i of INDUSTRIES) {
-    lines.push(`- [${i.nameAr}](${siteUrl}/industries/${i.slug}): ${i.metaDescriptionAr}`);
-  }
-  lines.push('');
-
-  lines.push('## Competitor comparisons');
-  for (const c of COMPARISONS) {
-    lines.push(`- [Kalmeron vs ${c.competitorName}](${siteUrl}/compare/${c.slug}): ${c.metaDescriptionAr}`);
-  }
-  lines.push('');
-
   lines.push('## Recent articles');
   for (const p of BLOG_POSTS) {
     lines.push(`- [${p.titleAr}](${siteUrl}/blog/${p.slug}): ${p.excerptAr}`);
@@ -71,7 +61,16 @@ export async function GET() {
   lines.push(`- [Sitemap](${siteUrl}/sitemap.xml)`);
   lines.push(`- [Robots](${siteUrl}/robots.txt)`);
 
-  return new Response(lines.join('\n'), {
+  const body = lines
+    .filter((line) => {
+      const match = line.match(/\]\(([^)]+)\)/);
+      if (!match) return true;
+      const path = match[1].replace(siteUrl, '');
+      return path === '' || !isRedirectedPath(path);
+    })
+    .join('\n');
+
+  return new Response(body, {
     headers: {
       'content-type': 'text/plain; charset=utf-8',
       'cache-control': 'public, max-age=3600, s-maxage=3600',
