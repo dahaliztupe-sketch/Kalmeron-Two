@@ -31,13 +31,28 @@ function Points({ title, items }: { title: string; items: ValidatedPlan["risks"]
   );
 }
 
+export interface StageGateView {
+  stage: string;
+  companyStage: string;
+  labelAr: string;
+  purposeAr: string;
+  exit: { text: string; target: number; unitAr: string; basis: "needs_check" };
+  tasks: { action: string; days: number; workflowId?: string }[];
+  next: { stage: string; labelAr: string } | null;
+  met: boolean;
+  unmet: string[];
+}
+
 export function PlanView({
   plan,
   sources = [],
+  stageGate,
 }: {
   plan: ValidatedPlan;
   /** Real web results the plan was written against. Empty means nothing was searched. */
   sources?: { title?: string; url: string }[];
+  /** Where the founder is on the path, and the number that moves them on. */
+  stageGate?: StageGateView | null;
 }) {
   const v = VERDICT[plan.verdict];
   const swotEmpty =
@@ -121,6 +136,45 @@ export function PlanView({
               </li>
             ))}
           </ul>
+        </section>
+      )}
+      {stageGate && (
+        <section className="rounded-2xl border border-cyan-400/30 bg-cyan-400/5 p-5">
+          <h3 className="font-bold text-white mb-2">
+            {`مرحلتك الآن: ${stageGate.labelAr}`}
+            {stageGate.next ? (
+              <span className="text-sm font-normal text-neutral-400">{` بعدها: ${stageGate.next.labelAr}`}</span>
+            ) : null}
+          </h3>
+          <p className="text-sm text-neutral-300 mb-3">{stageGate.purposeAr}</p>
+          <p className="text-sm text-neutral-200 mb-1">
+            <span className="font-bold">{`شرط الخروج: `}</span>
+            {`${stageGate.exit.target} ${stageGate.exit.unitAr}`}
+          </p>
+          <p className="text-xs text-neutral-400 mb-4">
+            {stageGate.exit.text}{" "}
+            <span className="rounded-full border border-white/10 px-2 py-0.5 text-[11px]">
+              {"هدف مقترح، يحتاج تحقق"}
+            </span>
+          </p>
+          <h4 className="font-bold text-white mb-2 text-sm">
+            {"ثلاث مهام لهذه المرحلة"}
+          </h4>
+          <ol className="space-y-2 text-sm text-neutral-300 list-decimal pr-5">
+            {stageGate.tasks.map((t, i) => (
+              <li key={i}>
+                {t.action} <span className="text-neutral-500">{`(${t.days} يوم)`}</span>
+                {t.workflowId ? (
+                  <a href="/workflows" className="text-cyan-300 underline whitespace-nowrap mr-1">
+                    {"افتح المسار"}
+                  </a>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+          {stageGate.unmet.length > 0 && (
+            <p className="text-xs text-neutral-400 mt-3">{stageGate.unmet.join(" ")}</p>
+          )}
         </section>
       )}
       {sources.length > 0 && (

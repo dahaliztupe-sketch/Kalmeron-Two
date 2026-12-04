@@ -9,6 +9,7 @@ import xss from 'xss';
 import { consumeGuestQuota } from '@/src/lib/plan/guest-cap';
 import { withTransientRetry } from '@/src/lib/llm/transient-retry';
 import { buildPlanGrounding } from '@/src/lib/plan/grounding';
+import { companyStageFor, stageFromIntake, stageProgress } from '@/src/lib/company/founder-stage-gate';
 import {
   parseValidatedPlan,
   planToMarkdown,
@@ -143,6 +144,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // P0-5: the plan used to end at a step list. The founder now also gets the
+    // stage they are in, the number that moves them on, and three tasks.
+    const founderStage = stageFromIntake(startup_stage);
+    const progress = stageProgress(founderStage);
+    const stageGate = {
+      stage: founderStage,
+      companyStage: companyStageFor(founderStage),
+      labelAr: progress.current.labelAr,
+      purposeAr: progress.current.purposeAr,
+      exit: progress.current.exit,
+      tasks: progress.current.tasks,
+      next: progress.next ? { stage: progress.next.id, labelAr: progress.next.labelAr } : null,
+      met: progress.met,
+      unmet: progress.unmet,
+    };
+
     let guestFailReason = '';
     if (body.format === 'plan' && isGuest) {
       // Smaller shape first for guests: easier to satisfy, same honesty fields.
@@ -190,6 +207,7 @@ export async function POST(request: NextRequest) {
               verification: verificationLinks(plan.toVerify),
               grounded: grounding.ok,
               sources: planSources,
+              stageGate,
             });
           }
           failReason = `shape:${compact.error.issues[0]?.path?.join('.') ?? ''}:${compact.error.issues[0]?.message ?? ''}`;
@@ -234,6 +252,7 @@ export async function POST(request: NextRequest) {
               verification: verificationLinks(parsed.plan.toVerify),
               grounded: grounding.ok,
               sources: planSources,
+              stageGate,
             });
           }
           logger.warn({ event: 'ideas_plan_parse_failed', attempt, reason: parsed.error }, 'ideas_plan_parse_failed');
@@ -272,6 +291,7 @@ export async function POST(request: NextRequest) {
       degraded: 'plan_not_structured',
       grounded: grounding.ok,
       sources: planSources,
+      stageGate,
       // Diagnostic only, never rendered: which step of the structured path failed.
       degradedReason: guestFailReason || undefined,
     });
