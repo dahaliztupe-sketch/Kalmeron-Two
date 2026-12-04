@@ -42,7 +42,9 @@ Residual: the Vercel project's GitHub integration stopped triggering builds afte
 
 Update 2026-12-04 03:12: he chose "you do it yourself" rather than checking the dashboard, so a vault request is open for a Vercel access token with read access (a login entry named "Vercel", password field, sandbox use allowed). With it the deployment list and build logs can be read from here. Read access is enough; project settings stay his.
 
-Update 2026-12-04 02:28: the hook itself stopped landing deployments. Four triggers between 02:05 and 02:26 each returned a queued job id, and production still served the build from 01:57. `/api/org-chart` returned the pre-02:05 department membership and the new `/api/version` route returned 404, which a fresh deployment would not do. Either deployments are paused by an account usage or spend limit, or the build queue is stuck. Both are visible only in the Vercel dashboard: Deployments for anything after 02:05, Settings then Usage for a limit that pauses deployments. `GET /api/version` now reports the deployed commit, so the next check is one call instead of an inference from behaviour.
+Update 2026-12-04 03:20, resolved: the freeze was caused by our own hourly cron. Vercel Hobby accounts allow daily cron jobs only, and an hourly expression is a configuration error that fails the entire deployment, not just the schedule. Vercel's failure email for commit bc80d60 (02:06) names it: "Hobby accounts are limited to daily cron jobs. This cron expression (0 * * * *) would run more than once per day." The hourly daily-brief entry from #303 was removed in #312, and the next deployment landed: `/api/version` reports commit fbedfff, environment production.
+
+The earlier guesses in this item (a usage limit, a stuck queue, a GitHub incident) were all wrong. The lesson worth keeping: read the deployment's own failure notification before theorising, and check a plan's limits before shipping a config change.
 
 ## 2. Billing code (code side resolved)
 
@@ -252,7 +254,7 @@ Two ways to unblock, either is fine:
 
 This is the same shape as item 17: a CI fix that needs a scope only he can grant.
 
-## 20. The daily brief is now scheduled (resolved 2026-12-04)
+## 20. The daily brief stays manual until there are real users (deferred by the owner 2026-12-04)
 
 `/api/cron/daily-brief` exists and is safe to call by hand: it walks users in
 pages of 200, sends only to the people whose chosen hour has arrived in their own
@@ -260,16 +262,26 @@ timezone, skips anyone whose channel has no credentials on this deployment, and
 writes one delivery document per user per local day so a second run does nothing.
 Four tests cover the hour matching, the timezone fallback and the day key.
 
-He approved the schedule on 2026-12-04 at 02:03 ("على الإضافة"), so the entry is
-now in the `crons` array in `vercel.json`:
+He approved an hourly schedule on 2026-12-04 at 02:03 ("على الإضافة"). It was
+added, and it broke every deployment: Vercel Hobby allows daily cron jobs only,
+and an hourly expression is a configuration error that fails the whole
+deployment. Removed again in #312, which is what restored deployments.
 
-```json
-{ "path": "/api/cron/daily-brief", "schedule": "0 * * * *" }
-```
+Hourly per-user delivery needs Vercel Pro, about 20 dollars a month. Asked on
+2026-12-04, he said no: leave the daily brief manual for now. The reason written
+here is the one he gave, and it holds: the feature cannot send anything until a
+delivery channel has credentials (item 18), and there are no real users to send
+to yet. Paying for a schedule before either exists would buy nothing.
 
-Revert path: delete that one line from `vercel.json` and put
-`/api/cron/daily-brief` back into `INTENTIONALLY_UNSCHEDULED` in
-`test/cron-schedule.test.ts`. Nothing else depends on the schedule.
+Deferred, not dropped. Revisit when both of these are true:
+- an email or WhatsApp channel is configured in production, so a brief can
+  actually leave the building;
+- there are real accounts whose chosen delivery hour matters.
+
+Then the decision is one line in `vercel.json` plus a plan upgrade, and the
+route already does the per-user hour matching and per-day idempotency.
+Until then `/api/cron/daily-brief` stays callable by hand and
+`test/cron-schedule.test.ts` records why it is unscheduled.
 
 Hourly, because each user picked their own hour; the route decides who is due.
 Until a delivery channel has credentials (`RESEND_API_KEY` or `SENDGRID_API_KEY`
