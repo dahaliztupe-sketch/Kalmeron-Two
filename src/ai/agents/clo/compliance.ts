@@ -98,6 +98,29 @@ export function knowledgeFor(task: ComplianceTask): string {
     .join("\n");
 }
 
+/**
+ * Maps a free-text question to a compliance task. Conservative on purpose:
+ * only distinctive terms match, and anything ambiguous returns null so the
+ * agent falls back to its general legal-analysis mode instead of guessing.
+ */
+const TASK_SIGNALS: ReadonlyArray<readonly [ComplianceTaskId, RegExp]> = [
+  ["law151-checklist", /قانون\s*151|حماية البيانات (الشخصية )?المصر/],
+  ["gdpr-checklist", /gdpr|أوروب|اوروب/i],
+  ["pdpl-dpl-comparison", /pdpl|السعودي|الإماراتي|الاماراتي/i],
+  ["privacy-policy-draft", /سياسة خصوصية|شروط استخدام|privacy policy|terms of (use|service)/i],
+  ["kyc-aml-draft", /kyc|aml|غسل الأموال|التحقق من الهوية/i],
+  ["audit-docs-checklist", /ملف التدقيق|مستندات.*تدقيق|audit/i],
+];
+
+export function inferComplianceTask(message: string): ComplianceTaskId | null {
+  const m = message.trim();
+  if (!m) return null;
+  for (const [id, re] of TASK_SIGNALS) {
+    if (re.test(m)) return id;
+  }
+  return null;
+}
+
 export function buildCompliancePrompt(input: {
   task: ComplianceTaskId;
   message: string;
