@@ -6,6 +6,7 @@ import { buildTemplateMarkdown, templateMarkdownFileName } from "@/src/lib/templ
 import { buildFinancialModelXlsx, XLSX_TEMPLATE_SLUGS } from "@/src/lib/templates/xlsx";
 import { buildCapTableXlsx } from "@/src/lib/templates/xlsx-captable";
 import { buildCompensationBandsXlsx } from "@/src/lib/templates/xlsx-compensation";
+import { buildKpiDashboardXlsx } from "@/src/lib/templates/xlsx-kpi";
 
 /**
  * The template pages promised a Word deliverable and shipped none. These tests
@@ -163,5 +164,28 @@ describe("compensation bands spreadsheet", () => {
     expect(formulaOf("B13")).toContain("MATCH($B$11");
     expect(formulaOf("B15")).toContain("MATCH($B$11");
     expect(formulaOf("B16")).toContain("MATCH($B$11");
+  });
+});
+
+describe("KPI dashboard spreadsheet", () => {
+  it("derives customers, MRR, LTV and the ratio from four inputs", async () => {
+    const ExcelJS = (await import("exceljs")).default;
+    const buffer = await buildKpiDashboardXlsx();
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buffer as unknown as ArrayBuffer);
+    const ws = wb.getWorksheet("مؤشرات الأداء");
+    expect(ws, "sheet missing").toBeTruthy();
+
+    const formulaOf = (addr: string): string => {
+      const v = ws!.getCell(addr).value as { formula?: string } | null;
+      return v && typeof v === "object" && "formula" in v ? String(v.formula) : "";
+    };
+
+    expect(formulaOf("C11")).toContain("B11*1.15"); // visitor growth is a formula
+    expect(formulaOf("B12")).toContain("$B$4"); // conversion rate input
+    expect(formulaOf("C13")).toContain("B13"); // active customers chain
+    expect(formulaOf("C14")).toContain("$B$5"); // MRR from price
+    expect(formulaOf("B16")).toContain("$B$5/$B$6"); // LTV
+    expect(formulaOf("B17")).toContain("$B$7"); // ratio against CAC
   });
 });
