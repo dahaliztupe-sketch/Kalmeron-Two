@@ -92,3 +92,25 @@ describe("status page wording", () => {
     }
   });
 });
+
+describe("status page grouping", () => {
+  const page = fs.readFileSync(PAGE, "utf-8");
+
+  it("every health check sits in a named group, so none relies on the fallback", () => {
+    const HEALTH_KEYS = [
+      "firestore", "knowledgeGraph", "learningLoop", "virtualMeeting",
+      "launchpad", "expertFactory", "virtualOffice", "whatsapp", "telegram",
+      "email", "cron", "firebaseAdmin", "llmProviders", "pdfWorker",
+      "egyptCalc", "llmJudge", "embeddingsWorker", "stripe", "fawry",
+    ];
+    const start = page.indexOf("const CHECK_GROUPS");
+    const end = page.indexOf("function pillColor");
+    const block = page.slice(start, end > start ? end : undefined);
+    const missing = HEALTH_KEYS.filter((k) => !block.includes(`'${k}'`));
+    expect(missing).toEqual([]);
+  });
+
+  it("keeps an escape hatch so an unknown check is shown, not hidden", () => {
+    expect(page).toContain("'أخرى'");
+  });
+});
