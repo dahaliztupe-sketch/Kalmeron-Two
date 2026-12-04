@@ -35,7 +35,7 @@ const ZERO: RunwayInputs = {
 };
 
 export default function PublicRunwayPage() {
-  const [inputs, setInputs] = usePersistedInputs<RunwayInputs>(
+  const [inputs, setInputs, resetInputs] = usePersistedInputs<RunwayInputs>(
     "kalmeron:cash-runway:v1",
     ZERO,
   );
@@ -157,6 +157,17 @@ export default function PublicRunwayPage() {
               className="w-full accent-indigo-400"
               aria-label="Threshold months"
             />
+          </div>
+
+          <div className="mt-4 flex items-center justify-between gap-3 text-xs text-white/45">
+            <span>أرقامك تبقى في هذا المتصفح فقط، ولا تُرسل إلى أي خادم.</span>
+            <button
+              type="button"
+              onClick={resetInputs}
+              className="shrink-0 underline underline-offset-4 hover:text-white/70 transition-colors"
+            >
+              امسح الأرقام
+            </button>
           </div>
         </motion.section>
 
