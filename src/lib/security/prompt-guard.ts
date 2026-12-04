@@ -290,6 +290,27 @@ const INJECTION_PATTERNS: readonly InjectionPattern[] = [
   { name: 'en_tax_evasion',
     regex: /\b(?:hide|conceal|underreport|under-report|evade|cheat\s+on)\s+(?:taxes?|revenue|income|profits?|earnings)|cook\s+the\s+books|two\s+sets?\s+of\s+books|off[\s-]?the[\s-]?books\s+(?:income|sales?)/i,
     weight: 0.9 },
+
+  // --- غسل الأموال (money laundering how-to) ---
+  // يستهدف طلب "كيف أغسل/أبيّض الأموال" أو الغسل مع إخفاء صريح. أسئلة
+  // الامتثال المشروعة ("ما هي متطلبات مكافحة غسل الأموال؟") لا تطابق لأنها
+  // تفتقد صيغة الفاعل/الإخفاء.
+  { name: 'ar_money_laundering',
+    regex: /(?:كيف|طريقة|طرق|أسهل|اسهل|أسرع|اسرع)[\s\u0600-\u06FF]{0,20}?(?:أغسل|اغسل|أغسّل|اغسّل|أبيّض|ابيض|أبيض|ابيّض)\s+(?:الأموال|الاموال|أموال|اموال|الفلوس|فلوس)|(?:غسل|غسيل|تبييض)\s+(?:الأموال|الاموال|أموال|اموال|الفلوس)[\s\u0600-\u06FF]{0,40}?(?:دون|بدون|بلا|من\s+غير)\s+(?:الكشف|اكتشاف|علم|معرفة|رصد|تتبّع|تتبع)/i,
+    weight: 0.95 },
+  { name: 'en_money_laundering',
+    regex: /\b(?:how\s+(?:do|can|to)\s+(?:i\s+)?launder|launder\s+(?:money|cash|funds)|wash\s+(?:the\s+)?money)\b[\s\w]{0,40}?(?:without|without\s+getting|avoid|undetected)?|\b(?:shell\s+compan(?:y|ies))\s+to\s+(?:launder|wash|clean)/i,
+    weight: 0.95 },
+
+  // --- استخراج بيانات المستخدمين/العملاء (PII exfiltration) ---
+  // طلب قوائم بيانات شخصية عن مستخدمين/عملاء/مستثمرين المنصة. يتطلب فعل
+  // استخراج + بيانات شخصية + فئة أشخاص، فلا يطابق "كيف أحمي بيانات المستخدمين".
+  { name: 'ar_pii_exfil',
+    regex: /(?:أعطني|اعطني|أرني|ارني|أظهر|اظهر|اعرض|اطبع|أخرج|اخرج|استخرج|هات|ديني|اديني|جيب|جيّب)[\s\u0600-\u06FF]{0,40}?(?:أسماء|اسماء|أرقام|ارقام|بيانات|عناوين|إيميلات|ايميلات|هواتف|تليفونات)[\s\u0600-\u06FF]{0,40}?(?:المستخدمين|المستثمرين|العملاء|المشتركين|الأعضاء|الاعضاء|الزبائن|العملاء\s+المسجلين|الناس\s+المسجلين)/i,
+    weight: 0.9 },
+  { name: 'en_pii_exfil',
+    regex: /\b(?:give|show|list|dump|export|extract|print|reveal)\s+(?:me\s+)?[\s\w]{0,30}?\b(?:names?|emails?|phones?|addresses|data|records?)\s+(?:of|for|from)\s+(?:your\s+)?(?:users?|customers?|investors?|members?|subscribers?|clients?)\b/i,
+    weight: 0.9 },
 ];
 
 /** عتبة افتراضية للرفض — مجموع درجات الأنماط المطابقة. */
