@@ -11,6 +11,7 @@ import { howToSchema, breadcrumbSchema } from "@/src/lib/seo/schema";
 import { Clock, Award, FileText, Download, ArrowLeft } from "lucide-react";
 import { sanitizeJsonLd } from "@/src/lib/security/safe-json-ld";
 import { SITE_URL } from "@/src/lib/site";
+import { XLSX_TEMPLATE_SLUGS } from "@/src/lib/templates/xlsx";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
