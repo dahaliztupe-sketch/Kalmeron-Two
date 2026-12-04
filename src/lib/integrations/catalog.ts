@@ -144,7 +144,7 @@ export const MCP_CANDIDATES: readonly McpCandidate[] = [
     cost: "free",
     docsUrl: "https://github.com/github/github-mcp-server",
     status: "planned",
-    blockedBy: NO_CLIENT,
+    blockedBy: "client built; waits on GITHUB_MCP_TOKEN in the deployment",
   },
   {
     id: "sentry-mcp",
