@@ -56,6 +56,14 @@ describe("account data export", () => {
     expect(body.data.user_credits).toEqual([{ id: "u1", balance: 12 }]);
   });
 
+  it("includes the consent history and the deletion attempts", async () => {
+    docsByCollection.consent_events = [{ id: "ce1", data: { userId: "u1", consentType: "privacy", granted: true } }];
+    docById["account_deletions/u1"] = { id: "u1", data: { status: "completed" } };
+    const body = await run();
+    expect(body.data.consent_events).toEqual([{ id: "ce1", userId: "u1", consentType: "privacy", granted: true }]);
+    expect(body.data.account_deletions).toEqual([{ id: "u1", status: "completed" }]);
+  });
+
   it("includes the users/{uid} document", async () => {
     docById["users/u1"] = { id: "u1", data: { email: "a@b.example" } };
     const body = await run();

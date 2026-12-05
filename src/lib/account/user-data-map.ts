@@ -62,4 +62,13 @@ export const EXPORT_OWNER_FIELD_COLLECTIONS = [
   'webhook_subscriptions',
 ] as const;
 
+/**
+ * Collections that stay in place after deletion (legal records) but still belong in the
+ * user's own export: the consent history and the deletion attempts themselves.
+ */
+export const EXPORT_ONLY_FIELD_COLLECTIONS = ['consent_events'] as const;
+
+/** uid-keyed documents that are retained after deletion but included in the export. */
+export const EXPORT_ONLY_DOC_COLLECTIONS = ['account_deletions'] as const;
+
 export const USER_TREE_COLLECTION = 'users';
