@@ -126,6 +126,17 @@
 
 ---
 
+## 6a. After every production deploy: smoke test, roll back on failure
+
+Run `node scripts/smoke.mjs https://kalmeron-two.vercel.app` immediately after
+promoting a deploy. It checks that pages answer 200 and that auth-protected API
+routes answer 401, never 500. A 500 on `/api/health` or `/api/company/x` means a
+server module failed to load on the platform (this happened with firebase-admin
+14: CI green, production 500). If it exits 1, roll back at once: Vercel,
+Deployments, previous deployment, Instant Rollback. Note that after an Instant
+Rollback Vercel stops auto-promoting; a later deploy stays staged until you
+promote it by hand.
+
 ## 6b. Scenario: a release does not reach production
 
 **Symptom:** main has the change, CI is green, and the site behaves as before.
