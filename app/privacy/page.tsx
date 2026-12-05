@@ -12,7 +12,7 @@ export default function PrivacyPage() {
     <PublicShell>
       <div className="max-w-4xl mx-auto py-12 px-4" dir="rtl">
         <h1 className="text-4xl font-bold mb-2 text-[rgb(var(--brand-cyan))]">سياسة الخصوصية وحماية البيانات</h1>
-        <p className="text-neutral-400 text-sm mb-10">آخر تحديث: أبريل 2026</p>
+        <p className="text-neutral-400 text-sm mb-10">آخر تحديث: ديسمبر 2026</p>
 
         <div className="space-y-10 text-neutral-300 leading-relaxed text-sm md:text-base">
 
@@ -60,15 +60,22 @@ export default function PrivacyPage() {
           <section className="glass p-8 rounded-3xl space-y-3 border border-[rgb(var(--brand-cyan))]/20">
             <h2 className="text-2xl font-semibold text-white">5. آلية طلب حذف البيانات (حق النسيان)</h2>
             <p>
-              يمكنك طلب الحذف الكامل لحسابك وجميع بياناتك المرتبطة به بطريقتين:
+              يمكنك طلب الحذف الكامل لحسابك وجميع بياناتك المرتبطة به بثلاث طرق:
             </p>
             <ol className="list-decimal list-inside space-y-2">
               <li>
-                <strong>من لوحة التحكم:</strong>{" "}
-                <Link href="/profile" className="text-[rgb(var(--brand-cyan))] hover:underline">
-                  صفحة الإعدادات والملف الشخصي ← زر &quot;حذف حسابي (الحق في النسيان)&quot;
+                <strong>حذف الحساب وكل البيانات:</strong>{" "}
+                <Link href="/settings/privacy" className="text-[rgb(var(--brand-cyan))] hover:underline">
+                  صفحة الخصوصية في الإعدادات ← زر &quot;حذف الحساب نهائيًا&quot;
                 </Link>
-                . يتم تنفيذ الحذف فوراً.
+                . يحذف حساب الدخول وبياناتك المحفوظة فوراً.
+              </li>
+              <li>
+                <strong>حذف البيانات مع الإبقاء على حساب الدخول:</strong>{" "}
+                <Link href="/settings" className="text-[rgb(var(--brand-cyan))] hover:underline">
+                  صفحة الإعدادات ← تبويب الخصوصية ← زر &quot;حذف بياناتي نهائيًا&quot;
+                </Link>
+                .
               </li>
               <li>
                 <strong>عبر البريد الإلكتروني:</strong> <a href={`mailto:${CONTACT_EMAIL}`} className="underline" dir="ltr">{CONTACT_EMAIL}</a>
@@ -76,7 +83,9 @@ export default function PrivacyPage() {
             </ol>
             <p className="text-neutral-400 text-sm">
               * يشمل الحذف: بيانات الملف الشخصي، سجل المحادثات، الأفكار، خطط الأعمال،
-              الذاكرة الريادية، وسجلات الفوترة، مع الاحتفاظ بما يقتضيه القانون لمدة لا تتجاوز 90 يوماً.
+              الذاكرة الريادية، والمستندات التي رفعتها. تبقى بعد الحذف سجلات قليلة نحتفظ بها
+              كسجلات قانونية وأمنية: سجل الموافقات، وسجلات الأمان والتدقيق، والسجلات المالية.
+              ولا تشمل العملية النسخ الاحتياطية الدورية.
             </p>
           </section>
 

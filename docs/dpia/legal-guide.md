@@ -105,7 +105,7 @@ Egyptian SME founders lack affordable access to qualified legal counsel (average
 ### 3.2 Proportionality controls
 - **Data minimization:** PII redactor strips identifiers before LLM call — model never sees national IDs, phone numbers, or addresses.
 - **Purpose limitation:** Chat history is **not** used to train the underlying Gemini model (Google's API setting `excludeFromTraining: true` enforced in `src/lib/llm/providers.ts`).
-- **Storage limitation:** Chat history retained for 90 days by default; user can delete on demand via `/settings/privacy`.
+- **Storage limitation:** Chat history is kept until the user deletes it. There is no automatic purge job yet, so this guide claims no fixed retention window (see NEEDS_HUMAN item 21).
 - **Accuracy:** Each response cites at least one statute reference; outputs without citations are flagged for human review.
 
 ### 3.3 Right of objection / restriction
@@ -212,7 +212,7 @@ After mitigations, **R1, R2, R7, R9, R10** remain at "High" residual risk. These
 | Article 5 — Data minimization | PII redactor before LLM |
 | Article 12 — Consent | Granular consent ledger |
 | Article 17 — Sensitive data | Special categories blocked or require explicit consent |
-| Article 22 — Data retention | 90-day default, user-controlled |
+| Article 22 — Data retention | User-controlled deletion; no automated purge yet (NEEDS_HUMAN item 21) |
 | Article 29 — Cross-border | **OPEN ISSUE — needs SDAIA opinion before Saudi launch** |
 | Article 31 — Breach notification | 72h to SDAIA + affected subjects |
 
