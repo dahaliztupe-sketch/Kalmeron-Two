@@ -55,6 +55,7 @@ const PROTECTED_PREFIXES = [
   '/cofounder-health',
   '/pitch-practice',
   '/opportunities',
+  '/plans',
   '/setup-egypt',
   '/decision-journal',
   '/founder-agreement',

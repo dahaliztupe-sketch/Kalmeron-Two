@@ -21,31 +21,29 @@ interface SavedPlan {
 
 export default function SavedPlansPage() {
   const { user } = useAuth();
-  const [plans, setPlans] = useState<SavedPlan[]>([]);
-  const [loading, setLoading] = useState(true);
+  // null means "not loaded yet"; an empty array is a real, empty result.
+  const [plans, setPlans] = useState<SavedPlan[] | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    if (!user) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const token = await user.getIdToken();
-      const res = await fetch("/api/plans", { headers: { Authorization: `Bearer ${token}` } });
-      if (!res.ok) throw new Error("failed");
-      const body = (await res.json()) as { plans?: SavedPlan[] };
-      setPlans(body.plans ?? []);
-    } catch {
-      setError("تعذّر تحميل خططك. جرّب تحديث الصفحة.");
-    } finally {
-      setLoading(false);
-    }
-  }, [user]);
-
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!user) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const token = await user.getIdToken();
+        const res = await fetch("/api/plans", { headers: { Authorization: `Bearer ${token}` } });
+        if (!res.ok) throw new Error("failed");
+        const body = (await res.json()) as { plans?: SavedPlan[] };
+        if (!cancelled) setPlans(body.plans ?? []);
+      } catch {
+        if (!cancelled) setError("تعذّر تحميل خططك. جرّب تحديث الصفحة.");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   async function remove(id: string) {
     if (!user) return;
@@ -58,7 +56,7 @@ export default function SavedPlansPage() {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) throw new Error("failed");
-      setPlans((prev) => prev.filter((p) => p.id !== id));
+      setPlans((prev) => (prev ?? []).filter((p) => p.id !== id));
       toast.success("اتحذفت الخطة ورابطها");
     } catch {
       toast.error("تعذّر حذف الخطة");
@@ -76,18 +74,18 @@ export default function SavedPlansPage() {
           والحذف يوقف الرابط نهائيًا.
         </p>
 
-        {loading && (
+        {plans === null && !error && (
           <div className="flex items-center gap-2 text-neutral-400 py-10">
             <Loader2 className="w-4 h-4 animate-spin" />
             <span className="text-sm">جارٍ التحميل...</span>
           </div>
         )}
 
-        {!loading && error && (
+        {error && (
           <p className="text-sm text-rose-400 py-6">{error}</p>
         )}
 
-        {!loading && !error && plans.length === 0 && (
+        {plans !== null && !error && plans.length === 0 && (
           <div className="rounded-2xl border border-white/10 bg-white/5 p-6 text-sm text-neutral-300">
             مفيش خطط محفوظة بعد.{" "}
             <Link href="/validate" className="text-brand-cyan underline">
@@ -98,7 +96,7 @@ export default function SavedPlansPage() {
         )}
 
         <ul className="space-y-3">
-          {plans.map((p) => (
+          {(plans ?? []).map((p) => (
             <li key={p.id} className="rounded-2xl border border-white/10 bg-white/5 p-4">
               <p className="text-white font-semibold mb-1 line-clamp-2">
                 {p.idea || "خطة بدون عنوان"}
