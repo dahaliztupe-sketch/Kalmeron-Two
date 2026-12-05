@@ -33,6 +33,12 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      # CodeQL's init and analyze actions must run the same version, and the
+      # OSV reusable workflow takes its scanner flags with it. Bump every
+      # action in one PR so the versions never drift apart.
+      github-actions:
+        patterns: ["*"]
 
   - package-ecosystem: "npm"
     directory: "/KalmeronMobile"
