@@ -13,13 +13,12 @@ export function CookieBanner() {
     return () => clearTimeout(t);
   }, []);
 
-  const accept = () => {
-    localStorage.setItem("cookieConsent", "accepted");
-    setShow(false);
-  };
-
-  const decline = () => {
-    localStorage.setItem("cookieConsent", "declined");
+  // There is nothing optional to consent to: the only cookies this app sets are
+  // the ones that keep you signed in. The old banner offered "accept all" against
+  // "essential only" and stored the choice, but nothing ever read that value, so
+  // both buttons did the same thing. It now just says so and remembers dismissal.
+  const dismiss = () => {
+    localStorage.setItem("cookieConsent", "acknowledged");
     setShow(false);
   };
 
@@ -43,7 +42,7 @@ export function CookieBanner() {
                 <span className="text-sm font-bold text-white">نستخدم ملفات الكوكيز</span>
               </div>
               <button
-                onClick={decline}
+                onClick={dismiss}
                 aria-label="إغلاق"
                 className="text-neutral-400 hover:text-white transition-colors mt-0.5"
               >
@@ -51,24 +50,20 @@ export function CookieBanner() {
               </button>
             </div>
             <p className="text-xs text-neutral-400 leading-relaxed mb-3 md:mb-4">
-              نستخدم ملفات الكوكيز لتحسين تجربتك وتحليل حركة المرور وفق{" "}
+              نستخدم ملفات كوكيز ضرورية فقط: ملف الجلسة الذي يبقيك مسجّل الدخول. لا توجد كوكيز
+              تحليلات أو إعلانات في المتصفح، لذلك لا شيء تختار السماح به أو منعه. أحداث الاستخدام
+              تُسجَّل على الخادم دون بيانات شخصية. التفاصيل في{" "}
               <Link href="/privacy" className="text-brand-cyan underline hover:text-white transition-colors">
                 سياسة الخصوصية
-              </Link>{" "}
-              ونعمل على مواءمة ممارساتنا مع قانون حماية البيانات الشخصية المصري رقم 151 لسنة 2020.
+              </Link>
+              .
             </p>
             <div className="flex items-center gap-2">
               <button
-                onClick={accept}
+                onClick={dismiss}
                 className="flex-1 rounded-xl bg-brand-cyan text-black text-sm font-bold py-2 hover:bg-cyan-300 transition-colors"
               >
-                أوافق على الكل
-              </button>
-              <button
-                onClick={decline}
-                className="flex-1 rounded-xl border border-white/10 bg-white/[0.04] text-neutral-300 text-sm font-medium py-2 hover:bg-white/[0.08] hover:text-white transition-colors"
-              >
-                الضروري فقط
+                حسنًا
               </button>
             </div>
           </div>

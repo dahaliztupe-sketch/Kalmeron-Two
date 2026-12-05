@@ -98,4 +98,14 @@ describe("withdrawn claims stay out of user-facing copy", () => {
     expect(trust).not.toMatch(/TOTP لأدوار المسؤولين/);
     expect(trust).toMatch(/لا توجد مصادقة ثانية/);
   });
+
+  it("the cookie banner does not offer a choice that changes nothing", () => {
+    // Nothing in the app reads the stored consent value and the site sets no
+    // analytics cookies, so "accept all" vs "essential only" was theatre.
+    const banner = fs.readFileSync("components/cookie-banner.tsx", "utf8");
+    expect(banner).not.toMatch(/أوافق على الكل/);
+    expect(banner).not.toMatch(/الضروري فقط/);
+    expect(banner).toMatch(/كوكيز ضرورية فقط/);
+    expect(banner).toMatch(/لا توجد كوكيز/);
+  });
 });
