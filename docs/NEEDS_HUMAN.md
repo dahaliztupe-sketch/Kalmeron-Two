@@ -2,7 +2,7 @@
 
 Things the code cannot settle: accounts, settings, money, legal exposure, or a judgement call about what the product is. Each item says what is blocked, what I checked, and what the smallest decision looks like.
 
-Last reviewed: 2026-12-03 (late evening, against the live site and the tree).
+Last reviewed: 2026-12-05 (early morning, against the tree and the live production build).
 
 ## Decisions the agent took on 2026-12-03 (reverse any of them with one word)
 
@@ -33,6 +33,18 @@ Still his, and not doable from here: the name/logo/domain (7), the contact
 address (10), the signed-in walkthrough (12), the CI workflow scope (17), the
 CodeQL repository setting (4), the Vercel Git integration (1), real prices (2),
 and the tax and legal reading (9).
+
+## Decisions the agent took on 2026-12-05 (reverse any of them with one word)
+
+| Item | Decision | Where it landed |
+| --- | --- | --- |
+| Account deletion coverage | The wipe missed the most sensitive collections: uploaded document text and embeddings (`rag_chunks`), WhatsApp registrations and transcripts, channel identities, usage counters, queued actions, support tickets, analytics events, and the uid-keyed company twin and time-to-first-value record. All are now wiped. | #394 |
+| Records kept after deletion | Financial records (`credit_transactions`, `fawry_orders`, `invoices`) stay, alongside the consent ledger and audit logs, because they are accounting records. The privacy page and the deletion response now name them. To wipe them instead, add each to the list in `src/lib/account/user-data-map.ts`. | #394 |
+| Data export | Rebuilt from the same collection map the deletion uses. It now walks `users/{uid}` with its subcollections, pages instead of stopping at 500 documents, reports `truncated` and `failed` rather than shipping a silent partial file, and includes the consent history and the deletion record. | #395 #398 |
+| Legal guide | Removed the "30-day grace period" claim (deletion is immediate), documented the export as a `GET`, and corrected the consent ledger path. | #396 #399 |
+| Dependency overrides | Dropped three overrides that only restated their direct dependency (`eslint`, `postcss`, `zod`); they were blocking dependabot's npm updates. `postcss` moved 8.5.33 to 8.5.34. | #393 |
+| osv-scanner action | Pinned at v2.2.4. v2.7.x removed the `--skip-git` flag our scan args pass, and removing it needs a workflow edit (see item 17). | #386 |
+| Dependabot config | Grouped github-actions updates so CodeQL's `init` and `analyze` always bump together, and removed a `/KalmeronMobile` entry for a directory that is not in the repository. | #384 #392 |
 
 ## 1. Deploys are manual (resolved as a process, not as an integration)
 
@@ -228,8 +240,14 @@ The agent's push token has no `workflow` scope, so no agent can land changes to
    `runs-on:` in `ci.yml`, `lint.yml`, `codeql.yml`, `gitleaks.yml`,
    `dependency-review.yml` and `lockfile-lint.yml`.
 
-Nothing else is blocked by this. It only makes a hung runner visible as a failed
-check instead of a spinner.
+Three things are blocked by this, not one:
+
+1. the job timeouts above;
+2. the `google/osv-scanner-action` bump: v2.7.x removed the `--skip-git` flag our
+   `scan-args` pass, so the ref cannot move without editing the same workflow file
+   (the action stays pinned at v2.2.4 until then);
+3. a CI job for `services/pdf-worker`, whose Python tests (`pytest`, pinned in its
+   `requirements.txt`) no workflow runs today.
 
 ## 13. `/api/health` (resolved in code)
 
