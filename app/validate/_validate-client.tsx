@@ -278,6 +278,7 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
               رابط المشاركة (أي شخص معه الرابط يقدر يشوف الخطة):{" "}
               <a href={shareUrl} className="underline break-all" dir="ltr">{shareUrl}</a>
               <button onClick={revoke} className="ms-3 underline text-rose-200">حذف الخطة وإلغاء الرابط</button>
+              <Link href="/plans" className="ms-3 underline text-emerald-100">كل خططك المحفوظة</Link>
             </div>
           )}
           <PlanView plan={plan} sources={sources} stageGate={stageGate} />
