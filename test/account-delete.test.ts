@@ -36,6 +36,28 @@ describe("account deletion executor", () => {
     expect(authDeleted).toEqual(["alice"]);
   });
 
+  it("wipes uploaded document chunks, channel registrations and the twin", async () => {
+    remaining = { rag_chunks: 3, whatsapp_registrations: 1, whatsapp_conversations: 2, analytics_events: 1 };
+    const r = await deleteAccountFully("dana");
+    expect(r.complete).toBe(true);
+    // rag_chunks holds the text of documents the user uploaded, so it must go.
+    expect(deleted.filter((d) => d.startsWith("rag_chunks/"))).toHaveLength(3);
+    expect(deleted).toContain("whatsapp_registrations/q0");
+    expect(deleted).toContain("whatsapp_conversations/q0");
+    expect(deleted).toContain("analytics_events/q0");
+    // uid-keyed documents outside users/{uid}
+    expect(deleted).toContain("twins/dana");
+    expect(deleted).toContain("ttfv/dana");
+  });
+
+  it("keeps the financial and security ledgers", async () => {
+    remaining = { rag_chunks: 1 };
+    await deleteAccountFully("erin");
+    for (const kept of ["credit_transactions", "fawry_orders", "audit_logs", "audit_log", "account_deletions"]) {
+      expect(deleted.filter((d) => d.startsWith(`${kept}/`))).toEqual([]);
+    }
+  });
+
   it("keeps the auth account when the data wipe is incomplete", async () => {
     remaining = { ideas: 400 * 10 + 5 };
     const r = await deleteAccountFully("bob");

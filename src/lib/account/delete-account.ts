@@ -12,9 +12,30 @@ export const USER_FIELD_COLLECTIONS = [
   'personas',
   'market_experiments',
   'feedbacks',
+  // Uploaded document text and its embeddings (src/lib/rag/user-rag.ts). This is the
+  // user's own file content, so it goes with the account.
+  'rag_chunks',
+  // Phone/handle registrations that map a number or channel id back to the account.
+  'whatsapp_registrations',
+  'channel_identities',
+  // WhatsApp bot transcripts: the user's messages and the assistant's replies.
+  'whatsapp_conversations',
+  // Per-user counters, queued actions, support messages and behavioural events.
+  'usage_daily',
+  'action_requests',
+  'support_tickets',
+  'analytics_events',
 ];
 /** Top-level collections keyed by the uid as document id. */
-export const USER_DOC_COLLECTIONS = ['user_credits', 'runway_snapshots', 'company_workspaces'];
+export const USER_DOC_COLLECTIONS = [
+  'user_credits',
+  'runway_snapshots',
+  'company_workspaces',
+  // The company twin is keyed by uid (src/lib/memory/shared-memory.ts, and the
+  // weekly cron jobs read twins/<uid>), as is the time-to-first-value record.
+  'twins',
+  'ttfv',
+];
 
 const PAGE = 400;
 const MAX_PAGES = 10;
@@ -23,7 +44,8 @@ const MAX_PAGES = 10;
  * Erases every saved document owned by the user: the `userId`-keyed collections above,
  * the uid-keyed documents, and the whole users/{uid} tree with its subcollections.
  * Does NOT touch: the Firebase Auth account, the append-only consent ledger, audit logs,
- * the account_deletions ledger, or backups (legal/security records).
+ * the account_deletions ledger, credit_transactions / fawry_orders (financial records),
+ * workspace-owned data, or backups (legal/security records).
  *
  * If any collection still has documents after the page limit, `complete` is false and the
  * caller must let the user retry instead of proceeding to delete the auth account.
