@@ -318,6 +318,11 @@ function SettingsPageInner() {
                   </div>
                 ) : (
                   <>
+                    <div className="mb-4 rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-neutral-300">
+                      الاختيارات دي بتتحفظ في حسابك، لكن مفيش رسائل تسويقية ولا ملخص أسبوعي بيتبعت
+                      لحد الآن، ومفيش كود بيقرأ التفضيلات دي عند الإرسال. إشعارات الخدمة مثل تحذير
+                      المدرج المالي قد تُرسل بغض النظر عنها لأنها جزء من الخدمة نفسها.
+                    </div>
                     <div className="space-y-1">
                       <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-500 mb-2">البريد الإلكتروني</h3>
                       <Toggle checked={emailMarketing} onChange={setEmailMarketing} label="نشرات وفعاليات" description="فرص تمويل، مسابقات ريادة الأعمال، وتحديثات السوق." />
