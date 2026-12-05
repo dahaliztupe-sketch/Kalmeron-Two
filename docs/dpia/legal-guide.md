@@ -24,7 +24,9 @@ The Legal Guide Agent is classified as **High-Risk AI System** under EU AI Act b
 - Data processing (LLM inference via Gemini PRO)
 - Data storage (chat history + audit logs)
 - Data sharing (third-party LLM providers, observability tools)
-- Data deletion (GDPR right to erasure + 30-day grace period)
+- Data deletion (GDPR right to erasure, carried out immediately on request: the saved
+  documents are wiped first, then the Firebase Auth account is deleted; there is no
+  grace period and no soft-delete window)
 
 ---
 
@@ -108,8 +110,11 @@ Egyptian SME founders lack affordable access to qualified legal counsel (average
 
 ### 3.3 Right of objection / restriction
 Implemented via:
-- `POST /api/account/delete` — soft delete + 30-day grace
-- `POST /api/account/export` — GDPR Article 20 portability
+- `POST /api/account/delete` — immediate wipe of the saved documents, then deletion of
+the Firebase Auth account. If the wipe cannot finish in one request the login is kept
+so the user can retry; consent and audit ledgers and financial records are retained.
+- `GET /api/account/export` — GDPR Article 20 portability, built from the same
+collection map the deletion executor uses (`src/lib/account/user-data-map.ts`).
 - `/settings/privacy` UI — granular opt-outs (Langfuse tracing, marketing emails, telemetry)
 
 ---

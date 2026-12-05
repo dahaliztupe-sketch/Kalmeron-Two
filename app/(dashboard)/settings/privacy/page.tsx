@@ -171,7 +171,7 @@ export default function PrivacyPage() {
         <Card>
           <h2 className="font-semibold mb-2">تصدير البيانات</h2>
           <p className="text-sm text-gray-500 mb-3">
-            تحميل نسخة JSON كاملة من جميع بياناتك عبر المنصة.
+            تحميل نسخة JSON من بياناتك المحفوظة: المحتوى والمحادثات والملفات اللي رفعتها وبيانات الحساب.
           </p>
           <button
             onClick={exportData}
