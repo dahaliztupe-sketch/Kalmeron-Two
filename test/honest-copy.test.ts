@@ -80,4 +80,11 @@ describe("withdrawn claims stay out of user-facing copy", () => {
     const source = fs.readFileSync("app/pricing/_page-client.tsx", "utf8");
     expect(source).toMatch(/تجريبي/);
   });
+
+  it("the DPIA states the provider tier rule instead of a training flag that does not exist", () => {
+    const dpia = fs.readFileSync("docs/dpia/legal-guide.md", "utf8");
+    expect(dpia).not.toMatch(/excludeFromTraining/);
+    expect(dpia).toMatch(/unpaid/i);
+    expect(dpia).toMatch(/paid/i);
+  });
 });

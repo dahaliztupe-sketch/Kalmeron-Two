@@ -104,7 +104,17 @@ Egyptian SME founders lack affordable access to qualified legal counsel (average
 
 ### 3.2 Proportionality controls
 - **Data minimization:** PII redactor strips identifiers before LLM call — model never sees national IDs, phone numbers, or addresses.
-- **Purpose limitation:** Chat history is **not** used to train the underlying Gemini model (Google's API setting `excludeFromTraining: true` enforced in `src/lib/llm/providers.ts`).
+- **Purpose limitation:** Kalmeron does not train any model on user content. Whether the *provider* uses it
+  depends on the tier the call lands on, and that distinction matters here: `src/lib/llm/providers.ts`
+  prefers free tiers first (`DEFAULT_FALLBACK_ORDER`: Gemini free quota, OpenRouter `:free`, Groq free).
+  Google's Gemini API terms (fetched 2026-12-05, https://ai.google.dev/gemini-api/terms) say that on the
+  **unpaid** quota Google uses submitted content and responses "to provide, improve, and develop Google
+  products and services and machine learning technologies", and that human reviewers may read API input
+  and output; on the **paid** quota Google does not use prompts or responses to improve its products and
+  processes them under its Data Processing Addendum. There is no provider-side training switch in the
+  codebase to point at: the tier is the switch. Identifiers are stripped before the call by the PII redactor
+  (`src/lib/compliance/pii-redactor.ts`, applied in `src/lib/llm/gateway.ts` and `app/api/chat/route.ts`).
+  Whether to restrict user content to paid endpoints is NEEDS_HUMAN item 22.
 - **Storage limitation:** Chat history is kept until the user deletes it. There is no automatic purge job yet, so this guide claims no fixed retention window (see NEEDS_HUMAN item 21).
 - **Accuracy:** Each response cites at least one statute reference; outputs without citations are flagged for human review.
 
