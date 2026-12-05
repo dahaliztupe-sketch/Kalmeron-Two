@@ -53,4 +53,14 @@ describe("deletion claims", () => {
     expect(executor).toMatch(/USER_FIELD_COLLECTIONS|USER_DOC_COLLECTIONS/);
     expect(executor).toMatch(/\.delete\(\)|recursiveDelete/);
   });
+
+  it("the privacy page points at the buttons that exist and claims no retention window", () => {
+    // /profile has no delete button, and nothing purges records on a schedule,
+    // so the page may not send people there or promise a 90-day cap.
+    const page = read("app/privacy/page.tsx");
+    expect(page).toContain("/settings/privacy");
+    expect(page).not.toContain('href="/profile"');
+    expect(page).not.toMatch(/90\s*يوماً|90 يوما/);
+    expect(page).toMatch(/سجل الموافقات/);
+  });
 });

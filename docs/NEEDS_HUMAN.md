@@ -319,3 +319,33 @@ today, and visible in the run summary rather than silent.
 `test/cron-schedule.test.ts` still guards the list: a cron route is either
 scheduled or written down as deliberately off, so none can quietly become dead
 code that looks alive.
+
+---
+
+## 21. Nothing purges old chat history (the copy used to promise 90 days)
+
+The public privacy page said the records kept after a deletion stay "no more
+than 90 days", and the DPIA legal guide said chat history is "retained for 90
+days by default". Neither was true. There is no cron job, Firestore TTL policy
+or cleanup script that removes chat history or the legal records, so today both
+are kept indefinitely.
+
+What changed in this PR: both claims are gone. The privacy page now says the
+consent ledger, the security/audit logs and the financial records are kept as
+legal records with no automatic expiry, and it names the two real buttons
+(`/settings/privacy` deletes the account, `/settings` deletes the data only).
+The DPIA no longer claims a 90-day default.
+
+What he has to decide:
+
+1. A retention window for chat history: 30 days, 90 days, a year, or keep it
+   until the user deletes it. Storage cost and PDPL Article 22 both point at
+   picking a number.
+2. Whether to build the purge job. If the answer is yes, it is one cron route
+   under `app/api/cron/` sweeping timestamped chat documents older than the
+   window, plus a line in `test/cron-schedule.test.ts`. Until it exists, the
+   honest copy is "kept until you delete it", which is what the pages say now.
+
+One more gap worth knowing: the daily Firestore backup is not covered by user
+deletion, so an old backup can still contain a deleted account until it rolls
+over. The privacy page now says that instead of implying a clean wipe.
