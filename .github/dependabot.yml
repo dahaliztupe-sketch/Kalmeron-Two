@@ -39,6 +39,12 @@ updates:
       # action in one PR so the versions never drift apart.
       github-actions:
         patterns: ["*"]
+    ignore:
+      # osv-scanner v2.7.x removed the --skip-git flag that our scan-args pass,
+      # so its ref cannot be bumped without editing .github/workflows/osv-scanner.yml
+      # in the same commit. Pinned at v2.2.4 (which still works) until that edit
+      # can be committed; drop this ignore at the same time.
+      - dependency-name: "google/osv-scanner-action*"
 
   - package-ecosystem: "npm"
     directory: "/KalmeronMobile"
