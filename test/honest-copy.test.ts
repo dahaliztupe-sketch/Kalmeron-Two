@@ -108,4 +108,10 @@ describe("withdrawn claims stay out of user-facing copy", () => {
     expect(banner).toMatch(/كوكيز ضرورية فقط/);
     expect(banner).toMatch(/لا توجد كوكيز/);
   });
+
+  it("the notification toggles say nothing reads them yet", () => {
+    // notificationPrefs is stored and returned, but no sender consults it.
+    const settings = fs.readFileSync("app/(dashboard)/settings/page.tsx", "utf8");
+    expect(settings).toMatch(/مفيش كود بيقرأ التفضيلات/);
+  });
 });
