@@ -33,4 +33,9 @@ describe("saved plans listing", () => {
   it("the sidebar links to the page", () => {
     expect(read("src/lib/navigation.ts")).toContain('href: "/plans"');
   });
+
+  it("the save confirmation links to the saved plans page", () => {
+    const page = read("app/validate/_validate-client.tsx");
+    expect(page).toContain('href="/plans"');
+  });
 });
