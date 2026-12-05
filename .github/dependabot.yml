@@ -8,6 +8,10 @@ updates:
       time: "07:00"
       timezone: "Africa/Cairo"
     open-pull-requests-limit: 10
+    ignore:
+      # v14 fails on Vercel at runtime (ERR_REQUIRE_ESM from jose); revisit when fixed upstream.
+      - dependency-name: "firebase-admin"
+        update-types: ["version-update:semver-major"]
     versioning-strategy: "increase"
     groups:
       production-minor-and-patch:
