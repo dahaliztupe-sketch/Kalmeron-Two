@@ -381,3 +381,23 @@ What he has to decide:
 
 The DPIA purpose-limitation line now states the tier distinction instead of the
 nonexistent flag, and cites the terms page it came from.
+
+---
+
+## 23. There is no second factor on any account, including admin
+
+The settings Security tab showed a 2FA toggle whose handler only set React
+state and toasted "تم تفعيل المصادقة الثنائية"; nothing was stored and nothing
+changed at sign-in. `/trust` claimed "TOTP لأدوار المسؤولين" on top of that.
+Both are gone as of this change: the tab now says 2FA is not available yet, and
+the trust page says the same.
+
+What is true today: sign-in is Firebase Auth (email/password or Google), email
+verification, and role checks on the server. An admin account is protected by
+its password alone.
+
+What he has to decide: Firebase Auth multi-factor (TOTP) needs the project
+upgraded to Identity Platform, which puts auth on the paid Google Cloud billing
+path. That is a spend decision, so it is his. Until then the honest position is
+the one now on the pages, and admin accounts should use Google sign-in with 2FA
+enabled on the Google account itself, which is free and needs no code.
