@@ -93,3 +93,26 @@ describe("validated plan evidence fields", () => {
     expect(ValidatedPlanSchema.safeParse(plan).success).toBe(true);
   });
 });
+
+describe("planToMarkdown with the short guest plan", () => {
+  it("leaves out sections that were not produced instead of printing 'none'", async () => {
+    const { compactToPlan, planToMarkdown } = await import("@/src/lib/plan/validated-plan");
+    const md = planToMarkdown(
+      compactToPlan(
+        {
+          verdict: "refine",
+          verdictReason: "reason",
+          risks: [{ text: "risk", basis: "assumption" }],
+          toVerify: ["check"],
+          nextSteps: [{ action: "step", days: 3 }],
+        },
+        "idea",
+      ),
+    );
+    expect(md).not.toContain("لا يوجد");
+    expect(md).not.toContain("لم يُحدَّد");
+    expect(md).not.toContain("نقاط القوة");
+    expect(md).toContain("نسخة مختصرة");
+    expect(md).toContain("### المخاطر");
+  });
+});
