@@ -35,7 +35,7 @@ export const POST = guardedRoute(
     return NextResponse.json({
       success: true,
       complete: true,
-      message: 'حُذف حسابك وبياناتك نهائيًا. سجل الموافقات وسجلات الأمان تُحفظ كسجلات قانونية.',
+      message: 'حُذف حسابك وبياناتك نهائيًا. سجل الموافقات وسجلات الأمان والسجلات المالية تُحفظ كسجلات قانونية.',
     });
   },
   {
