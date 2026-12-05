@@ -47,7 +47,7 @@ Idea: "${idea}"
 Industry: ${industry || 'unspecified'}. Stage: ${stage || 'unspecified'}.
 Return ONLY one JSON object with exactly these keys:
 {"verdict":"proceed"|"refine"|"stop","verdictReason":string,"risks":[{"text":string,"basis":"assumption"|"user_fact"|"needs_check"}],"toVerify":[string],"nextSteps":[{"action":string,"days":integer}]}
-Rules: all text in Arabic. 1 to 3 risks, 1 to 3 toVerify items (concrete facts the founder must check before spending money), 1 to 3 next steps, each doable in under 30 days. Use basis "user_fact" only for things stated in the idea. Do not invent statistics, market sizes, prices or competitor revenue. ${ACCESS_RULE(grounded)} No text outside the JSON object.${sources}`;
+Rules: all text in Arabic. 1 to 3 risks, 1 to 3 toVerify items (concrete facts the founder must check before spending money), 1 to 3 next steps, each doable in under 30 days. Use basis "user_fact" only for things stated in the idea, and never copy the founder's own sentence as a risk: a risk is something that could go wrong. The verdictReason must name the one or two concrete reasons (budget, legal, competition, execution) in plain, correctly spelled Arabic. Re-read your Arabic for spelling mistakes before answering. Do not invent statistics, market sizes, prices or competitor revenue. ${ACCESS_RULE(grounded)} No text outside the JSON object.${sources}`;
 
 /**
  * The compact shape as a JSON Schema, handed to Gemini as structured output.
