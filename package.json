@@ -93,7 +93,7 @@
     "@langchain/core": "^1.5.1",
     "@langchain/langgraph": "^1.7.6",
     "@next/bundle-analyzer": "^16.4.6",
-    "@openmeter/sdk": "^1.0.0-beta.239",
+    "@openmeter/sdk": "^1.0.0-beta.241",
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "@playwright/test": "^1.65.2",
     "@react-email/components": "^1.0.12",
