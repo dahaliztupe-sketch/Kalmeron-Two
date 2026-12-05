@@ -8,6 +8,8 @@ import {
   USER_DOC_COLLECTIONS,
   EXPORT_OWNER_FIELD_COLLECTIONS,
   USER_TREE_COLLECTION,
+  EXPORT_ONLY_FIELD_COLLECTIONS,
+  EXPORT_ONLY_DOC_COLLECTIONS,
 } from '@/src/lib/account/user-data-map';
 
 export const runtime = 'nodejs';
@@ -85,7 +87,7 @@ export const GET = guardedRoute(
     for (const col of USER_FIELD_COLLECTIONS) {
       await collect(col, () => readWhere(col, 'userId', userId!));
     }
-    for (const col of USER_DOC_COLLECTIONS) {
+    for (const col of [...USER_DOC_COLLECTIONS, ...EXPORT_ONLY_DOC_COLLECTIONS]) {
       try {
         const snap = await adminDb.collection(col).doc(userId!).get();
         data[col] = snap.exists ? [{ id: snap.id, ...(snap.data() ?? {}) }] : [];
@@ -111,6 +113,9 @@ export const GET = guardedRoute(
         const unique = docs.filter((d) => (seen.has(d.id) ? false : seen.add(d.id)));
         return { docs: unique, truncated: cut };
       });
+    }
+    for (const col of EXPORT_ONLY_FIELD_COLLECTIONS) {
+      await collect(col, () => readWhere(col, 'userId', userId!));
     }
     try {
       data[USER_TREE_COLLECTION] = await readUserTree(userId!);
