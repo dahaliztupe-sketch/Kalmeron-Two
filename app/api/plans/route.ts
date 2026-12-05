@@ -3,6 +3,7 @@ import { adminAuth } from "@/src/lib/firebase-admin";
 import { rateLimit, rateLimitResponse } from "@/src/lib/security/rate-limit";
 import { ValidatedPlanSchema } from "@/src/lib/plan/validated-plan";
 import { listPlans, savePlan } from "@/src/lib/plan/store";
+import { trackEventAsync } from "@/src/lib/analytics/track";
 import { SITE_URL } from "@/src/lib/site";
 
 export const runtime = "nodejs";
@@ -33,6 +34,7 @@ export async function POST(req: NextRequest) {
 
   const saved = await savePlan(uid, parsed.data);
   if ("error" in saved) return NextResponse.json({ error: "limit_reached" }, { status: 409 });
+  trackEventAsync({ event: "plan_saved", userId: uid });
   return NextResponse.json({ id: saved.id, url: `${SITE_URL}/p/${saved.id}` }, { status: 201 });
 }
 
@@ -52,6 +54,7 @@ export async function GET(req: NextRequest) {
   if (!rl.success) return rateLimitResponse();
 
   const plans = await listPlans(uid);
+  trackEventAsync({ event: "plans_page_viewed", userId: uid });
   return NextResponse.json({
     plans: plans.map((p) => ({ ...p, url: `${SITE_URL}/p/${p.id}` })),
   });

@@ -5,6 +5,7 @@ import { ai } from '@/src/lib/gemini';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import { adminAuth } from '@/src/lib/firebase-admin';
 import { logger } from '@/src/lib/logger';
+import { trackEventAsync } from '@/src/lib/analytics/track';
 import xss from 'xss';
 import { consumeGuestQuota } from '@/src/lib/plan/guest-cap';
 import { withTransientRetry } from '@/src/lib/llm/transient-retry';
@@ -200,6 +201,7 @@ export async function POST(request: NextRequest) {
           if (compact.success) {
             const plan = compactToPlan(compact.data, ideaDesc);
             logger.info({ event: 'ideas_compact_plan_ok', attempt }, 'ideas_compact_plan_ok');
+            trackEventAsync({ event: 'plan_generated', userId: isGuest ? null : userId, properties: { guest: isGuest, path: 'compact', grounded: grounding.ok } });
             return NextResponse.json({
               result: planToMarkdown(plan),
               plan,
@@ -246,6 +248,7 @@ export async function POST(request: NextRequest) {
           });
           const parsed = parseValidatedPlan(planResp.text || '');
           if (parsed.ok) {
+            trackEventAsync({ event: 'plan_generated', userId: isGuest ? null : userId, properties: { guest: isGuest, path: 'full', grounded: grounding.ok } });
             return NextResponse.json({
               result: planToMarkdown(parsed.plan),
               plan: parsed.plan,
