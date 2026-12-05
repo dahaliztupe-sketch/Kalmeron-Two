@@ -145,14 +145,22 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
     setSaveMsg(null);
     try {
       const token = user ? await user.getIdToken().catch(() => null) : null;
-      const res = await fetch("/api/ideas/analyze", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ ideaDesc: idea, industry, format: "plan" }),
-      });
+      const send = () =>
+        fetch("/api/ideas/analyze", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({ ideaDesc: idea, industry, format: "plan" }),
+        });
+      let res = await send();
+      // A live signed-in run failed once with a transient 5xx and worked on the
+      // second click. Retry once, quietly, so the founder does not have to.
+      if (res.status >= 500) {
+        await new Promise((r) => setTimeout(r, 1500));
+        res = await send();
+      }
       if (res.status === 429) {
         // Two different 429s land here: the per-IP burst limit (wait a minute)
         // and the app-wide daily free quota (waiting will not help today).
