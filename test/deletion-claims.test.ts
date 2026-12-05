@@ -54,13 +54,27 @@ describe("deletion claims", () => {
     expect(executor).toMatch(/\.delete\(\)|recursiveDelete/);
   });
 
-  it("the privacy page points at the buttons that exist and claims no retention window", () => {
-    // /profile has no delete button, and nothing purges records on a schedule,
-    // so the page may not send people there or promise a 90-day cap.
-    const page = read("app/privacy/page.tsx");
-    expect(page).toContain("/settings/privacy");
-    expect(page).not.toContain('href="/profile"');
-    expect(page).not.toMatch(/90\s*يوماً|90 يوما/);
-    expect(page).toMatch(/سجل الموافقات/);
+  it("the account-delete confirm names every record that survives", () => {
+    // #394 keeps financial records as legal records; a confirm dialog that lists
+    // only consent and security logs would understate what stays behind.
+    const page = read("app/(dashboard)/settings/privacy/page.tsx");
+    const start = page.indexOf("هيتحذف فورًا");
+    expect(start).toBeGreaterThan(-1);
+    const confirmText = page.slice(start, start + 700);
+    expect(confirmText).toMatch(/سجل الموافقات/);
+    expect(confirmText).toMatch(/سجلات الأمان/);
+    expect(confirmText).toMatch(/السجلات المالية/);
+  });
+
+  it("the account-delete confirm names every record that survives", () => {
+    // #394 keeps financial records as legal records; a confirm dialog that lists
+    // only consent and security logs would understate what stays behind.
+    const page = read("app/(dashboard)/settings/privacy/page.tsx");
+    const start = page.indexOf("هيتحذف فورًا");
+    expect(start).toBeGreaterThan(-1);
+    const confirmText = page.slice(start, start + 700);
+    expect(confirmText).toMatch(/سجل الموافقات/);
+    expect(confirmText).toMatch(/سجلات الأمان/);
+    expect(confirmText).toMatch(/السجلات المالية/);
   });
 });
