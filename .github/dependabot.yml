@@ -45,8 +45,3 @@ updates:
       # in the same commit. Pinned at v2.2.4 (which still works) until that edit
       # can be committed; drop this ignore at the same time.
       - dependency-name: "google/osv-scanner-action*"
-
-  - package-ecosystem: "npm"
-    directory: "/KalmeronMobile"
-    schedule:
-      interval: "weekly"

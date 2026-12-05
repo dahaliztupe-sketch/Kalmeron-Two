@@ -206,33 +206,50 @@ Do not fast-crawl the site to check links: on Hobby hosting those bursts return
 
 ---
 
-## 8. Dependency alerts that cannot be fixed yet (checked 2026-12-04)
+## 8. Dependency alerts that cannot be fixed yet (checked 2026-12-05)
 
-GitHub's Dependabot banner on `main` reports 18 vulnerabilities (15 high, 3
-moderate). `npm audit` locally reports 14 (1 high, 13 moderate). Both describe
-the same thing:
+`npm audit` reports 14 moderate findings across the whole tree (0 high, 0
+critical). `npm audit --omit=dev` reports 7 (1 low, 6 moderate). This section
+says where they come from and why nothing here can be upgraded today, so the
+same investigation is not repeated every time the banner changes.
 
-- Every one is transitive inside the **firebase-tools** dev dependency. None is
-  in the production bundle; `npm audit --omit=dev` is clean.
-- The single high is `node-tar`. The installed version is 7.5.24 and the
-  advisory covers `<= 8.0.1`, so no released version clears it today. npm
-  reports a fix as available, then leaves the count unchanged after
-  `npm audit fix` — there is nothing to upgrade to.
-- The rest (`@google-cloud/pubsub`, `@opentelemetry/core`, `archiver`,
-  `gaxios`, `google-gax`, `glob`, `minimatch`, `rimraf`, `exegesis`) come from
-  the same CLI's dependency tree and need breaking upgrades inside it.
+**Production tree (`--omit=dev`), 7 findings.** All of them hang off
+`exceljs@4.4.0`, which the XLSX template exports use
+(`src/lib/templates/xlsx*.ts`, `app/api/rag/ingest/route.ts`):
+`exceljs` -> `archiver` -> `archiver-utils` -> `glob` -> `minimatch`, plus
+`zip-stream` and `rimraf`. `exceljs` 4.4.0 is the newest release and pins
+`archiver@^5`, so the only "fix" npm offers is a downgrade to `exceljs@0.3.0`,
+which is not a fix. Do not force a `glob` or `minimatch` major override here:
+that path builds archives from server-generated paths, and a broken export is
+worse than a pattern-matching advisory.
 
-What that means in practice: `tar` here only parses archives the Firebase CLI
-downloads or builds during a deploy. It does not touch user input at runtime.
+**Dev tree.** The rest come from `firebase-tools@15.38.1` (also the newest
+release): `@google-cloud/pubsub`, `@opentelemetry/core`, `gaxios`,
+`google-gax`, `exegesis`, and the same `glob`/`minimatch` pair. Two of them
+have no reachable fix at all:
+
+- `minimatch@9.0.9` (pulled by `glob@10.5.0`) needs `>=11.0.8` for
+  GHSA-c859-jr93-m5j4 and GHSA-g3hv-75wg-m249, but `glob@10` requires
+  `^9.0.4`.
+- `glob@10.5.0` needs `>=13.0.7` for GHSA-3g3m-2fjr-6pw4, but
+  `firebase-tools` pins `^10.5.0`.
+
+Dependabot's security-update runs for `minimatch` and `glob` fail every week
+for exactly this reason: their only path downgrades `firebase-tools` from
+15.38.1 to 13.11.2. Those failures are expected; do not chase them, and do not
+accept a `firebase-tools` downgrade to clear the count.
+
+**`tar` is fixed.** `node-tar` was the one high-severity chain. The `overrides`
+entry `"tar": "^8.0.2"` (PR #381) resolves it to 8.1.2 and cleared the highs;
+CI has been green since. Earlier guidance in this file said not to add that
+override. It was added, checked, and kept, because the alternative was leaving
+15 high-severity advisories open. Remove the override once `firebase-tools`
+ships `tar >= 8.0.2` itself, then re-run `npm ls tar`.
 
 Re-check with:
 
 ```
-npm audit --omit=dev          # should stay clean; this is the one that matters
-npm audit                     # the dev-only count above
-npm ls tar                    # what is actually installed
+npm audit --omit=dev          # production tree; 7 findings as of 2026-12-05
+npm audit                     # whole tree; 14 moderate
+npm ls tar                    # should show 8.1.2 through the override
 ```
-
-Revisit when `firebase-tools` publishes a tree with a patched `tar`. Do not add
-an `overrides` entry to force a `tar` major: the CLI's internals are not tested
-against it, and a broken deploy is a worse outcome than an unreachable advisory.
