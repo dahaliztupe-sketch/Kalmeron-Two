@@ -322,15 +322,35 @@ compliance_log/{logId}
 ```
 
 ### `account_deletions`
-طلبات حذف الحساب (GDPR/PDPL).
+سجل محاولات حذف الحساب (GDPR/PDPL). يُكتب في كل محاولة، ويُحفظ كسجل قانوني بعد الحذف.
 
 ```
-account_deletions/{deletionId}
+account_deletions/{userId}
 ├── userId: string
-├── requestedAt: Timestamp
-├── completedAt: Timestamp?
-└── status: "pending" | "completed"
+├── requestedAt: Timestamp   // وقت آخر محاولة
+└── status: "completed" | "incomplete"
 ```
+
+`status: "incomplete"` تعني أن مسح البيانات لم يكتمل داخل حد الصفحات، فبقي حساب الدخول
+حتى يستطيع المستخدم إعادة المحاولة. لا توجد فترة سماح: الحذف يحدث فورًا.
+
+### ما الذي يحذفه حذف الحساب
+القائمة الواحدة في `src/lib/account/user-data-map.ts` هي المرجع، ويقرأها كل من الحذف
+والتصدير حتى لا يختلفا:
+
+- كل collection فيها حقل `userId`: الخطط، الأفكار، خطط العمل، المحادثات، الذاكرة،
+  الشركات المحفوظة، الشخصيات، التجارب، الملاحظات، و`rag_chunks` (نص المستندات
+  المرفوعة وembeddings)، و`whatsapp_registrations` و`channel_identities`
+  و`whatsapp_conversations` و`usage_daily` و`action_requests` و`support_tickets`
+  و`analytics_events`.
+- المستندات المفتاحية بالـ uid: `user_credits`، `runway_snapshots`،
+  `company_workspaces`، `twins`، `ttfv`.
+- مستند `users/{uid}` وكل الـ subcollections تحته (التفضيلات، الإشعارات،
+  `saved_opportunities`، `agent_memory`، `fcm_tokens`).
+
+**لا يُحذف:** سجل الموافقات، `audit_log`، `account_deletions`، السجلات المالية
+(`credit_transactions`، `fawry_orders`، `invoices`)، بيانات مساحات العمل المشتركة،
+والنسخ الاحتياطية. صفحة الخصوصية تقول هذا للمستخدم.
 
 ---
 
