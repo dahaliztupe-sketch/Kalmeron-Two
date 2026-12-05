@@ -37,6 +37,31 @@ export async function getPlan(id: string): Promise<ValidatedPlan | null> {
 }
 
 /** Deletes the plan only if `userId` owns it. Returns false when missing or not owned. */
+export interface SavedPlanSummary {
+  id: string;
+  idea: string;
+  createdAt: number | null;
+}
+
+/**
+ * Lists a user's saved plans, newest first. Sorted in memory on purpose: a
+ * `where(userId) + orderBy(createdAt)` query needs a composite index, and a user
+ * can hold at most MAX_PLANS_PER_USER documents.
+ */
+export async function listPlans(userId: string): Promise<SavedPlanSummary[]> {
+  const snap = await adminDb.collection(PLANS_COLLECTION).where("userId", "==", userId).limit(MAX_PLANS_PER_USER).get();
+  return snap.docs
+    .map((d) => {
+      const data = d.data() as { plan?: { idea?: unknown }; createdAt?: unknown };
+      return {
+        id: d.id,
+        idea: typeof data.plan?.idea === "string" ? data.plan.idea : "",
+        createdAt: typeof data.createdAt === "number" ? data.createdAt : null,
+      };
+    })
+    .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+}
+
 export async function deletePlan(userId: string, id: string): Promise<boolean> {
   if (!isValidPlanId(id)) return false;
   const ref = adminDb.collection(PLANS_COLLECTION).doc(id);
