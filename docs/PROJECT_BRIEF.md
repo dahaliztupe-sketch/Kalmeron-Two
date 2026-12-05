@@ -2,7 +2,7 @@
 
 > **الهدف من هذا الملف:** تقديم صورة كاملة عن المشروع لأدوات بحث خارجية (Claude، Kimi، GPT، Gemini، إلخ) كي تستطيع إجراء أبحاث تقنية معمّقة، اقتراح تحسينات، أو مراجعة أفضل الممارسات. الملف **مكتفٍ بذاته** — لا يحتاج قارئه إلى أي ملف آخر من المشروع للفهم الأساسي.
 >
-> **آخر تحديث:** 27 أبريل 2026 · **الحالة:** Production-ready · **المستودع:** GitHub `dahaliztupe-sketch/Kalmeron-Two`
+> **آخر تحديث:** 5 ديسمبر 2026 · **الحالة:** منشور على Vercel (مشروع بمساعدة الذكاء الاصطناعي، لم يُختبر مع مستخدمين حقيقيين بعد) · **المستودع:** GitHub `dahaliztupe-sketch/Kalmeron-Two`
 
 ---
 
@@ -18,7 +18,7 @@
 
 **المميّز التقني الرئيسي:** نظام **توجيه نماذج هجين** يصنّف كل سؤال إلى 5 طبقات (`trivial → critical`) ويختار نموذج Gemini المناسب (Flash-Lite / Flash / Pro) ديناميكياً لتقليل التكلفة 8-10× مقابل استخدام Pro لكل شيء، مع **Panel of Experts** (مجلس استشاري افتراضي) للأسئلة الحرجة يستخدم LangGraph لتنسيق وكلاء متعدّدين.
 
-**حجم الكود:** ~64 ألف سطر TypeScript/React + ~2 ألف سطر Python · **107 صفحة** · **92 API route** · **26 ملف اختبار**.
+**حجم الكود:** ~64 ألف سطر TypeScript/React + ~2 ألف سطر Python · **105 صفحة** · **148 API route** · **117 ملف اختبار**.
 
 ---
 
@@ -63,7 +63,7 @@
 
 ```
 .
-├── app/                          ← Next.js App Router (107 page, 92 API route)
+├── app/                          ← Next.js App Router (105 page, 148 API route)
 │   ├── (dashboard)/              ← Route group محمي بالـ AuthGuard
 │   │   ├── dashboard/            ← الصفحة الرئيسية للمستخدم المسجَّل
 │   │   ├── chat/                 ← واجهة الدردشة الرئيسية (SSE streaming)
@@ -84,7 +84,7 @@
 │   │   ├── cron/                 ← مهام مجدولة (5 cron jobs)
 │   │   ├── rag/                  ← Vector ingest + search + documents
 │   │   ├── admin/                ← Mission control + cost analytics + drift
-│   │   └── ...92 endpoint إجمالاً
+│   │   └── ...148 endpoint إجمالاً
 │   ├── auth/login, signup        ← صفحات Firebase Auth
 │   ├── pricing/, terms/, privacy/ ← الصفحات العامة
 │   ├── en/                       ← (مخصّص لمسارات الإنجليزية)
