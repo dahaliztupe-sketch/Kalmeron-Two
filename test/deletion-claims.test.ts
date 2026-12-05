@@ -35,6 +35,15 @@ describe("deletion claims", () => {
     expect(executor).toContain("adminAuth.deleteUser");
   });
 
+  it("the settings button says data, not account, because it calls the data route", () => {
+    // app/(dashboard)/settings calls /api/user/delete, which keeps the login. A label
+    // promising account deletion there would be a lie in the other direction.
+    const page = read("app/(dashboard)/settings/page.tsx");
+    expect(page).toContain('fetch("/api/user/delete"');
+    expect(page).toMatch(/حذف بياناتي/);
+    expect(page).not.toMatch(/حذف الحساب نهائي/);
+  });
+
   it("still deletes saved data for real", () => {
     // The badge leans on this: if the shared wipe ever stops deleting, the
     // badge becomes a lie in the other direction.

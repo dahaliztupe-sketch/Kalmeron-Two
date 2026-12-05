@@ -196,7 +196,7 @@ function SettingsPageInner() {
 
   const handleDelete = async () => {
     const ok = window.confirm(
-      "هل أنت متأكد من حذف حسابك؟ سيتم مسح جميع بياناتك ومحادثاتك بشكل نهائي."
+      "سيتم مسح بياناتك المحفوظة نهائيًا: المحادثات والخطط والذاكرة ومساحة الشركة والملفات اللي رفعتها. حساب الدخول نفسه لا يُحذف بهذا الإجراء. هل تريد المتابعة؟"
     );
     if (!ok) return;
     setIsDeleting(true);
@@ -223,7 +223,7 @@ function SettingsPageInner() {
         throw new Error();
       }
     } catch {
-      toast.error("تعذّر حذف الحساب. حاول مرة أخرى لاحقاً.");
+      toast.error("تعذّر حذف البيانات. حاول مرة أخرى لاحقًا.");
     } finally {
       setIsDeleting(false);
     }
@@ -395,11 +395,15 @@ function SettingsPageInner() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="rounded-xl border border-white/10 bg-white/5 p-4 text-sm text-neutral-300">
-                  سجل الموافقات والخصوصية متاح عبر سجلات المنصة الداخلية.
+                  الزر ده يحذف بياناتك المحفوظة فقط ويُبقي حساب الدخول، وبعدها يتم تسجيل الخروج.
+                  لحذف الحساب نفسه نهائيًا استخدم صفحة الخصوصية.
                 </div>
                 <Button onClick={handleDelete} disabled={isDeleting} variant="destructive" className="w-full md:w-auto">
                   {isDeleting ? <Loader2 className="ml-2 h-4 w-4 animate-spin" /> : <AlertTriangle className="ml-2 h-4 w-4" />}
-                  {isDeleting ? "جارٍ الحذف..." : "حذف الحساب نهائياً"}
+                  {isDeleting ? "جارٍ الحذف..." : "حذف بياناتي نهائيًا"}
+                </Button>
+                <Button onClick={() => router.push("/settings/privacy")} variant="outline" className="w-full md:w-auto md:mr-3">
+                  صفحة الخصوصية (حذف الحساب)
                 </Button>
               </CardContent>
             </Card>
