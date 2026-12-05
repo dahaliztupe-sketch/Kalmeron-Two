@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { adminAuth } from "@/src/lib/firebase-admin";
 import { rateLimit, rateLimitResponse } from "@/src/lib/security/rate-limit";
 import { ValidatedPlanSchema } from "@/src/lib/plan/validated-plan";
-import { savePlan } from "@/src/lib/plan/store";
+import { listPlans, savePlan } from "@/src/lib/plan/store";
 import { SITE_URL } from "@/src/lib/site";
 
 export const runtime = "nodejs";
@@ -34,4 +34,25 @@ export async function POST(req: NextRequest) {
   const saved = await savePlan(uid, parsed.data);
   if ("error" in saved) return NextResponse.json({ error: "limit_reached" }, { status: 409 });
   return NextResponse.json({ id: saved.id, url: `${SITE_URL}/p/${saved.id}` }, { status: 201 });
+}
+
+/** GET /api/plans — the signed-in user's saved plans, so a lost share link is not a lost plan. */
+export async function GET(req: NextRequest) {
+  const auth = req.headers.get("Authorization");
+  if (!auth?.startsWith("Bearer ")) {
+    return NextResponse.json({ error: "auth_required" }, { status: 401 });
+  }
+  let uid: string;
+  try {
+    uid = (await adminAuth.verifyIdToken(auth.slice(7).trim())).uid;
+  } catch {
+    return NextResponse.json({ error: "auth_required" }, { status: 401 });
+  }
+  const rl = rateLimit(req, { limit: 30, windowMs: 60_000, userId: uid, scope: "user" });
+  if (!rl.success) return rateLimitResponse();
+
+  const plans = await listPlans(uid);
+  return NextResponse.json({
+    plans: plans.map((p) => ({ ...p, url: `${SITE_URL}/p/${p.id}` })),
+  });
 }

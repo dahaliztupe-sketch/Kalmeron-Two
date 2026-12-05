@@ -72,6 +72,7 @@ export const NAV_SECTIONS: NavSection[] = ([
       { href: "/company-builder", label: "بناء الشركة", icon: Building2, keywords: ["شركة", "بناء", "تأسيس"] },
       { href: "/departments", label: "الأقسام", icon: Users },
       { href: "/plan", label: "الأهداف والخطة", icon: Target, keywords: ["خطة", "أهداف", "okr", "مهام"] },
+      { href: "/plans", label: "خططي المحفوظة", icon: BookOpen, keywords: ["خطط", "محفوظة", "plans", "روابط"] },
       { href: "/financial-model", label: "النموذج المالي", icon: BarChart3, badge: "جديد", badgeColor: "cyan", keywords: ["مالي", "نموذج", "تدفق نقدي", "ميزانية"] },
       { href: "/cap-table", label: "جدول الملكية", icon: PieChart, keywords: ["أسهم", "ملكية", "equity", "جدول الملكية"] },
       { href: "/weekly-report", label: "التقرير الأسبوعي", icon: FileText, keywords: ["تقرير", "أسبوعي", "ملخص"] },
