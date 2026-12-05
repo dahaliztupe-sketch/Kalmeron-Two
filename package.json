@@ -147,13 +147,10 @@
   "overrides": {
     "@qdrant/js-client-rest": "1.17.0",
     "undici": "^6.23.0",
-    "eslint": "^9.39.4",
     "ajv": "^6.15.0",
     "axios": "^1.15.2",
     "uuid": "^11.1.1",
     "@tootallnate/once": "^3.0.1",
-    "postcss": "^8.5.12",
-    "zod": "^4.4.3",
     "protobufjs": "^7.5.8",
     "@opentelemetry/exporter-prometheus": "^0.218.0",
     "@traceloop/node-server-sdk": {
