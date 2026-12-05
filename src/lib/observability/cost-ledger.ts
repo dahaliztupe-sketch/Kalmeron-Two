@@ -1,7 +1,7 @@
 /**
  * Cost ledger — every model call writes a `cost_events` row.
  *
- * See `docs/COST_DASHBOARD.md` for the full architecture.
+ * Write path, rollup path and read path are the three groups below.
  *
  * - `recordCost`: write a single event from inside the model router.
  * - `aggregateRollup`: invoked by `/api/cron/aggregate-costs` to materialize
