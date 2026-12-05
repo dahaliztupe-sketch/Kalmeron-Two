@@ -1,5 +1,6 @@
 /**
- * Analytics — see `docs/FUNNEL_ANALYTICS.md` for the canonical event taxonomy.
+ * Analytics. The event taxonomy is the `event` values passed to `trackEvent`; the rows
+ * land in `analytics_events` (see `docs/firestore-schema.md`).
  *
  * Single helper that:
  *  1. Always writes to Firestore `analytics_events` (our source of truth).

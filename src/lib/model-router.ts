@@ -139,7 +139,8 @@ export async function recordRoutedCost(args: {
 
 /**
  * Hedging-aware variant of `routeModel`.  Returns the *primary* model plus a
- * provider chain to walk on transport errors. See `docs/HEDGING_PLAN.md`.
+ * provider chain to walk on transport errors (see `routeWithFallback` and
+ * `withProviderFallback` in this file).
  *
  * Agent code can opt-in incrementally:
  *   const routed = routeWithFallback(task);

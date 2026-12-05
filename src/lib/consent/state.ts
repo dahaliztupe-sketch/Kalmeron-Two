@@ -1,5 +1,6 @@
 /**
- * Consent ledger — see `docs/CONSENT_LEDGER.md` for the contract and legal basis.
+ * Consent ledger. The row shape lives in `docs/firestore-schema.md` (consent_events); the
+ * legal basis is in `docs/dpia/legal-guide.md`.
  *
  * - Append-only: `withdrawConsent` writes a NEW event (`granted: false`) rather
  *   than mutating the previous one. The whole history is the legal evidence.

@@ -92,7 +92,7 @@ User browser receives response with mandatory disclaimer banner
 - **EU → US:** Gemini API + Firebase + Sentry. Mitigated by Standard Contractual Clauses 2021/914 + supplementary measures (encryption in transit + at rest).
 - **Egypt → US:** Per PDPL 151/2020 Article 14, cross-border transfer requires either:
   - (a) Adequacy decision (none yet), OR
-  - (b) Explicit user consent → **must be collected via consent ledger** (`src/lib/compliance/consent-ledger.ts`).
+  - (b) Explicit user consent → **must be collected via consent ledger** (`src/lib/consent/state.ts`).
 - **Saudi → US:** Per Saudi PDPL Article 29, transfer must be either to an "adequate" jurisdiction (US not listed) or with prior approval from SDAIA. **Action:** flag for Saudi users — block Legal Guide until SDAIA approval, or require explicit consent.
 
 ---
@@ -257,7 +257,7 @@ After mitigations, **R1, R2, R7, R9, R10** remain at "High" residual risk. These
 - `docs/agents/legal-guide.md` — System card (TBD)
 - `docs/RUNBOOK.md` — Incident response
 - `src/lib/security/pii-redactor.ts` — PII categories
-- `src/lib/compliance/consent-ledger.ts` — Consent storage
+- `src/lib/consent/state.ts` — Consent storage
 
 ## Annex B — EU AI Act Annex III §5(b) full text
 > "AI systems intended to be used by judicial authorities or on their behalf to assist judicial authorities in researching and interpreting facts and the law and in applying the law to a concrete set of facts, or to be used in a similar way in alternative dispute resolution; AI systems intended to be used to influence the outcome of an election or referendum or the voting behaviour of natural persons in the exercise of their vote in elections or referenda."
