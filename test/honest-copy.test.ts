@@ -87,4 +87,15 @@ describe("withdrawn claims stay out of user-facing copy", () => {
     expect(dpia).toMatch(/unpaid/i);
     expect(dpia).toMatch(/paid/i);
   });
+
+  it("offers no second-factor switch it cannot honour", () => {
+    // The security tab used to show a 2FA toggle that only set local state and
+    // toasted "2FA enabled"; /trust claimed TOTP for admin roles. Neither exists.
+    const settings = fs.readFileSync("app/(dashboard)/settings/page.tsx", "utf8");
+    expect(settings).not.toMatch(/تم تفعيل المصادقة الثنائية/);
+    expect(settings).toMatch(/غير متاحة بعد/);
+    const trust = fs.readFileSync("app/trust/page.tsx", "utf8");
+    expect(trust).not.toMatch(/TOTP لأدوار المسؤولين/);
+    expect(trust).toMatch(/لا توجد مصادقة ثانية/);
+  });
 });

@@ -78,7 +78,6 @@ function SettingsPageInner() {
   const [currentPwd, setCurrentPwd] = useState("");
   const [newPwd, setNewPwd] = useState("");
   const [confirmPwd, setConfirmPwd] = useState("");
-  const [twoFA, setTwoFA] = useState(false);
 
   const [emailMarketing, setEmailMarketing] = useState(true);
   const [emailProduct, setEmailProduct] = useState(true);
@@ -373,15 +372,11 @@ function SettingsPageInner() {
                 </form>
 
                 <div className="border-t border-white/10 pt-6">
-                  <Toggle
-                    checked={twoFA}
-                    onChange={(v) => {
-                      setTwoFA(v);
-                      toast.message(v ? "تم تفعيل المصادقة الثنائية." : "تم تعطيل المصادقة الثنائية.");
-                    }}
-                    label="المصادقة الثنائية (2FA)"
-                    description="طبقة حماية إضافية: نطلب رمزاً من تطبيق المصادقة عند كل تسجيل دخول."
-                  />
+                  <p className="font-semibold text-white mb-1">المصادقة الثنائية (2FA)</p>
+                  <p className="text-sm text-neutral-400">
+                    غير متاحة بعد. كان هنا مفتاح يوهم بتفعيلها دون أن يفعّل شيئًا، وأُزيل.
+                    الحساب محمي الآن بكلمة المرور أو بحساب Google الذي سجّلت به الدخول.
+                  </p>
                 </div>
               </CardContent>
             </Card>
