@@ -135,17 +135,28 @@ const BASIS_AR = { assumption: "افتراض", user_fact: "معلومة منك",
 /** Render the plan as Arabic markdown for chat and export. */
 export function planToMarkdown(plan: ValidatedPlan): string {
   const list = (pts: { text: string; basis: keyof typeof BASIS_AR }[]) =>
-    pts.length ? pts.map((p) => `- ${p.text} (${BASIS_AR[p.basis]})`).join("\n") : "- لا يوجد";
+    pts.map((p) => `- ${p.text} (${BASIS_AR[p.basis]})`).join("\n");
+  // Sections the short (guest) plan did not produce are left out. Printing
+  // "none" under strengths or competitors reads as a finding, not as a gap.
+  const section = (title: string, body: string) => (body.trim() ? `### ${title}\n${body}` : "");
+  const compact =
+    plan.swot.strengths.length + plan.swot.weaknesses.length + plan.swot.opportunities.length + plan.swot.threats.length === 0 &&
+    plan.competitors.length === 0 &&
+    !plan.targetCustomer.trim();
   return [
     `## الحكم: ${VERDICT_AR[plan.verdict]}`,
     plan.verdictReason,
-    `### العميل المستهدف\n${plan.targetCustomer}`,
-    `### نقاط القوة\n${list(plan.swot.strengths)}`,
-    `### نقاط الضعف\n${list(plan.swot.weaknesses)}`,
-    `### الفرص\n${list(plan.swot.opportunities)}`,
-    `### التهديدات\n${list(plan.swot.threats)}`,
-    `### المنافسون\n${plan.competitors.length ? plan.competitors.map((c) => `- ${c.name}: ${c.note} (${BASIS_AR[c.basis]})`).join("\n") : "- لم يُحدَّد"}`,
-    `### المخاطر\n${list(plan.risks)}`,
+    compact ? "_نسخة مختصرة: الحكم والمخاطر والتحقق والخطوات. تفاصيل العميل والمنافسين في النسخة الكاملة بعد تسجيل الدخول._" : "",
+    section("العميل المستهدف", plan.targetCustomer),
+    section("نقاط القوة", list(plan.swot.strengths)),
+    section("نقاط الضعف", list(plan.swot.weaknesses)),
+    section("الفرص", list(plan.swot.opportunities)),
+    section("التهديدات", list(plan.swot.threats)),
+    section(
+      "المنافسون",
+      plan.competitors.map((c) => `- ${c.name}: ${c.note} (${BASIS_AR[c.basis]})`).join("\n"),
+    ),
+    section("المخاطر", list(plan.risks)),
     plan.toVerify.length
       ? `### تحقق منها قبل أي إنفاق\n${verificationMarkdown(verificationLinks(plan.toVerify))}`
       : "",
