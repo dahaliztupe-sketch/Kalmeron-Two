@@ -1,0 +1,65 @@
+/**
+ * The map of what belongs to a single user, shared by the deletion executor and the
+ * data export so the two can never drift apart: everything listed here is deleted on
+ * account deletion and included in the export.
+ *
+ * Three shapes exist in Firestore:
+ *   - top-level collections whose documents carry a `userId` field,
+ *   - top-level collections keyed by the uid as the document id,
+ *   - the `users/{uid}` document with its subcollections.
+ */
+
+/** Top-level collections whose documents carry a `userId` field (see firestore.rules). */
+export const USER_FIELD_COLLECTIONS = [
+  'validated_plans',
+  'ideas',
+  'business_plans',
+  'chat_history',
+  'user_memory',
+  'saved_companies',
+  'mistakes_viewed',
+  'personas',
+  'market_experiments',
+  'feedbacks',
+  // Uploaded document text and its embeddings (src/lib/rag/user-rag.ts).
+  'rag_chunks',
+  // Phone/handle registrations that map a number or channel id back to the account.
+  'whatsapp_registrations',
+  'channel_identities',
+  // WhatsApp bot transcripts: the user's messages and the assistant's replies.
+  'whatsapp_conversations',
+  // Per-user counters, queued actions, support messages and behavioural events.
+  'usage_daily',
+  'action_requests',
+  'support_tickets',
+  'analytics_events',
+] as const;
+
+/** Top-level collections keyed by the uid as document id. */
+export const USER_DOC_COLLECTIONS = [
+  'user_credits',
+  'runway_snapshots',
+  'company_workspaces',
+  // The company twin is keyed by uid (src/lib/memory/shared-memory.ts, and the
+  // weekly cron jobs read twins/<uid>), as is the time-to-first-value record.
+  'twins',
+  'ttfv',
+] as const;
+
+/**
+ * Collections that are workspace- or owner-scoped rather than keyed by a single
+ * `userId` field. The export probes several owner field names; deletion leaves them
+ * alone because they can hold other members' data.
+ */
+export const EXPORT_OWNER_FIELD_COLLECTIONS = [
+  'workspaces',
+  'workspace_members',
+  'learned_skills',
+  'launch_runs',
+  'meetings',
+  'experts',
+  'api_keys',
+  'webhook_subscriptions',
+] as const;
+
+export const USER_TREE_COLLECTION = 'users';
