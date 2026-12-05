@@ -66,10 +66,11 @@ describe("/api/ideas/analyze format=plan (signed in)", () => {
     expect(generate.mock.calls[1][0].contents).toContain("The previous answer was not valid");
   });
 
-  it("falls back to markdown analysis when JSON is invalid twice", async () => {
+  it("falls back to markdown analysis when JSON is invalid three times", async () => {
     generate
       .mockResolvedValueOnce({ text: "not json" })
       .mockResolvedValueOnce({ text: "still not" })
+      .mockResolvedValueOnce({ text: "nope" })
       .mockResolvedValueOnce({ text: "تحليل نصي" });
     const j = await (await POST(req({ ideaDesc: "فكرة", format: "plan" }, "token"))).json();
     expect(j.plan).toBeNull();
@@ -77,7 +78,7 @@ describe("/api/ideas/analyze format=plan (signed in)", () => {
     // The prose has no basis labels and no verification list, so the response has
     // to say that rather than let it pass as the structured plan.
     expect(j.degraded).toBe("plan_not_structured");
-    expect(generate).toHaveBeenCalledTimes(3);
+    expect(generate).toHaveBeenCalledTimes(4);
   });
 
   it("falls back when the plan model call throws", async () => {

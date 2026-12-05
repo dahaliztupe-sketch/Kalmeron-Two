@@ -237,9 +237,10 @@ export async function POST(request: NextRequest) {
     }
 
     if (body.format === 'plan' && !isGuest) {
-      // Up to 2 attempts: if the first answer is not a valid plan, retry once with the failure reason.
+      // Up to 3 attempts: a signed-in run on a weak idea fell to prose after two bad answers.
+      // Each retry carries the failure reason.
       let feedback = '';
-      for (let attempt = 1; attempt <= 2; attempt++) {
+      for (let attempt = 1; attempt <= 3; attempt++) {
         try {
           const planResp = await ai.models.generateContent({
             model,
