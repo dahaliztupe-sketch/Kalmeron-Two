@@ -38,3 +38,7 @@ python-bidi==0.6.3
 reportlab==4.2.5
 # pytest >=8.4.0 fixes temporary-directory DoS (CVE-2025-47287)
 pytest==9.2.0
+# httpx: required by starlette TestClient (used by the health tests)
+httpx==0.28.1
+# certifi: pulled in by httpx; versions before 2026.10.18 are flagged by OSV (PYSEC-2026-4320)
+certifi==2026.11.20
