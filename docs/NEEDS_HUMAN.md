@@ -349,3 +349,35 @@ What he has to decide:
 One more gap worth knowing: the daily Firestore backup is not covered by user
 deletion, so an old backup can still contain a deleted account until it rolls
 over. The privacy page now says that instead of implying a clean wipe.
+
+---
+
+## 22. Free-tier model providers may train on the prompts
+
+The DPIA said chat history is "not used to train the underlying Gemini model",
+pointing at an `excludeFromTraining: true` flag in `src/lib/llm/providers.ts`.
+No such flag exists anywhere in the repo, and the provider behaviour depends on
+the tier, not on a code setting.
+
+What Google's Gemini API terms say today (fetched 2026-12-05,
+https://ai.google.dev/gemini-api/terms): on the **unpaid** quota Google uses
+submitted content and responses to improve its products and machine-learning
+technology, and human reviewers may read API input and output; on the **paid**
+quota it does not train on prompts and processes them under its Data Processing
+Addendum. `src/lib/llm/providers.ts` deliberately prefers free tiers first
+(Gemini free quota, OpenRouter `:free`, Groq free) to keep cost at zero.
+
+So today, a user's chat text can reach an unpaid endpoint whose terms allow
+using it to improve the provider's services. The PII redactor strips
+identifiers before the call, but it does not change that.
+
+What he has to decide:
+
+1. Accept it and keep the free tiers (the copy on `/privacy` now says a free
+   tier may use the text to improve the provider's services, which is honest).
+2. Or restrict user-content calls to paid endpoints: enable billing on the
+   Gemini API key, or set `KALMERON_PROVIDER_ORDER` to paid providers only.
+   That costs money per call, which is why this is his call and not mine.
+
+The DPIA purpose-limitation line now states the tier distinction instead of the
+nonexistent flag, and cites the terms page it came from.
