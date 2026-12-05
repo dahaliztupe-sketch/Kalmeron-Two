@@ -215,7 +215,13 @@ Fixed so far, each checked against the tree: the frozen-features inventory, the 
 
 Still unread by a person: the dashboard pages, which are only reachable signed in. The copy has been checked against the code on every page I unfroze, but nobody has looked at the rendered result as a signed-in user since the auth fix.
 
-## 17. CI jobs have no timeout, and the fix needs a token scope only he can grant
+## 17. CI jobs have no timeout (token scope granted 2026-12-05; timeouts still to land)
+
+**Update 2026-12-05:** the owner approved adding the Workflows permission, and the
+agent's fine-grained token now has it (Kalmeron-Two only). The osv-scanner bump
+and the `services/pdf-worker` pytest job landed through that scope (#416). The
+job timeouts below are still not applied. The text underneath is the original
+write-up and is kept for the numbers.
 
 On 2026-12-03 the standalone Lint workflow (`.github/workflows/lint.yml`) hung
 in "Install dependencies" for nine minutes on #205 and never finished. GitHub's
@@ -336,15 +342,10 @@ legal records with no automatic expiry, and it names the two real buttons
 (`/settings/privacy` deletes the account, `/settings` deletes the data only).
 The DPIA no longer claims a 90-day default.
 
-What he has to decide:
-
-1. A retention window for chat history: 30 days, 90 days, a year, or keep it
-   until the user deletes it. Storage cost and PDPL Article 22 both point at
-   picking a number.
-2. Whether to build the purge job. If the answer is yes, it is one cron route
-   under `app/api/cron/` sweeping timestamped chat documents older than the
-   window, plus a line in `test/cron-schedule.test.ts`. Until it exists, the
-   honest copy is "kept until you delete it", which is what the pages say now.
+**Decided by the owner 2026-12-05:** keep chat history until the user deletes it.
+No retention window and no purge job. That is already what the pages say, so
+nothing in the code or copy changes. Reopen it if a window is ever wanted: one
+cron route under `app/api/cron/` plus a line in `test/cron-schedule.test.ts`.
 
 One more gap worth knowing: the daily Firestore backup is not covered by user
 deletion, so an old backup can still contain a deleted account until it rolls
@@ -371,13 +372,10 @@ So today, a user's chat text can reach an unpaid endpoint whose terms allow
 using it to improve the provider's services. The PII redactor strips
 identifiers before the call, but it does not change that.
 
-What he has to decide:
-
-1. Accept it and keep the free tiers (the copy on `/privacy` now says a free
-   tier may use the text to improve the provider's services, which is honest).
-2. Or restrict user-content calls to paid endpoints: enable billing on the
-   Gemini API key, or set `KALMERON_PROVIDER_ORDER` to paid providers only.
-   That costs money per call, which is why this is his call and not mine.
+**Decided by the owner 2026-12-05:** keep the free tiers. `/privacy` already says
+a free tier may use the text to improve the provider's services. No billing is
+enabled. Reversal (a spend decision): enable billing on the Gemini key or set
+`KALMERON_PROVIDER_ORDER` to paid providers only.
 
 The DPIA purpose-limitation line now states the tier distinction instead of the
 nonexistent flag, and cites the terms page it came from.
@@ -396,8 +394,8 @@ What is true today: sign-in is Firebase Auth (email/password or Google), email
 verification, and role checks on the server. An admin account is protected by
 its password alone.
 
-What he has to decide: Firebase Auth multi-factor (TOTP) needs the project
+**Deferred by the owner 2026-12-05.** Firebase Auth multi-factor (TOTP) needs the project
 upgraded to Identity Platform, which puts auth on the paid Google Cloud billing
-path. That is a spend decision, so it is his. Until then the honest position is
+path, so it waits. Until then the honest position is
 the one now on the pages, and admin accounts should use Google sign-in with 2FA
 enabled on the Google account itself, which is free and needs no code.
