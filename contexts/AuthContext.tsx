@@ -89,6 +89,12 @@ interface AuthContextType {
    */
   dbUserLoading: boolean;
   /**
+   * `true` when the Firestore profile read failed (after one automatic
+   * retry). A failed read is not an incomplete profile: guards must show a
+   * retry instead of sending an existing user through onboarding.
+   */
+  dbUserError: boolean;
+  /**
    * Sign in with Google. Pass `remember=false` to use session persistence
    * (the user is signed out automatically when they close the browser).
    * Defaults to `true` (persistent across browser restarts).
@@ -158,6 +164,7 @@ function MockAuthProvider({ children }: { children: React.ReactNode }) {
     dbUser: MOCK_DB_USER,
     loading: false,
     dbUserLoading: false,
+    dbUserError: false,
     signInWithGoogle: async () => {},
     signInWithRedirectFlow: async () => {},
     signOut: async () => {},
@@ -175,13 +182,16 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
   // signed-out experience rather than flashing skeletons forever.
   const [loading, setLoading] = useState(FIREBASE_READY);
   const [dbUserLoading, setDbUserLoading] = useState(false);
+  // فشل قراءة المستند بعد إعادة المحاولة. لا يعني أن الملف ناقص — يعني أننا
+  // لا نعرفه، وعلى الواجهة أن تقول ذلك بدل أن تعتبر المستخدم جديداً.
+  const [dbUserError, setDbUserError] = useState(false);
   // Tracks if mergeDBUser was called for the current uid. When true, we will
   // NOT overwrite local optimistic state with a stale Firestore re-fetch —
   // this prevents the post-onboarding bounce where a background fetch races
   // an in-flight write and momentarily reports profile_completed=false.
   const optimisticUidRef = React.useRef<string | null>(null);
 
-  const fetchOrCreateDBUser = async (currentUser: User) => {
+  const fetchOrCreateDBUser = async (currentUser: User, attempt = 1): Promise<void> => {
     setDbUserLoading(true);
     try {
       const userRef = doc(db, "users", currentUser.uid);
@@ -209,6 +219,7 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
           // keep current optimistic dbUser
         } else {
           setDbUser(serverData);
+          setDbUserError(false);
           // server caught up — drop the optimistic guard
           if (serverData.profile_completed) optimisticUidRef.current = null;
         }
@@ -217,6 +228,15 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
       console.error("Error setting up user doc:", error);
       // Swallowing this is how a broken Firestore client stayed invisible.
       reportClientError(error, "auth:fetchOrCreateDBUser");
+      // قراءة فاشلة ليست ملفاً ناقصاً. نحاول مرة أخرى بهدوء (معظم الفشل لحظي:
+      // تجديد رمز، أو تعارض مباشرة بعد كتابة)، وإن فشلت الثانية نُعلن الخطأ
+      // صراحةً بدل أن يفسّره AuthGuard كـ"مستخدم جديد" ويقذفه إلى onboarding.
+      if (attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 1_200));
+        await fetchOrCreateDBUser(currentUser, attempt + 1);
+        return;
+      }
+      setDbUserError(true);
     } finally {
       setDbUserLoading(false);
     }
@@ -428,10 +448,20 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshDBUser = async () => {
     if (!FIREBASE_READY) return;
-    if (user) {
+    if (!user) return;
+    setDbUserLoading(true);
+    try {
       const userRef = doc(db, "users", user.uid);
       const snap = await getDoc(userRef);
-      if (snap.exists()) setDbUser(snap.data() as DBUser);
+      if (snap.exists()) {
+        setDbUser(snap.data() as DBUser);
+        setDbUserError(false);
+      }
+    } catch (error) {
+      reportClientError(error, "auth:refreshDBUser");
+      setDbUserError(true);
+    } finally {
+      setDbUserLoading(false);
     }
   };
 
@@ -450,7 +480,7 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, dbUser, loading, dbUserLoading, signInWithGoogle,
+    <AuthContext.Provider value={{ user, dbUser, loading, dbUserLoading, dbUserError, signInWithGoogle,
       signInWithRedirectFlow, signOut, refreshDBUser, mergeDBUser }}>
       {children}
     </AuthContext.Provider>
