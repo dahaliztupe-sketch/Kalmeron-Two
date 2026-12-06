@@ -45,9 +45,12 @@ export function createSettlement(
     },
     refund: async (reason: string) => {
       if (settled) return false;
-      // A second concurrent caller (deadline + finally) joins the first write
-      // instead of racing it.
-      if (inFlight) return inFlight;
+      // A second concurrent caller (deadline + finally) waits for the first
+      // write instead of racing it, and reports that it did not do the refund.
+      if (inFlight) {
+        await inFlight;
+        return false;
+      }
 
       inFlight = (async () => {
         let lastError: Error | undefined;

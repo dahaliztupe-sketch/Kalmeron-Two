@@ -119,6 +119,6 @@ describe('refund writes that fail', () => {
     const [a, b] = await Promise.all([s.refund('deadline'), s.refund('no_done')]);
     expect(refund).toHaveBeenCalledTimes(1);
     expect(a).toBe(true);
-    expect(b).toBe(true);
+    expect(b).toBe(false);
   });
 });
