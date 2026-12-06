@@ -25,7 +25,7 @@ export async function legalGuideAction(query: string, context?: string): Promise
       const system = learnedAddon ? `${baseSystem}\n\n${learnedAddon}` : baseSystem;
       const fullQuery = context ? `السياق: ${context}\n\nالاستفسار: ${query}` : query;
       const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
-        model: MODELS.PRO,
+        model: MODELS.FLASH,
         system,
         prompt: fullQuery,
       }), { agent: 'legal-guide', timeoutMs: 20_000 });

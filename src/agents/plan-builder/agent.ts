@@ -51,7 +51,7 @@ ${benchmarks}
 
     const messages: ModelMessage[] = [...conversationHistory, { role: 'user', content: prompt }];
     return streamText({
-      model: MODELS.PRO,
+      model: MODELS.FLASH,
       system: PLAN_BUILDER_SYSTEM_PROMPT,
       messages,
     });
@@ -60,7 +60,7 @@ ${benchmarks}
 
 export async function generateStructuredPlan(projectInfo: string): Promise<BusinessPlan> {
   const { object } = await withModelCeiling((abortSignal) => generateObject({ abortSignal,
-    model: MODELS.PRO,
+    model: MODELS.FLASH,
     system: PLAN_BUILDER_SYSTEM_PROMPT,
     prompt: `قم بإنشاء خطة عمل منظمة لهذا المشروع: ${projectInfo}`,
     schema: BusinessPlanSchema,
