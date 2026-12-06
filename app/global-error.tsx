@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import * as Sentry from "@sentry/nextjs";
+import { reportClientError } from "@/src/lib/report-client-error";
 import { Button } from "@/components/ui/button";
 import { AlertOctagon } from "lucide-react";
 
@@ -27,6 +28,11 @@ export default function GlobalError({
     } catch {
       /* Sentry isn't configured in this env — best-effort only. */
     }
+    // Zero-account path: this prints to the server runtime logs even when
+    // Sentry has no DSN.
+    reportClientError(error, "boundary:global-error", {
+      digest: error.digest ?? "n/a",
+    });
   }, [error]);
 
   return (

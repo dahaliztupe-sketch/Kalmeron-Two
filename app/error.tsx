@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import Link from 'next/link';
 import * as Sentry from '@sentry/nextjs';
+import { reportClientError } from '@/src/lib/report-client-error';
 
 export default function GlobalRouteError({
   error,
@@ -13,6 +14,7 @@ export default function GlobalRouteError({
 }) {
   useEffect(() => {
     Sentry.captureException(error);
+    reportClientError(error, 'boundary:app-error', { digest: error.digest });
   }, [error]);
 
   return (
