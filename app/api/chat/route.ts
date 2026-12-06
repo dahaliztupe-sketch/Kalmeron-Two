@@ -174,15 +174,27 @@ export async function POST(req: NextRequest) {
     // `done` event; every other ending (model error, deadline, visitor closing
     // the tab) refunds it, because the user got nothing for it.
     const charged = creditResult.charged;
-    settlement = createSettlement(async (reason: string) => {
-      if (!charged) return;
-      try {
+    // Throws on a failed write so the settlement can retry it and can tell a
+    // real refund from a lost one. `onFailure` logs what a human needs to
+    // reconcile the credit by hand.
+    settlement = createSettlement(
+      async (reason: string) => {
+        if (!charged) return;
         await creditManager.refundCredits(charged, reason);
-        log.info({ msg: 'credits_refunded', reason, userId });
-      } catch (e) {
-        log.warn({ msg: 'credits_refund_failed', reason, err: (e as Error)?.message });
-      }
-    });
+        log.info({ msg: 'credits_refunded', reason, userId, amount: charged });
+      },
+      {
+        onFailure: (reason, error) => {
+          log.error({
+            msg: 'credits_refund_failed',
+            reason,
+            userId,
+            amount: charged,
+            err: error.message,
+          });
+        },
+      },
+    );
   }
 
   mark('credits');
@@ -256,9 +268,12 @@ export async function POST(req: NextRequest) {
   let sentTerminal = false;
 
   const deadlineTimer = setTimeout(() => {
-    void settleRefund('deadline');
-    sentTerminal = true;
-    try {
+    // The refund is awaited before the stream closes: a fire-and-forget refund
+    // can be lost when the invocation ends, and then the charge stands.
+    void (async () => {
+      await settleRefund('deadline');
+      sentTerminal = true;
+      try {
       streamController?.enqueue(
         encoder.encode(
           sseEncode('error', {
@@ -268,9 +283,10 @@ export async function POST(req: NextRequest) {
         ),
       );
       streamController?.close();
-    } catch {
-      /* already closed */
-    }
+      } catch {
+        /* already closed */
+      }
+    })();
   }, SERVER_DEADLINE_MS);
 
   const stream = new ReadableStream({
