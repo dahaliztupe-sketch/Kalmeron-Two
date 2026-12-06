@@ -3,7 +3,9 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
-import { Loader2, RefreshCw } from "lucide-react";
+import Link from "next/link";
+import { Loader2, RefreshCw, Home, ArrowRight } from "lucide-react";
+import { AppShell } from "@/components/layout/AppShell";
 import { decideGuardAction } from "./guard-decision";
 
 interface AuthGuardProps {
@@ -75,25 +77,49 @@ export function AuthGuard({ children, requireProfile = true }: AuthGuardProps) {
 
   // قراءة الملف فشلت: لا نعرف حالته، فلا نحكم عليه. الشخص يعيد المحاولة
   // بدل أن يُقذف إلى onboarding ويظن أنه فقد حسابه.
+  //
+  // القشرة تبقى: التنقّل لا يُستبدل أبداً. خطأ لحظي أثناء نشر كان يحبس المستخدم
+  // في شاشة واحدة بلا مخرج — لا قائمة، ولا طريق إلى بقية المنتج، ولا حتى زر
+  // للخلف. الخطأ يظهر في مكانه داخل الصفحة، ومعه مخرجان: إعادة المحاولة، أو
+  // الخروج إلى الرئيسية.
   if (action === "profile-error") {
     return (
-      <div className="min-h-screen bg-[#0A0A0F] flex items-center justify-center px-6">
-        <div className="max-w-md text-center space-y-4">
-          <h1 className="text-white text-lg font-semibold">تعذّر تحميل ملفك الشخصي</h1>
-          <p className="text-neutral-400 text-sm leading-relaxed">
-            لم يُفقد أي شيء من بياناتك. تعذّر الوصول إلى ملفك الآن، وهذا غالباً اتصال
-            لحظي. أعد المحاولة.
-          </p>
-          <button
-            type="button"
-            onClick={() => void refreshDBUser()}
-            className="inline-flex items-center gap-2 rounded-xl bg-[rgb(var(--brand-cyan))] px-4 py-2 text-sm font-semibold text-black"
-          >
-            <RefreshCw size={16} />
-            إعادة المحاولة
-          </button>
+      <AppShell>
+        <div className="p-6 max-w-3xl mx-auto">
+          <div className="border rounded-lg p-6 bg-[rgb(var(--card))] text-[rgb(var(--card-foreground))]">
+            <h1 className="text-lg font-semibold mb-2">تعذّر تحميل ملفك الشخصي</h1>
+            <p className="text-sm text-gray-400 leading-relaxed mb-4">
+              لم يُفقد أي شيء من بياناتك. تعذّر الوصول إلى ملفك الآن، وهذا غالباً اتصال
+              لحظي. أعد المحاولة، أو تابع إلى صفحة أخرى — بقية المنتج تعمل.
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => void refreshDBUser()}
+                className="inline-flex items-center gap-2 rounded-xl bg-[rgb(var(--brand-cyan))] px-4 py-2 text-sm font-semibold text-black"
+              >
+                <RefreshCw size={16} />
+                إعادة المحاولة
+              </button>
+              <Link
+                href="/dashboard"
+                className="inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium"
+              >
+                <Home size={16} />
+                الرئيسية
+              </Link>
+              <button
+                type="button"
+                onClick={() => router.back()}
+                className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium text-gray-300 hover:text-white"
+              >
+                <ArrowRight size={16} />
+                رجوع
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
+      </AppShell>
     );
   }
 
