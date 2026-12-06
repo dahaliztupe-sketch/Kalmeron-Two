@@ -43,6 +43,13 @@ import { CreditExhaustedBanner } from "@/components/billing/CreditExhaustedBanne
 import { TurnCounter } from "@/components/billing/TurnCounter";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { reportClientError } from "@/src/lib/report-client-error";
+import {
+  FAILURE_TITLE,
+  FAILURE_BODY,
+  isFailureBubble,
+  bubbleShowsActions,
+  bubbleAttribution,
+} from "@/src/lib/chat/failure";
 
 // ── Slash command definitions ──────────────────────────────────────────────
 /**
@@ -241,6 +248,10 @@ type ChatMessage = {
   agentId?: string;
   thinking?: boolean;
   timedOut?: boolean;
+  /** الدور فشل: لا إجابة وصلت، فالفقاعة تُعرض كخطأ واحد لا كرد. */
+  failed?: boolean;
+  /** سبب الفشل كما أبلغ عنه الخادم، إن أبلغ. */
+  failureDetail?: string;
 };
 
 type CouncilResponse = {
@@ -957,6 +968,10 @@ function MessageBubble({ m, isStreaming, activePhases, onFeedback, onRetry }: {
       <Avatar className="h-8 w-8 shrink-0 border border-white/10 overflow-hidden">
         {isUser ? (
           <AvatarFallback className="bg-indigo-500/20 text-indigo-300 font-semibold text-sm">أ</AvatarFallback>
+        ) : bubbleAttribution(m) === null ? (
+          <AvatarFallback className="bg-rose-500/15 text-rose-300">
+            <AlertCircle className="w-4 h-4" />
+          </AvatarFallback>
         ) : (
           <div className="w-full h-full bg-[#070A18] flex items-center justify-center">
             <Image
@@ -974,7 +989,9 @@ function MessageBubble({ m, isStreaming, activePhases, onFeedback, onRetry }: {
         "rounded-2xl px-4 py-3.5 max-w-[85%] md:max-w-[75%] text-sm shadow-sm border relative",
         isUser
           ? "bg-indigo-500/10 border-indigo-500/20 text-white rounded-tr-sm"
-          : "bg-white/[0.04] border-white/10 text-neutral-100 rounded-tl-sm"
+          : isFailureBubble(m)
+            ? "bg-rose-500/[0.04] border-rose-500/20 text-neutral-100 rounded-tl-sm"
+            : "bg-white/[0.04] border-white/10 text-neutral-100 rounded-tl-sm"
       )}>
         {!isUser && (m.phases?.length || isStreaming) ? (
           <div className="mb-3 pb-3 border-b border-white/10">
@@ -986,7 +1003,7 @@ function MessageBubble({ m, isStreaming, activePhases, onFeedback, onRetry }: {
         ) : null}
 
         {/* Streaming or thinking indicator */}
-        {(isStreaming || m.thinking) && !m.content && !m.timedOut && (
+        {(isStreaming || m.thinking) && !m.content && !isFailureBubble(m) && (
           <div className="flex flex-col gap-2 py-1">
             <div className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-cyan-400 animate-bounce [animation-delay:0ms]" />
@@ -999,23 +1016,38 @@ function MessageBubble({ m, isStreaming, activePhases, onFeedback, onRetry }: {
           </div>
         )}
 
-        {/* Timeout error with retry CTA */}
-        {m.timedOut && (
-          <div className="flex flex-col gap-2 py-1" dir="rtl">
-            <p className="text-sm text-rose-300">انتهت مهلة الاستجابة (30 ثانية). يرجى المحاولة مجدداً.</p>
+        {/* فشل الدور: خطأ واحد في مكانه، بلا نسبة إلى وكيل وبلا أدوات تقييم */}
+        {isFailureBubble(m) && (
+          <div className="flex flex-col gap-2 py-0.5" dir="rtl">
+            <p className="flex items-center gap-1.5 text-xs font-medium text-rose-300">
+              <AlertCircle className="w-3.5 h-3.5" />
+              {FAILURE_TITLE}
+            </p>
+            <p className="text-sm text-neutral-300 leading-relaxed">
+              {m.failureDetail
+                || (m.timedOut ? "انتهت مهلة الاستجابة قبل وصول الرد. جرّب مرة أخرى." : FAILURE_BODY)}
+            </p>
+            {m.content && (
+              <div className="mt-1 pt-2 border-t border-rose-500/15">
+                <p className="text-[10px] text-neutral-500 mb-1">ما وصل قبل الانقطاع</p>
+                <div className="text-sm text-neutral-400 leading-relaxed" dir="auto">
+                  <ReactMarkdown>{m.content}</ReactMarkdown>
+                </div>
+              </div>
+            )}
             {onRetry && (
               <button
                 onClick={onRetry}
                 className="self-start flex items-center gap-1.5 text-xs text-indigo-300 hover:text-white border border-indigo-500/30 hover:border-indigo-400/50 px-3 py-1.5 rounded-xl transition-all bg-indigo-500/5 hover:bg-indigo-500/10"
               >
                 <RefreshCw className="w-3 h-3" />
-                أعد الإرسال
+                أعد المحاولة
               </button>
             )}
           </div>
         )}
 
-        {m.content && (
+        {m.content && !isFailureBubble(m) && (
           isUser ? (
             <div className="prose prose-sm prose-invert max-w-none" dir="auto">
               <ReactMarkdown>{m.content}</ReactMarkdown>
@@ -1055,7 +1087,7 @@ function MessageBubble({ m, isStreaming, activePhases, onFeedback, onRetry }: {
           </div>
         )}
 
-        {!isUser && m.content && !isStreaming && (
+        {!isUser && !isStreaming && bubbleShowsActions(m) && (
           <div className="absolute -bottom-7 left-0 flex items-center gap-1">
             <CopyButton text={m.content} />
             {onFeedback && (
@@ -1416,11 +1448,17 @@ const CHAT_IDLE_TIMEOUT_MS = 55_000;
           setMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId
-                ? { ...m, content: collectedText || message, thinking: false }
+                ? {
+                  ...m,
+                  content: collectedText,
+                  failureDetail: message,
+                  thinking: false,
+                  failed: true,
+                }
                 : m
             )
           );
-          toast.error(message);
+          // لا توست هنا: الخطأ يظهر مرة واحدة، في مكانه داخل المحادثة.
         }
       };
 
@@ -1438,15 +1476,19 @@ const CHAT_IDLE_TIMEOUT_MS = 55_000;
       // The stream closed. If it never reached a terminal event the answer is
       // gone, so the bubble has to stop looking like one is still coming.
       if (streamOutcome(sawTerminal) === "incomplete") {
-        const message = collectedText
-          ? collectedText
-          : "لم يكتمل الرد هذه المرة. لم يُخصم رصيد لهذه المحاولة، جرّب إرسال السؤال مرة أخرى.";
         setMessages((prev) =>
           prev.map((m) =>
-            m.id === assistantId ? { ...m, content: message, thinking: false } : m
+            m.id === assistantId
+              ? {
+                ...m,
+                content: collectedText,
+                failureDetail: FAILURE_BODY,
+                thinking: false,
+                failed: true,
+              }
+            : m
           )
         );
-        toast.error("لم يكتمل الرد هذه المرة. جرّب مرة أخرى.");
       }
     } catch (err: unknown) {
       const isAbort = err instanceof Error && err.name === "AbortError";
@@ -1460,10 +1502,11 @@ const CHAT_IDLE_TIMEOUT_MS = 55_000;
           )
         );
       } else if (!isAbort) {
-        toast.error(tToasts("connectionLost"));
         setMessages((prev) =>
           prev.map((m) =>
-            m.id === assistantId ? { ...m, content: tToasts("genericError"), thinking: false } : m
+            m.id === assistantId
+              ? { ...m, content: FAILURE_BODY, thinking: false, failed: true }
+              : m
           )
         );
       }
@@ -1946,7 +1989,7 @@ const CHAT_IDLE_TIMEOUT_MS = 55_000;
                     isStreaming={isAssistantStreaming}
                     activePhases={activePhases}
                     onFeedback={onFeedback}
-                    onRetry={m.timedOut ? () => {
+                    onRetry={isFailureBubble(m) ? () => {
                       const lastUser = [...messages].reverse().find((x) => x.role === "user");
                       if (lastUser) void sendMessage(lastUser.content);
                     } : undefined}
