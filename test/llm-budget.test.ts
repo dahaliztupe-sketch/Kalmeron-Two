@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { attemptBudgetMs, DEFAULT_ATTEMPT_TIMEOUT_MS } from '@/src/lib/llm/budget';
+import { attemptBudgetMs, DEFAULT_ATTEMPT_TIMEOUT_MS } from '@/src/lib/llm/attempt-budget';
 
 /**
  * A gateway call may try three models. Each attempt used to get the full 60s

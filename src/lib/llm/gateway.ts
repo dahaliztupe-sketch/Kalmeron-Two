@@ -11,7 +11,7 @@
  * التوقيع مع إضافة حقل `ctx` (agent / userId / softCostBudgetUsd).
  */
 
-import { attemptBudgetMs, LlmBudgetExceededError } from '@/src/lib/llm/budget';
+import { attemptBudgetMs, LlmBudgetExceededError } from '@/src/lib/llm/attempt-budget';
 import {
   generateText,
   generateObject,
