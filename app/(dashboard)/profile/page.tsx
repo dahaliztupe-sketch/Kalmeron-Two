@@ -11,6 +11,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/contexts/AuthContext";
 import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/src/lib/firebase";
+import { saveWithRetry } from "@/src/lib/firestore/save-with-retry";
 import { toast } from "sonner";
 import Link from "next/link";
 import Image from "next/image";
@@ -47,6 +48,9 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  // Set when a save has been pending for a while, so the user is told the write
+  // is still in flight instead of staring at an unchanging spinner.
+  const [slowSave, setSlowSave] = useState(false);
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
 
@@ -96,19 +100,26 @@ export default function ProfilePage() {
     if (!user?.uid || !db || saving) return;
     setSaving(true);
     setError("");
+    const slowTimer = setTimeout(() => setSlowSave(true), 5000);
     try {
-      await setDoc(doc(db, "users", user.uid), {
-        ...profile,
-        email: user.email,
-        updatedAt: serverTimestamp(),
-      }, { merge: true });
+      await saveWithRetry(
+        () =>
+          setDoc(doc(db, "users", user.uid), {
+            ...profile,
+            email: user.email,
+            updatedAt: serverTimestamp(),
+          }, { merge: true }),
+        { timeoutMs: 15000, attempts: 2 },
+      );
       setSaved(true);
       toast.success("تم حفظ الملف الشخصي في Firestore");
       setTimeout(() => setSaved(false), 3000);
     } catch {
-      setError("تعذّر حفظ التغييرات");
-      toast.error("فشل حفظ الملف الشخصي");
+      setError("تعذّر حفظ التغييرات. تحقق من الاتصال ثم حاول مرة أخرى.");
+      toast.error("تعذّر حفظ الملف الشخصي. تحقق من الاتصال ثم حاول مرة أخرى.");
     } finally {
+      clearTimeout(slowTimer);
+      setSlowSave(false);
       setSaving(false);
     }
   }, [user, profile, saving]);
@@ -284,7 +295,7 @@ export default function ProfilePage() {
 
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }}>
                 <button onClick={handleSave} disabled={saving} className="w-full py-3 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white rounded-xl font-medium transition-all disabled:opacity-70 flex items-center justify-center gap-2">
-                  {saving ? <><Loader2 size={16} className="animate-spin" /> جاري الحفظ في Firestore...</> : saved ? <><CheckCircle2 size={16} className="text-emerald-300" /> تم الحفظ بنجاح</> : <><Save size={16} /> حفظ التغييرات</>}
+                  {saving ? <><Loader2 size={16} className="animate-spin" /> {slowSave ? "ما زال الحفظ جارياً... لا تغلق الصفحة" : "جاري الحفظ في Firestore..."}</> : saved ? <><CheckCircle2 size={16} className="text-emerald-300" /> تم الحفظ بنجاح</> : <><Save size={16} /> حفظ التغييرات</>}
                 </button>
               </motion.div>
             </>
