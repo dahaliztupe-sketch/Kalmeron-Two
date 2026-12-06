@@ -98,8 +98,15 @@ async function withCouncil(opts: {
   if (opts.userId) {
     Promise.resolve()
       .then(async () => {
+        // سؤال افتراضي لا يصبح حقيقة: الاستخراج نفسه يرفض أي صياغة استفهامية
+        // أو افتراضية، وما يُحفظ يحمل كلام المستخدم ووقته كمصدر.
         const patch = await extractProfilePatchLLM(opts.userMessage);
-        if (patch) mergeFounderProfile(opts.userId!, patch);
+        if (patch) {
+          mergeFounderProfile(opts.userId!, patch, {
+            saidText: opts.userMessage.slice(0, 400),
+            saidAt: Date.now(),
+          });
+        }
       })
       .catch(() => undefined);
   }

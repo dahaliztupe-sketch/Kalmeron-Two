@@ -46,6 +46,22 @@ export const FounderProfileSchema = z.object({
   // education, prior startups, side projects.
   notes: z.array(z.string()).max(10).default([]),
 
+  /**
+   * مصدر كل حقيقة محفوظة: نص كلام المستخدم نفسه ووقت قوله.
+   * حقيقة بلا مصدر لا تُعرض على الوكيل — هذا ما يمنع أن يصبح سؤال افتراضي
+   * "حقيقة" عن المستخدم.
+   */
+  provenance: z
+    .array(
+      z.object({
+        value: z.string(),
+        saidAt: z.number(),
+        saidText: z.string(),
+      }),
+    )
+    .max(20)
+    .default([]),
+
   // Audit
   updatedAt: z.number(),
   messageCount: z.number().int().min(0).default(0),
@@ -65,6 +81,7 @@ function ensure(userId: string): FounderProfile {
       painPoints: [],
       preferences: [],
       notes: [],
+      provenance: [],
       updatedAt: Date.now(),
       messageCount: 0,
     };
@@ -91,7 +108,11 @@ export function setFounderProfile(p: FounderProfile): void {
  * Merge an extracted partial profile into the existing one. Lists union with
  * cap; scalar fields prefer the *new* value when defined.
  */
-export function mergeFounderProfile(userId: string, patch: Partial<FounderProfile>): FounderProfile {
+export function mergeFounderProfile(
+  userId: string,
+  patch: Partial<FounderProfile>,
+  source?: { saidText: string; saidAt?: number },
+): FounderProfile {
   const cur = ensure(userId);
   const merged: FounderProfile = {
     ...cur,
@@ -100,6 +121,18 @@ export function mergeFounderProfile(userId: string, patch: Partial<FounderProfil
     painPoints: dedup([...(cur.painPoints || []), ...((patch.painPoints as string[]) || [])]).slice(0, 5),
     preferences: dedup([...(cur.preferences || []), ...((patch.preferences as string[]) || [])]).slice(0, 5),
     notes: dedup([...(cur.notes || []), ...((patch.notes as string[]) || [])]).slice(-10),
+    provenance: [
+      ...(cur.provenance || []),
+      ...(source
+        ? [
+            ...(patch.industry ? [{ value: `المجال: ${patch.industry}`, saidAt: source.saidAt ?? Date.now(), saidText: source.saidText }] : []),
+            ...(patch.location ? [{ value: `الموقع: ${patch.location}`, saidAt: source.saidAt ?? Date.now(), saidText: source.saidText }] : []),
+            ...(patch.teamSize !== undefined ? [{ value: `حجم الفريق: ${patch.teamSize}`, saidAt: source.saidAt ?? Date.now(), saidText: source.saidText }] : []),
+            ...(patch.monthlyRevenueEgp !== undefined ? [{ value: `الإيراد الشهري: ${patch.monthlyRevenueEgp}`, saidAt: source.saidAt ?? Date.now(), saidText: source.saidText }] : []),
+            ...((patch.goals || []).map((g) => ({ value: `هدف: ${g}`, saidAt: source.saidAt ?? Date.now(), saidText: source.saidText }))),
+          ]
+        : []),
+    ].slice(-20),
     userId,
     updatedAt: Date.now(),
     messageCount: (cur.messageCount || 0) + 1,
@@ -127,38 +160,37 @@ function dedup(arr: string[]): string[] {
  */
 export function renderProfileContext(p: FounderProfile | null | undefined): string {
   if (!p) return '';
-  const lines: string[] = [];
-  const ident: string[] = [];
-  if (p.industry) ident.push(`المجال: ${p.industry}`);
-  if (p.stage && p.stage !== 'unknown') ident.push(`المرحلة: ${stageAr(p.stage)}`);
-  if (p.location) ident.push(`الموقع: ${p.location}`);
-  if (p.teamSize !== undefined) ident.push(`حجم الفريق: ${p.teamSize}`);
-  if (p.monthlyRevenueEgp !== undefined) ident.push(`الإيراد الشهري ≈ ${p.monthlyRevenueEgp.toLocaleString('en-EG')} EGP`);
-  if (ident.length) lines.push(`- ${ident.join(' · ')}`);
-  if (p.goals.length) lines.push(`- أهداف معلنة: ${p.goals.join(' / ')}`);
-  if (p.painPoints.length) lines.push(`- نقاط الألم: ${p.painPoints.join(' / ')}`);
-  if (p.preferences.length) lines.push(`- تفضيلات: ${p.preferences.join(' / ')}`);
-  if (p.notes.length) lines.push(`- ملاحظات سابقة: ${p.notes.slice(-3).join(' • ')}`);
-  if (!lines.length) return '';
-  return `\n\nملف المؤسس (من جلسات سابقة — استخدمه لتخصيص الجواب، لا تكرره حرفياً):\n${lines.join('\n')}`;
-}
-
-function stageAr(s: string): string {
-  return ({
-    idea: 'فكرة',
-    mvp: 'منتج أولي (MVP)',
-    launched: 'أُطلق حديثاً',
-    growth: 'نمو',
-    scale: 'توسّع',
-  } as Record<string, string>)[s] || s;
+  // لا شيء يُعرض بلا مصدر: الحقول التي جمعها الكود قبل وجود المصادر لا تُمرَّر
+  // إلى دور الوكيل كأنها وقائع مؤكدة.
+  const sourced = p.provenance || [];
+  if (sourced.length === 0) return '';
+  const lines: string[] = ['ما قاله المستخدم سابقاً عن نفسه (بكلامه، لا كوقائع مؤكدة):'];
+  for (const item of sourced.slice(-10)) {
+    lines.push(`- قال المستخدم سابقاً: ${item.value} — وقال حرفياً: "${item.saidText.slice(0, 160)}"`);
+  }
+  return `\n\n${lines.join('\n')}`;
 }
 
 /**
- * Use a cheap LITE call to extract profile patches from the latest user
- * message. Returns null on failure / no signal so the caller can move on.
+ * القاعدة: سؤال افتراضي لا يصبح حقيقة عن المستخدم.
  *
- * Runs *async* in supervisor (fire-and-forget) so it never blocks the
- * response stream — the next turn will benefit from the captured fact.
+ * الاستخراج مسموح فقط حين يقول المستخدم شيئاً عن نفسه بصيغة خبرية: "أنا عندي
+ * شركة…"، "شركتي في…"، "أعمل في…". أي صياغة افتراضية أو استفهامية — "لو عندي
+ * 180 ألف"، "كيف أسعّر…"، "مشروع حلويات في الإسكندرية؟" — لا تُستخرج أبداً،
+ * لأن الأرقام والأماكن فيها أمثلة داخل سؤال لا وقائع عن صاحبها.
+ */
+const HYPOTHETICAL = /(\bلو\b|إذا\s|اذا\s|تخيّل|تخيل|افترض|بفرض|ماذا|هل\s|كيف|لماذا|أين|متى|كم\s|اقترح|أحتاج|أريد|أفكر|عندي\s+\d|؟)/;
+const EXPLICIT = /(أنا\s+(?:عندي|أملك|أعمل|أدير|مؤسس)|عندي\s+(?:شركة|مشروع|متجر|مصنع|مطعم|فريق)|شركتي\s|مشروعي\s+(?:في|اسمه|يعمل)|أعمل\s+في|أدير\s)/;
+
+export function isExplicitSelfStatement(message: string): boolean {
+  const text = (message || '').trim();
+  if (!text) return false;
+  if (HYPOTHETICAL.test(text)) return false;
+  return EXPLICIT.test(text);
+}
+
+/**
+ * شكل الحقول التي يجوز استخراجها من كلام المستخدم عن نفسه.
  */
 const ExtractSchema = z.object({
   industry: z.string().optional(),
@@ -176,6 +208,8 @@ export async function extractProfilePatchLLM(message: string): Promise<Partial<F
   // Heuristic skip: if the message has no first-person personal statements,
   // skip the LLM call to save tokens.
   if (message.length < 10) return null;
+  // سؤال أو افتراض: لا استخراج إطلاقاً، ولا نداء نموذج أصلاً.
+  if (!isExplicitSelfStatement(message)) return null;
   if (!/(أنا|أنى|عندي|شركت[يى]?|مشروع[يى]?|فريق[يى]?|إيراد|دخلي|في\s+مصر|in\s+egypt|stage|founder)/i.test(message)) {
     return null;
   }
