@@ -64,6 +64,31 @@ function fallbackModelFor(modelId: string, err: unknown): { model: ReturnType<ty
   return null;
 }
 
+/**
+ * One line for a model call that failed. Written where the error is thrown, not
+ * only after the attempt loop: a failure with no fallback model used to throw
+ * straight out of the catch and leave no trace at all.
+ */
+function logCallFailure(
+  kind: 'text' | 'object',
+  ctx: GatewayContext,
+  modelId: string,
+  startedAt: number,
+  attempts: number,
+  err: unknown,
+): void {
+  logger.warn({
+    msg: 'llm_call_failed',
+    kind,
+    agent: ctx.agent,
+    model: modelId,
+    durationMs: Date.now() - startedAt,
+    attempts,
+    budgetMs: ctx.budgetMs,
+    error: err instanceof Error ? `${err.name}: ${err.message}` : String(err),
+  });
+}
+
 export interface GatewayContext {
   agent: string;
   userId?: string;
@@ -371,7 +396,10 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
     } catch (err) {
       lastErr = err;
       const fb = fallbackModelFor(modelId, err);
-      if (!fb) throw err;
+      if (!fb) {
+        logCallFailure('text', ctx, modelId, t0, attemptsUsed + 1, lastErr);
+        throw err;
+      }
       // fallback model selected — continuing
       currentArgs = { ...currentArgs, model: fb.model } as typeof args;
       modelId = fb.modelId;
@@ -500,7 +528,10 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
     } catch (err) {
       lastErr = err;
       const fb = fallbackModelFor(modelId, err);
-      if (!fb) throw err;
+      if (!fb) {
+        logCallFailure('object', ctx, modelId, t0, attemptsUsed + 1, lastErr);
+        throw err;
+      }
       // fallback model selected — continuing
       currentArgs = { ...currentArgs, model: fb.model } as typeof args;
       modelId = fb.modelId;
