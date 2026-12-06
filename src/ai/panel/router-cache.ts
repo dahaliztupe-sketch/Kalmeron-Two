@@ -112,6 +112,7 @@ export async function routePanelHybrid(
   agentName: string,
   userMessage: string,
   uiContext?: unknown,
+  userId?: string,
 ): Promise<PanelRoute & { _cache?: 'exact' | 'semantic' | 'miss' }> {
   const t0 = Date.now();
   stats.totalCalls += 1;
@@ -154,7 +155,7 @@ export async function routePanelHybrid(
   }
 
   // 3) Miss → real LITE router, then memoize.
-  const route = await routePanelLite(agentName, trimmed, uiContext);
+  const route = await routePanelLite(agentName, trimmed, uiContext, userId);
   stats.misses += 1;
   stats.lastLatencyMs = Date.now() - t0;
   // Embed lazily if we didn't already (so we don't pay on every miss when
