@@ -9,7 +9,7 @@ vi.mock('@/src/lib/logger', () => ({
 }));
 
 vi.mock('@/src/lib/gemini', () => ({
-  google: () => ({ modelId: 'stub' }),
+  google: (id: string) => ({ modelId: id }),
   MODEL_IDS: {
     PRO: 'gemini-3.8-flash',
     FLASH: 'gemini-3.5-flash-lite',
