@@ -244,6 +244,31 @@ export async function reserveTurns(opts: {
   };
 }
 
+/**
+ * يُرجع أدواراً حُجزت لدور لم يُنتج جواباً.
+ *
+ * الحجز يحدث قبل الإرسال، والفشل بعده لا يُلغي الحجز من نفسه، فيبقى الدور
+ * محسوباً على المستخدم مقابل لا شيء. هذا ما يكتشفه المستخدم في أول أسبوع.
+ * لا يرمي ولا يعطّل شيئاً: تعذّر الإرجاع يُسجَّل ولا يمنع الرد.
+ */
+export async function releaseTurns(opts: {
+  userId: string;
+  turns: number;
+  now?: Date;
+  store?: TurnStore;
+}): Promise<{ released: boolean; cause?: string }> {
+  const turns = Math.max(1, Math.floor(opts.turns));
+  const period = turnPeriod(opts.now ?? new Date());
+  try {
+    const store = opts.store ?? (await firestoreTurnStore());
+    if (!store) return { released: false, cause: 'no_store' };
+    await withDeadline(store.increment(opts.userId, period.key, -turns), STORE_TIMEOUT_MS);
+    return { released: true };
+  } catch (e) {
+    return { released: false, cause: e instanceof Error ? `${e.name}: ${e.message}` : String(e) };
+  }
+}
+
 /** الرصيد المتبقي بلا حجز — للعرض في الواجهة. */
 export async function readTurnBalance(opts: {
   userId: string;

@@ -10,6 +10,7 @@ import {
   memoryTurnStore,
   monthlyTurnBudget,
   readTurnBalance,
+  releaseTurns,
   reserveTurns,
   turnBudgetMessage,
   turnPeriod,
@@ -136,6 +137,25 @@ describe('رصيد الأسئلة الشهري', () => {
     // والسطر الذي يُعدّ في السجلات موجود في مسار المحادثة.
     const route = readFileSync('app/api/chat/route.ts', 'utf8');
     expect(route).toContain("msg: 'turn_budget_degraded'");
+  });
+
+  it('دور فشل بلا جواب يُرجع دوره المحجوز، فلا يُحسب سؤال لم يُجب', async () => {
+    const userId = `test-release-${process.pid}-${Math.random().toString(36).slice(2)}`;
+    const now = new Date('2026-12-06T19:00:00.000Z');
+
+    const res = await reserveTurns({ userId, turns: 1, limit: LIMIT, store: memoryTurnStore, now });
+    expect(res.allowed).toBe(true);
+    expect(await memoryTurnStore.read(userId, turnPeriod(now).key)).toBe(1);
+
+    // الدور فشل: يُرجع الحجز.
+    const released = await releaseTurns({ userId, turns: 1, store: memoryTurnStore, now });
+    expect(released.released).toBe(true);
+    expect(await memoryTurnStore.read(userId, turnPeriod(now).key)).toBe(0);
+
+    // ومسارات الرد تستدعي الإرجاع عند الاسترداد.
+    const route = readFileSync('app/api/chat/route.ts', 'utf8');
+    expect(route).toContain('releaseReservedTurns(reason)');
+    expect(route).toContain('turn_budget_released');
   });
 
   it('القيم من الإعدادات: الرصيد مشتق من أرصدة الخطط، واللجنة مغلقة افتراضياً', () => {

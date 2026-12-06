@@ -8,6 +8,7 @@ import { resolvePlanId } from '@/src/lib/billing/authoritative-plan';
 import {
   councilEnabled,
   councilTurnCost,
+  releaseTurns,
   reserveTurns,
   turnBudgetMessage,
 } from '@/src/lib/llm/turn-budget';
@@ -146,6 +147,16 @@ export async function POST(req: NextRequest) {
   });
 
   if (error && !result) {
+    // مجلس فشل بلا جواب: تُرجع أدواره المحجوزة، فلا يُحسب على المستخدم شيء.
+    if (!isGuest) {
+      const released = await releaseTurns({ userId, turns: councilTurnCost() });
+      logger.info({
+        msg: released.released ? 'council_turn_budget_released' : 'council_turn_budget_release_failed',
+        userId,
+        turns: councilTurnCost(),
+        cause: released.cause,
+      });
+    }
     return NextResponse.json({ markdown, error }, { status: 502 });
   }
 

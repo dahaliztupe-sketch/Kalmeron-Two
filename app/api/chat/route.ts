@@ -24,6 +24,7 @@ import { resolvePlanId } from '@/src/lib/billing/authoritative-plan';
 import {
   councilEnabled,
   councilTurnCost,
+  releaseTurns,
   reserveTurns,
   turnBudgetMessage,
 } from '@/src/lib/llm/turn-budget';
@@ -170,7 +171,27 @@ export async function POST(req: NextRequest) {
     keep: () => {},
     refund: async () => false,
   };
-  const settleRefund = (reason: string) => settlement.refund(reason);
+  // الدور الشهري المحجوز لهذا الطلب: يُرجع مرة واحدة إن انتهى الطلب بلا جواب.
+  let reservedTurns: { userId: string; turns: number } | null = null;
+  let turnsReleased = false;
+  const releaseReservedTurns = async (reason: string) => {
+    if (!reservedTurns || turnsReleased) return;
+    turnsReleased = true;
+    const result = await releaseTurns(reservedTurns);
+    log.info({
+      msg: result.released ? 'turn_budget_released' : 'turn_budget_release_failed',
+      reason,
+      userId: reservedTurns.userId,
+      turns: reservedTurns.turns,
+      cause: result.cause,
+    });
+  };
+  const settleRefund = async (reason: string) => {
+    const refunded = await settlement.refund(reason);
+    // لا جواب = لا دور. الإرجاع هنا يمنع أن يُحسب على المستخدم سؤال لم يُجب.
+    await releaseReservedTurns(reason);
+    return refunded;
+  };
   const settleKeep = () => settlement.keep();
 
   // رصيد الأسئلة الشهري: يُحجز قبل الإرسال لا بعده. النفاد ليس خطأ في الخادم —
@@ -205,6 +226,7 @@ export async function POST(req: NextRequest) {
         cause: reservation.degradedCause,
       });
     }
+    if (reservation.allowed) reservedTurns = { userId, turns };
     if (!reservation.allowed) {
       return new Response(
         JSON.stringify({
