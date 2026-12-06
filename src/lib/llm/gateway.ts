@@ -25,7 +25,7 @@ import {
 } from 'ai';
 import { logger } from '@/src/lib/logger';
 import { readUsage, tokenCostUsd } from '@/src/lib/llm/pricing';
-import { proDailyAllowance, reserveModelCall } from '@/src/lib/llm/quota-ledger';
+import { isProModelId, proDailyAllowance, reserveModelCall } from '@/src/lib/llm/quota-ledger';
 import type { z } from 'zod';
 import { sanitizeInput, validatePromptIntegrity } from '@/src/lib/security/prompt-guard';
 import { redactPII } from '@/src/lib/compliance/pii-redactor';
@@ -57,7 +57,7 @@ function isCapacityError(err: unknown): boolean {
  */
 function fallbackModelFor(modelId: string, err: unknown): { model: ReturnType<typeof google>; modelId: string } | null {
   if (!isCapacityError(err)) return null;
-  if (modelId.includes('pro')) {
+  if (isProModelId(modelId)) {
     const next = MODEL_IDS.FLASH;
     // لا معنى للرجوع إلى نفس النموذج: LITE وFLASH قد يكونان نفس المعرّف،
     // والرجوع إليهما يستهلك محاولة كاملة بلا أي تغيير في النتيجة.
@@ -519,7 +519,7 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
   // عدّ الرموز من المزوّد نفسه، والتكلفة من جدول الأسعار المنشور. التقدير
   // بالحروف يبقى فقط للنماذج غير المسعّرة حتى لا يختفي رقم التكلفة.
   const usage = readUsage(result);
-  const pricedCost = tokenCostUsd(modelId, usage?.inputTokens, usage?.outputTokens);
+  const pricedCost = usage ? tokenCostUsd(modelId, usage.inputTokens, usage.outputTokens) : null;
   const cost = pricedCost ?? approxCostUsd(modelId, rawPrompt.length, outLen);
   logger.info({
     msg: 'llm_call',
@@ -697,7 +697,7 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
   const durationMs = Date.now() - t0;
   const outLen = JSON.stringify(result.object ?? {}).length;
   const usage = readUsage(result);
-  const pricedCost = tokenCostUsd(modelId, usage?.inputTokens, usage?.outputTokens);
+  const pricedCost = usage ? tokenCostUsd(modelId, usage.inputTokens, usage.outputTokens) : null;
   const cost = pricedCost ?? approxCostUsd(modelId, rawPrompt.length, outLen);
   logger.info({
     msg: 'llm_call',

@@ -9,6 +9,8 @@
  * الاستهلاك، لأن المزوّد يعيد عدّ الرموز الحقيقي في كل استجابة.
  */
 
+import { DEFAULT_MODEL_IDS } from '@/src/lib/model-ids';
+
 export interface ModelPrice {
   /** أول يوم يسري فيه هذا السعر (ISO date). */
   effectiveFrom: string;
@@ -18,7 +20,8 @@ export interface ModelPrice {
 }
 
 export const MODEL_PRICES: Record<string, ModelPrice[]> = {
-  'gemini-3.8-flash': [
+  // المعرّفات تأتي من مكان واحد؛ لا معرّف نموذج مكتوب هنا بالحرف.
+  [DEFAULT_MODEL_IDS.pro]: [
     {
       effectiveFrom: '2026-01-01',
       inputPerMTok: 0.75,
@@ -27,10 +30,10 @@ export const MODEL_PRICES: Record<string, ModelPrice[]> = {
     },
     { effectiveFrom: '2027-01-01', inputPerMTok: 1.5, outputPerMTok: 7.5 },
   ],
-  'gemini-3.5-flash-lite': [
+  [DEFAULT_MODEL_IDS.flash]: [
     { effectiveFrom: '2026-01-01', inputPerMTok: 0.3, outputPerMTok: 2.5 },
   ],
-  'gemini-3.1-flash-lite': [
+  [DEFAULT_MODEL_IDS.lite]: [
     { effectiveFrom: '2026-01-01', inputPerMTok: 0.25, outputPerMTok: 1.5 },
   ],
 };

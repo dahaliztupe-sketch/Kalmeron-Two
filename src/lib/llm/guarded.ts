@@ -40,7 +40,7 @@ export async function withModelCeiling<T>(
     // عدّ الرموز موجود في نتيجة المزوّد؛ نُسجّله هنا أيضاً حتى يكون لكل نداء
     // رقم تكلفة حقيقي، لا تقدير بحروف.
     const usage = readUsage(result);
-    const pricedCost = tokenCostUsd(opts.model ?? '', usage?.inputTokens, usage?.outputTokens);
+    const pricedCost = usage ? tokenCostUsd(opts.model ?? '', usage.inputTokens, usage.outputTokens) : null;
     logger.info({
       msg: 'llm_call',
       kind,
