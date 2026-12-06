@@ -10,6 +10,13 @@ if (dsn) {
     tracesSampleRate: 0.2,
     replaysSessionSampleRate: 0.0,
     replaysOnErrorSampleRate: 1.0,
+    integrations: [
+      // The app reports most failures with console.error (for example
+      // "Error setting up user doc: …"). That is how months of broken
+      // Firestore writes stayed invisible, so error-level console output is
+      // forwarded to Sentry as well.
+      Sentry.captureConsoleIntegration({ levels: ['error'] }),
+    ],
     // Sentry v10 -> v11 cross-version options. v11 removed
     // skipOpenTelemetrySetup (now the inverted enableOpenTelemetrySetup) and
     // replaced sendDefaultPii with dataCollection, whose default collects
