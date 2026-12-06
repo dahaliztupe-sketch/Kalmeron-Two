@@ -13,6 +13,7 @@ import {
   reserveTurns,
   turnBudgetMessage,
   turnPeriod,
+  type TurnStore,
 } from '@/src/lib/llm/turn-budget';
 import { PLANS } from '@/src/lib/billing/plans';
 
@@ -88,6 +89,45 @@ describe('رصيد الأسئلة الشهري', () => {
     expect(fresh.used).toBe(0);
     expect(fresh.period).toBe('2027-01');
     expect(fresh.remaining).toBe(LIMIT - 1);
+  });
+
+  it('يعيد المحاولة مرة واحدة قبل الفشل المفتوح، فلا يمرّ دور بلا عدّ صامتاً', async () => {
+    const userId = `test-retry-${process.pid}-${Math.random().toString(36).slice(2)}`;
+    const now = new Date('2026-12-06T19:00:00.000Z');
+    let calls = 0;
+    // أول قراءة تتعذّر (بداية باردة)، والثانية تنجح: المحاولة الثانية تُنقذ العدّ.
+    const flaky: TurnStore = {
+      async read(u, p) {
+        calls += 1;
+        if (calls === 1) throw new Error('cold_start');
+        return memoryTurnStore.read(u, p);
+      },
+      increment: (u, p, by) => memoryTurnStore.increment(u, p, by),
+    };
+
+    const res = await reserveTurns({ userId, turns: 1, limit: LIMIT, store: flaky, now });
+    expect(res.allowed).toBe(true);
+    expect(res.degraded).toBeFalsy();
+    expect(calls).toBe(2);
+    expect(await memoryTurnStore.read(userId, turnPeriod(now).key)).toBe(1);
+
+    // مخزن معطّل تماماً: يُسمح بالدور (فشل مفتوح) لكن يُعلَن أنه مُنقص العدّ.
+    const broken: TurnStore = {
+      async read() {
+        throw new Error('store_down');
+      },
+      async increment() {
+        throw new Error('store_down');
+      },
+    };
+    const degraded = await reserveTurns({ userId, turns: 1, limit: LIMIT, store: broken, now });
+    expect(degraded.allowed).toBe(true);
+    expect(degraded.degraded).toBe(true);
+    expect(degraded.store).toBe('none');
+
+    // والسطر الذي يُعدّ في السجلات موجود في مسار المحادثة.
+    const route = readFileSync('app/api/chat/route.ts', 'utf8');
+    expect(route).toContain("msg: 'turn_budget_degraded'");
   });
 
   it('القيم من الإعدادات: الرصيد مشتق من أرصدة الخطط، واللجنة مغلقة افتراضياً', () => {

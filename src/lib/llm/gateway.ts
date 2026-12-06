@@ -24,7 +24,7 @@ import {
   type ModelMessage,
 } from 'ai';
 import { logger } from '@/src/lib/logger';
-import { readUsage } from '@/src/lib/llm/pricing';
+import { readUsage, type TokenUsage } from '@/src/lib/llm/pricing';
 import { costFieldsFor } from '@/src/lib/llm/cost-line';
 import { isProModelId, proDailyAllowance, reserveModelCall } from '@/src/lib/llm/quota-ledger';
 import type { z } from 'zod';
@@ -748,22 +748,75 @@ export async function safeStreamText<TOOLS extends ToolSet = ToolSet>(
   }
 
   const modelId = extractModelId(args.model);
-  // Stream output length is unknown at dispatch time; charge approx by input
-  // only so per-user/per-agent telemetry still reflects spend.
-  const cost = approxCostUsd(modelId, rawPrompt.length, 0);
-  COST_BY_USER.set(userId, (COST_BY_USER.get(userId) || 0) + cost);
-  COST_BY_AGENT.set(ctx.agent, (COST_BY_AGENT.get(ctx.agent) || 0) + cost);
-
+  // لا خصم عند الإرسال: طول المخرجات مجهول الآن، والتقدير بالحروف ممنوع.
+  // التكلفة تُكتب على سطر `llm_call` واحد حين ينتهي التدفّق ويعيد المزوّد عدّه.
   pushAudit({
     ts: Date.now(), agent: ctx.agent, userId, promptHash,
     outputLength: 0, piiHits, injectionBlocked: false, durationMs: 0,
   });
 
+  const t0 = Date.now();
   // Cast to non-generic Parameters shape to avoid the AI SDK's recursive
   // overload inference (see SafeGenerateTextArgs note).
-  return streamText(
+  const result = streamText(
     withDefaultTimeout(applyPromptOverride(args, promptToSend), ctx) as Parameters<typeof streamText>[0],
   ) as unknown as StreamTextResult<TOOLS, never, never>;
+
+  // سطر تكلفة التدفّق: يُكتب مرة واحدة عند آخر حدث في التدفّق، من عدّ المزوّد
+  // نفسه. إن لم يستطع هذا الإصدار من الـ SDK إبلاغ الرموز، يُكتب السطر صريحاً
+  // بأنها غير متاحة مع اسم الخيار المطلوب — ولا يُحذف السطر ولا يُقدَّر الرقم.
+  const streamUsage = (result as unknown as { usage?: PromiseLike<unknown> }).usage;
+  const logStreamCost = (usage: unknown) => {
+    const cost = costFieldsFor(modelId, usage as TokenUsage | null);
+    logger.info({
+      msg: 'llm_call',
+      kind: 'stream',
+      agent: ctx.agent,
+      model: modelId,
+      durationMs: Date.now() - t0,
+      attempts: 1,
+      ...cost,
+      userId,
+    });
+    const chargedUsd = cost.costUsd ?? 0;
+    COST_BY_USER.set(userId, (COST_BY_USER.get(userId) || 0) + chargedUsd);
+    COST_BY_AGENT.set(ctx.agent, (COST_BY_AGENT.get(ctx.agent) || 0) + chargedUsd);
+    bumpModelCost(modelId, cost.inputTokens, cost.outputTokens, chargedUsd);
+  };
+
+  if (streamUsage && typeof (streamUsage as PromiseLike<unknown>).then === 'function') {
+    Promise.resolve(streamUsage).then(
+      (usage) => logStreamCost(usage ?? null),
+      () => {
+        logger.info({
+          msg: 'llm_call',
+          kind: 'stream',
+          agent: ctx.agent,
+          model: modelId,
+          durationMs: Date.now() - t0,
+          attempts: 1,
+          costSource: 'unavailable',
+          costUnavailableReason: 'stream_usage_rejected',
+          userId,
+        });
+      },
+    );
+  } else {
+    logger.info({
+      msg: 'llm_call',
+      kind: 'stream',
+      agent: ctx.agent,
+      model: modelId,
+      durationMs: Date.now() - t0,
+      attempts: 1,
+      costSource: 'unavailable',
+      // الخيار المطلوب من المزوّد لإرجاع الرموز مع التدفّق.
+      costUnavailableReason: 'stream_result_has_no_usage_promise',
+      userId,
+    });
+  }
+
+  return result;
 }
 
 // =============================================================================
