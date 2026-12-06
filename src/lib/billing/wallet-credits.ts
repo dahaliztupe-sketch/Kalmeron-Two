@@ -1,0 +1,90 @@
+/**
+ * رصيد الرسائل: مصدر واحد للرقم الذي يراه المستخدم في كل مكان.
+ *
+ * قبل هذا الملف كان الرقم يُحسب في كل سطح بطريقته: شريط الترويج يقسم
+ * `dailyBalance / dailyLimit`، وشاشة الاستخدام تطرح الرصيد من الحد، وشاشة
+ * الاستخدام نفسها ترسم «رصيداً» مشتقاً من التكلفة بالدولار (`cost * 1000`).
+ * النتيجة رقم واحد بأربع قيم، وشريط يقول «3,000 / 100» لأن البسط مقيس بوحدة
+ * والحد بوحدة أخرى.
+ *
+ * القرار: الرصيد يعني الرسائل، والمحفظة (`/api/user/credits`) هي كاتبه الوحيد.
+ * لا يُشتق أي رصيد من التكلفة، والتكلفة تبقى مالاً في سطر التكلفة.
+ */
+
+export interface WalletLike {
+  dailyBalance?: number;
+  dailyLimit?: number;
+  monthlyBalance?: number;
+  monthlyLimit?: number;
+  rolledOverCredits?: number;
+  unlimited?: boolean;
+}
+
+export interface CreditView {
+  unlimited: boolean;
+  remainingToday: number;
+  limitToday: number;
+  usedToday: number;
+  remainingMonth: number;
+  limitMonth: number;
+  usedMonth: number;
+  /** نسبة المستهلك من حد اليوم، 0-100. */
+  usedTodayPct: number;
+  /** نسبة المستهلك من الحد الشهري، 0-100. */
+  usedMonthPct: number;
+}
+
+function num(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+function pct(used: number, limit: number): number {
+  if (limit <= 0) return 0;
+  return Math.min(100, Math.max(0, Math.round((used / limit) * 100)));
+}
+
+/** يحوّل المحفظة إلى الأرقام التي تُعرض. المصدر الوحيد: المحفظة. */
+export function creditView(wallet: WalletLike | null | undefined): CreditView {
+  const unlimited = Boolean(wallet?.unlimited);
+  const limitToday = num(wallet?.dailyLimit);
+  const remainingToday = num(wallet?.dailyBalance);
+  const limitMonth = num(wallet?.monthlyLimit);
+  const remainingMonth = num(wallet?.monthlyBalance);
+  const usedToday = Math.max(0, limitToday - remainingToday);
+  const usedMonth = Math.max(0, limitMonth - remainingMonth);
+
+  return {
+    unlimited,
+    remainingToday,
+    limitToday,
+    usedToday,
+    remainingMonth,
+    limitMonth,
+    usedMonth,
+    usedTodayPct: pct(usedToday, limitToday),
+    usedMonthPct: pct(usedMonth, limitMonth),
+  };
+}
+
+/** الصيغة الوحيدة لرقم الرصيد: أرقام لاتينية داخل نص عربي، بفواصل الآلاف. */
+export function formatCredits(value: number): string {
+  if (!Number.isFinite(value)) return "—";
+  return Math.round(value).toLocaleString("ar-EG-u-nu-latn");
+}
+
+/** «٤٥ / ٢٠٠» — مستخدم / حد، بهذا الترتيب دائماً. */
+export function formatCreditPair(used: number, limit: number): string {
+  return `${formatCredits(used)} / ${formatCredits(limit)}`;
+}
+
+/** نص الرصيد المتبقي كما يظهر في العدّاد والشريط: «١٢٣ رسالة اليوم». */
+export function formatRemainingToday(view: CreditView): string {
+  if (view.unlimited) return "غير محدود";
+  return `${formatCredits(view.remainingToday)} رسالة اليوم`;
+}
+
+/** سطر توضيحي تحت الرقم: «من ٢٠٠ رسالة». */
+export function formatLimitHint(view: CreditView): string {
+  if (view.unlimited) return "بلا حد يومي";
+  return `من ${formatCredits(view.limitToday)} رسالة`;
+}

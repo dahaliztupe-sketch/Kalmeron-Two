@@ -1,5 +1,6 @@
 "use client";
 
+import { costCurrencyName, formatCostTextFromUsd } from "@/src/lib/billing/money";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { AppShell } from "@/components/layout/AppShell";
@@ -372,8 +373,8 @@ export default function DashboardPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-2xl bg-white/[0.04] border border-white/[0.06] p-4 text-center">
                     <DollarSign className="w-4 h-4 text-emerald-400 mx-auto mb-1.5" />
-                    <div className="text-2xl font-extrabold text-white">${data.metrics.dailyCostUsd.toFixed(2)}</div>
-                    <div className="text-[11px] text-text-secondary mt-0.5">{t("dailyCost")}</div>
+                    <div className="text-2xl font-extrabold text-white">{formatCostTextFromUsd(data.metrics.dailyCostUsd)}</div>
+                    <div className="text-[11px] text-text-secondary mt-0.5">{t("dailyCost")} · {costCurrencyName()}</div>
                   </div>
                   <div className="rounded-2xl bg-white/[0.04] border border-white/[0.06] p-4 text-center">
                     <Bot className="w-4 h-4 text-brand-cyan mx-auto mb-1.5" />
@@ -559,7 +560,7 @@ export default function DashboardPage() {
                   height={160}
                   xKey="day"
                   yKeys={["cost"]}
-                  labels={{ cost: "USD" }}
+                  labels={{ cost: "ج.م" }}
                   data={chartData.length > 0
                     ? chartData
                     : (() => {

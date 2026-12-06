@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { Sparkles, X, ArrowLeft, Zap } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
+import { creditView } from "@/src/lib/billing/wallet-credits";
 
 interface UsageData {
   plan: string;
@@ -45,9 +46,8 @@ export function UpgradeBanner() {
     sessionStorage.setItem(key, "1");
   }
 
-  const usedPct = data && data.dailyLimit > 0
-    ? Math.round(((data.dailyLimit - data.dailyBalance) / data.dailyLimit) * 100)
-    : 0;
+  // النسبة من نفس المصدر الذي تقرأ منه شاشة الاستخدام والعدّاد.
+  const usedPct = creditView(data).usedTodayPct;
 
   const show = !dismissed && data && data.plan === "free" && data.dailyLimit > 0 && usedPct > 80;
   const safeUsedPct = Number.isFinite(usedPct) ? Math.max(0, Math.min(100, usedPct)) : 0;

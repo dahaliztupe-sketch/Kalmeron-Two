@@ -3,6 +3,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { useAuth } from "@/contexts/AuthContext";
+import { creditView, formatCreditPair, formatCredits } from "@/src/lib/billing/wallet-credits";
+import { costCurrencyName, formatCostTextFromUsd } from "@/src/lib/billing/money";
 import { AppShell } from "@/components/layout/AppShell";
 import { Coins, TrendingUp, Calendar, RefreshCw, Bot, Loader2, AlertCircle } from "lucide-react";
 
@@ -49,7 +51,7 @@ function UsageBar({ label, used, limit }: { label: string; used: number; limit: 
     <div className="mb-4">
       <div className="flex justify-between text-xs text-neutral-400 mb-1.5">
         <span>{label}</span>
-        <span className="tabular-nums">{used.toLocaleString("ar-EG-u-nu-latn")} / {limit.toLocaleString("ar-EG-u-nu-latn")}</span>
+        <span className="tabular-nums">{formatCreditPair(used, limit)}</span>
       </div>
       <div className="w-full h-2 rounded-full bg-white/[0.06]" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
         <div className={`${color} h-2 rounded-full transition-all duration-500`} style={{ width: `${pct}%` }} />
@@ -128,18 +130,12 @@ export default function UsagePage() {
     (async () => { await fetchAll(); })();
   }, [fetchAll]);
 
-  const creditsConsumedToday = wallet
-    ? Math.max(0, (wallet.dailyLimit || 0) - (wallet.dailyBalance || 0))
-    : 0;
-  const creditsConsumedMonthly = wallet
-    ? Math.max(0, (wallet.monthlyLimit || 0) - (wallet.monthlyBalance || 0))
-    : 0;
+  // الرصيد من المحفظة وحدها. لا اشتقاق من التكلفة: الرصيد رسائل، والتكلفة مال.
+  const view = creditView(wallet);
 
-  // Credits consumed per day: cost * 1000 ≈ credits (1 credit ≈ $0.001)
-  const creditChart = chartData.map((d) => ({
-    ...d,
-    credits: Math.round(d.cost * 1000),
-  }));
+  // التكلفة تبقى مالاً: تُعرض بالعملة التي يفوتر بها المزوّد، ومسمّاة.
+  // الرصيد (رسائل) لا يُشتق من التكلفة، والتكلفة لا تُشتق من الرصيد.
+  const costChart = chartData.map((d) => ({ ...d, costUsd: Math.round(d.cost * 100) / 100 }));
 
   return (
     <AppShell>
@@ -176,26 +172,26 @@ export default function UsagePage() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <StatCard
                 label="الرصيد اليومي المتبقي"
-                value={wallet?.unlimited ? "∞" : (wallet?.dailyBalance ?? 0).toLocaleString("ar-EG-u-nu-latn")}
-                sub={`من ${(wallet?.dailyLimit ?? 0).toLocaleString("ar-EG-u-nu-latn")} رصيد`}
+                value={view.unlimited ? "∞" : formatCredits(view.remainingToday)}
+                sub={`من ${formatCredits(view.limitToday)} رسالة`}
                 color="text-violet-300"
               />
               <StatCard
                 label="الرصيد الشهري المتبقي"
-                value={wallet?.unlimited ? "∞" : (wallet?.monthlyBalance ?? 0).toLocaleString("ar-EG-u-nu-latn")}
-                sub={`من ${(wallet?.monthlyLimit ?? 0).toLocaleString("ar-EG-u-nu-latn")} رصيد`}
+                value={view.unlimited ? "∞" : formatCredits(view.remainingMonth)}
+                sub={`من ${formatCredits(view.limitMonth)} رسالة`}
                 color="text-cyan-300"
               />
               <StatCard
                 label="مستخدَم اليوم"
-                value={wallet?.unlimited ? "—" : creditsConsumedToday.toLocaleString("ar-EG-u-nu-latn")}
-                sub="رصيد"
+                value={view.unlimited ? "—" : formatCredits(view.usedToday)}
+                sub="رسالة"
                 color="text-amber-300"
               />
               <StatCard
                 label="مستخدَم هذا الشهر"
-                value={wallet?.unlimited ? "—" : creditsConsumedMonthly.toLocaleString("ar-EG-u-nu-latn")}
-                sub="رصيد"
+                value={view.unlimited ? "—" : formatCredits(view.usedMonth)}
+                sub="رسالة"
                 color="text-emerald-300"
               />
             </div>
@@ -207,16 +203,8 @@ export default function UsagePage() {
                   <Coins className="w-4 h-4 text-violet-400" />
                   استهلاك الرصيد
                 </h2>
-                <UsageBar
-                  label="الحد اليومي"
-                  used={creditsConsumedToday}
-                  limit={wallet.dailyLimit}
-                />
-                <UsageBar
-                  label="الحد الشهري"
-                  used={creditsConsumedMonthly}
-                  limit={wallet.monthlyLimit}
-                />
+                <UsageBar label="الحد اليومي" used={view.usedToday} limit={view.limitToday} />
+                <UsageBar label="الحد الشهري" used={view.usedMonth} limit={view.limitMonth} />
               </div>
             )}
 
@@ -224,11 +212,11 @@ export default function UsagePage() {
             <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-5">
               <h2 className="text-sm font-bold text-white mb-4 flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-emerald-400" />
-                استهلاك الرصيد — آخر 30 يوم
+                تكلفة الاستخدام — آخر 30 يوم ({costCurrencyName()})
               </h2>
-              {creditChart.length > 0 ? (
+              {costChart.length > 0 ? (
                 <ResponsiveContainer width="100%" height={200}>
-                  <AreaChart data={creditChart} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                  <AreaChart data={costChart} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
                     <defs>
                       <linearGradient id="creditsGrad" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor="#7c3aed" stopOpacity={0.25} />
@@ -250,12 +238,12 @@ export default function UsagePage() {
                     />
                     <Tooltip
                       contentStyle={TOOLTIP_STYLE}
-                      formatter={(v) => [typeof v === "number" ? v.toLocaleString("ar-EG-u-nu-latn") : v, "رصيد"]}
+                      formatter={(v) => [typeof v === "number" ? formatCostTextFromUsd(v) : v, "التكلفة"]}
                       labelFormatter={(label) => `يوم: ${label}`}
                     />
                     <Area
                       type="monotone"
-                      dataKey="credits"
+                      dataKey="costUsd"
                       stroke="#7c3aed"
                       strokeWidth={2}
                       fill="url(#creditsGrad)"
@@ -283,9 +271,8 @@ export default function UsagePage() {
                     <thead>
                       <tr className="border-b border-white/[0.06]">
                         <th className="text-right text-xs text-neutral-400 font-medium py-2 pr-0">المساعد</th>
-                        <th className="text-left text-xs text-neutral-400 font-medium py-2">الرصيد المستخدَم</th>
+                        <th className="text-left text-xs text-neutral-400 font-medium py-2">الرسائل</th>
                         <th className="text-left text-xs text-neutral-400 font-medium py-2">عدد الطلبات</th>
-                        <th className="text-left text-xs text-neutral-400 font-medium py-2">متوسط لكل طلب</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -293,13 +280,10 @@ export default function UsagePage() {
                         <tr key={row.agent} className="border-b border-white/[0.04] hover:bg-white/[0.02] transition-colors">
                           <td className="py-2.5 pr-0 text-white font-medium">{row.agent}</td>
                           <td className="py-2.5 text-left text-violet-300 tabular-nums font-bold">
-                            {row.credits.toLocaleString("ar-EG-u-nu-latn")}
+                            {formatCredits(row.credits)}
                           </td>
                           <td className="py-2.5 text-left text-neutral-400 tabular-nums">
                             {row.count.toLocaleString("ar-EG-u-nu-latn")}
-                          </td>
-                          <td className="py-2.5 text-left text-neutral-400 tabular-nums text-xs">
-                            {row.count > 0 ? Math.round(row.credits / row.count).toLocaleString("ar-EG-u-nu-latn") : "—"}
                           </td>
                         </tr>
                       ))}
@@ -308,7 +292,7 @@ export default function UsagePage() {
                 </div>
               ) : (
                 <div className="flex items-center justify-center h-24 text-neutral-400 text-sm">
-                  لا توجد معاملات رصيد بعد
+                  لا توجد رسائل مسجّلة بعد
                 </div>
               )}
             </div>
