@@ -41,3 +41,51 @@ export function attemptBudgetMs(input: {
   if (remaining <= 0) return null;
   return Math.min(perAttempt, remaining);
 }
+
+/** Thrown when a call or step is cut off by its own ceiling. */
+export class LlmCeilingError extends Error {
+  readonly label: string;
+  readonly ceilingMs: number;
+
+  constructor(label: string, ceilingMs: number) {
+    super(`${label} exceeded its ${ceilingMs}ms ceiling`);
+    this.name = 'LlmCeilingError';
+    this.label = label;
+    this.ceilingMs = ceilingMs;
+  }
+}
+
+/**
+ * Resolve with `promise`, or reject with {@link LlmCeilingError} once `ceilingMs`
+ * has passed — whichever happens first.
+ *
+ * An abort signal only helps if the thing being awaited honours it. A provider
+ * SDK, a Firestore read or a worker fetch can ignore it and never settle, and
+ * then a route sits silent until its own deadline. This puts a hard stop in
+ * front of the await itself, so the caller gets a real error it can act on.
+ */
+export function raceWithCeiling<T>(promise: Promise<T>, ceilingMs: number, label: string): Promise<T> {
+  if (!Number.isFinite(ceilingMs) || ceilingMs <= 0) return promise;
+  return new Promise<T>((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new LlmCeilingError(label, ceilingMs));
+    }, ceilingMs);
+    promise.then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}

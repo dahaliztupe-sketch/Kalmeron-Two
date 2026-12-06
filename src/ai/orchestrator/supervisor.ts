@@ -920,6 +920,7 @@ async function financialModelingNode(state: typeof SupervisorState.State) {
       modelType,
       businessData: { description: lastMessage },
       horizon: 3,
+      userId: state.userId,
     });
     draft = typeof result === 'string' ? result : result.model;
   } catch (e) {
