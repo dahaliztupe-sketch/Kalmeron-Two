@@ -61,6 +61,11 @@ export interface CouncilMeta {
   durationMs: number;
   routerCostUsd?: number;
   councilCostUsd?: number;
+  /**
+   * يُملأ عندما يُرفض نموذج المجلس الأساسي (429/حصة) فنُكمل على نموذج أخف.
+   * الواجهة تستخدمه لإعلان أن الإجابة أخف مؤقتاً، لا لعرضها كمخرجات كاملة.
+   */
+  degraded?: { reason: 'provider_refusal'; detail?: string };
 }
 
 export interface CouncilResult {
