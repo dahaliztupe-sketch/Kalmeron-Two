@@ -14,7 +14,7 @@ export interface UsageStore {
 }
 
 /** حصة المستخدم الواحد من نداءات PRO في اليوم. قابلة للتعديل بالبيئة. */
-export function proDailyAllowance(env: NodeJS.ProcessEnv = process.env): number {
+export function proDailyAllowance(env: Record<string, string | undefined> = process.env): number {
   const raw = Number(env.KALMERON_PRO_DAILY_ALLOWANCE);
   return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 4;
 }
@@ -24,6 +24,17 @@ export function isProModelId(modelId: string): boolean {
   if (!modelId) return false;
   if (/lite/i.test(modelId)) return false;
   return /pro/i.test(modelId) || /3\.8-flash/.test(modelId);
+}
+
+
+/** سقف زمني لمكالمة المخزن: العدّاد لا يبطئ الدور ولا يعلّقه. */
+const LEDGER_TIMEOUT_MS = 400;
+
+function withDeadline<T>(p: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    p,
+    new Promise<T>((_, reject) => setTimeout(() => reject(new Error('ledger_timeout')), ms)),
+  ]);
 }
 
 export interface Reservation {
@@ -79,13 +90,13 @@ export async function reserveModelCall(opts: {
   }
 
   try {
-    const counts = await store.read(userId, day);
+    const counts = await withDeadline(store.read(userId, day), LEDGER_TIMEOUT_MS);
     const used = counts.pro ?? 0;
     if (used >= allowance) {
-      await store.increment(userId, day, 'pro_downgraded', 1);
+      await withDeadline(store.increment(userId, day, 'pro_downgraded', 1), LEDGER_TIMEOUT_MS);
       return { modelId: opts.lighterModelId, downgraded: true, usedBefore: used, store: 'firestore' };
     }
-    await store.increment(userId, day, 'pro', 1);
+    await withDeadline(store.increment(userId, day, 'pro', 1), LEDGER_TIMEOUT_MS);
     return { modelId: opts.modelId, downgraded: false, usedBefore: used, store: 'firestore' };
   } catch {
     // تعذّر الحجز: نسمح بالنداء بدل إفشال الدور، ونعلن أن المخزن غائب.
@@ -93,8 +104,13 @@ export async function reserveModelCall(opts: {
   }
 }
 
-/** مخزن Firestore، يُحمَّل عند الحاجة فقط حتى لا يفرض تبعيته على الاختبارات. */
+/**
+ * مخزن Firestore. يُستخدم في الإنتاج فقط: في الاختبارات والتطوير يكون المخزن
+ * في الذاكرة، لأن كل نداء في الاختبار كان سيحاول الوصول إلى Firestore بلا
+ * بيانات اعتماد فيعلّق الاختبارات.
+ */
 async function firestoreStore(): Promise<UsageStore | null> {
+  if (process.env.NODE_ENV !== 'production') return null;
   try {
     const { adminDb } = await import('@/src/lib/firebase-admin');
     if (!adminDb) return null;

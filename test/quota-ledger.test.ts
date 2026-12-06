@@ -20,9 +20,9 @@ describe('quota ledger', () => {
   });
 
   it('reads the allowance from the environment, defaulting to 4', () => {
-    expect(proDailyAllowance({} as NodeJS.ProcessEnv)).toBe(4);
-    expect(proDailyAllowance({ KALMERON_PRO_DAILY_ALLOWANCE: '7' } as NodeJS.ProcessEnv)).toBe(7);
-    expect(proDailyAllowance({ KALMERON_PRO_DAILY_ALLOWANCE: 'nonsense' } as NodeJS.ProcessEnv)).toBe(4);
+    expect(proDailyAllowance({})).toBe(4);
+    expect(proDailyAllowance({ KALMERON_PRO_DAILY_ALLOWANCE: '7' })).toBe(7);
+    expect(proDailyAllowance({ KALMERON_PRO_DAILY_ALLOWANCE: 'nonsense' })).toBe(4);
   });
 
   it('allows the allowance, then downgrades the next call before dispatch', async () => {
