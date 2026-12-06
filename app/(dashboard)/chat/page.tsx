@@ -35,6 +35,7 @@ import { VoiceInputButton } from "@/components/chat/VoiceInputButton";
 import { ChatSkeleton } from "@/components/ui/PageSkeleton";
 import { CreditExhaustedBanner } from "@/components/billing/CreditExhaustedBanner";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
+import { reportClientError } from "@/src/lib/report-client-error";
 
 // ── Slash command definitions ──────────────────────────────────────────────
 /**
@@ -1642,7 +1643,14 @@ function ChatPageContent() {
         timestamp: serverTimestamp(),
         agentId: messages.find((m) => m.id === messageId)?.agentId || null,
       });
-    } catch {}
+    } catch (error) {
+      // This used to swallow the failure and still show the thank-you toast, so
+      // a rejected write looked like a saved rating. Report it; the toast stays
+      // because the rating is already applied optimistically in the UI.
+      reportClientError(error, "chat:onFeedback", {
+        code: (error as { code?: string })?.code,
+      });
+    }
     toast.success(
       val === "good" ? "شكراً! سيساعدنا ذلك في التحسين" : "شكراً على ملاحظتك، سنعمل على التحسين"
     );
