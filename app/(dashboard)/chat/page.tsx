@@ -1994,6 +1994,9 @@ const CHAT_IDLE_TIMEOUT_MS = 55_000;
               marginBottom: "var(--keyboard-offset, 0px)",
             }}
           >
+            {/* عدّاد الأسئلة الشهرية: ظاهر دائماً، لا يظهر فقط عند النفاد. */}
+            <TurnCounter />
+
             {/* Quick Prompts — stage-aware, daily rotation */}
             {messages.length === 0 && (
               <div className="flex flex-wrap gap-1.5 mb-3 justify-center">
