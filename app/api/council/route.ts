@@ -102,6 +102,7 @@ export async function POST(req: NextRequest) {
         limit: reservation.limit,
         period: reservation.period,
         reason: 'store_unavailable_after_retry',
+        cause: reservation.degradedCause,
       });
     }
     if (!reservation.allowed) {

@@ -124,6 +124,14 @@ describe('رصيد الأسئلة الشهري', () => {
     expect(degraded.allowed).toBe(true);
     expect(degraded.degraded).toBe(true);
     expect(degraded.store).toBe('none');
+    // السبب يُسجَّل كما هو، فيقول السطر أي خطأ حدث لا مجرد "تعذّر".
+    expect(degraded.degradedCause).toContain('store_down');
+
+    // وعند تعذّر العدّاد تقول قراءة العرض إن الرقم غير متاح بدل أن تعرض رصيداً كاملاً.
+    const shown = await readTurnBalance({ userId, limit: LIMIT, store: broken, now });
+    expect(shown.available).toBe(false);
+    const ok = await readTurnBalance({ userId, limit: LIMIT, store: memoryTurnStore, now });
+    expect(ok.available).toBe(true);
 
     // والسطر الذي يُعدّ في السجلات موجود في مسار المحادثة.
     const route = readFileSync('app/api/chat/route.ts', 'utf8');
