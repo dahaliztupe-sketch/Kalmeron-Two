@@ -80,6 +80,15 @@ interface DBUser {
   industry?: string;
   governorate?: string;
   goals?: string[];
+  // حقول يكتبها نموذج الملف الشخصي (camelCase) بجانب حقول onboarding
+  // (snake_case). القراءة تقبل الاثنين حتى لا يظهر حقل فارغ بسبب اختلاف التسمية.
+  displayName?: string;
+  companyName?: string;
+  role?: string;
+  phone?: string;
+  website?: string;
+  bio?: string;
+  stage?: string;
   created_at: any;
   profile_completed: boolean;
 }

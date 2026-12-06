@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { motion } from "motion/react";
 import {
   User, Save, Loader2, CheckCircle2, Mail, Building2,
@@ -9,14 +9,10 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/contexts/AuthContext";
-import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
+import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/src/lib/firebase";
-import { saveWithRetry, withTimeout } from "@/src/lib/firestore/save-with-retry";
-import {
-  PROFILE_READ_TIMEOUT_MS,
-  resolveProfileLoadState,
-  type ProfileLoadError,
-} from "./profile-load-state";
+import { saveWithRetry } from "@/src/lib/firestore/save-with-retry";
+import { resolveProfileLoadState } from "./profile-load-state";
 import { toast } from "sonner";
 import Link from "next/link";
 import Image from "next/image";
@@ -33,11 +29,6 @@ interface ProfileData {
   updatedAt?: unknown;
 }
 
-const DEFAULT_PROFILE: ProfileData = {
-  displayName: "", companyName: "", role: "", phone: "",
-  website: "", bio: "", industry: "", stage: "",
-};
-
 const INDUSTRIES = [
   "تكنولوجيا", "تجارة إلكترونية", "تعليم", "صحة", "تمويل وفينتك",
   "لوجستيات", "عقارات", "زراعة وغذاء", "ترفيه", "أخرى",
@@ -48,13 +39,32 @@ const STAGES = [
 ];
 
 export default function ProfilePage() {
-  const { user } = useAuth();
-  const [profile, setProfile] = useState<ProfileData>(DEFAULT_PROFILE);
-  const [loading, setLoading] = useState(true);
-  // خطأ تحميل الملف: "session" = لا جلسة أو لا مقبض Firestore، "read" = القراءة
-  // فشلت أو تجاوزت السقف الزمني. كلاهما ينتهي بشاشة مرئية مع إعادة محاولة.
-  const [loadError, setLoadError] = useState<ProfileLoadError>("");
-  const [reloadKey, setReloadKey] = useState(0);
+  const { user, dbUser, dbUserLoading, dbUserError, refreshDBUser } = useAuth();
+  // الملف يُقرأ مرة واحدة في AuthContext. هذه الصفحة تعرضه ولا تقرأه مرة أخرى:
+  // قراءة ثانية هنا كانت تعني أن فشل واحدة من قراءتين يُظهر خطأً رغم أن
+  // البيانات كانت في اليد أصلاً.
+  const contextProfile = useMemo<ProfileData>(() => {
+    const d = (dbUser ?? {}) as Partial<ProfileData> & {
+      name?: string;
+      company_name?: string;
+      startup_stage?: string;
+    };
+    return {
+      displayName: d.displayName || d.name || user?.displayName || "",
+      companyName: d.companyName || d.company_name || "",
+      role: d.role || "",
+      phone: d.phone || "",
+      website: d.website || "",
+      bio: d.bio || "",
+      industry: d.industry || "",
+      stage: d.stage || d.startup_stage || "",
+    };
+  }, [dbUser, user?.displayName]);
+
+  // التعديلات غير المحفوظة تعيش في draft؛ وبلا تعديل يُعرض ما في السياق.
+  // لا نُزامن بينهما بتأثير (setState داخل تأثير ممنوع في هذا المشروع).
+  const [draft, setDraft] = useState<ProfileData | null>(null);
+  const profile = draft ?? contextProfile;
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   // Set when a save has been pending for a while, so the user is told the write
@@ -69,50 +79,22 @@ export default function ProfilePage() {
     .split(" ").map(w => w[0]).join("").toUpperCase().slice(0, 2);
 
   const set = useCallback((key: keyof ProfileData, value: string) => {
-    setProfile(p => ({ ...p, [key]: value }));
-  }, []);
-
-  useEffect(() => {
-    // بلا جلسة أو بلا مقبض Firestore: لا قراءة. الحالة المرئية يحسمها
-    // resolveProfileLoadState أثناء الرسم (error-session)، فلا نضبط حالة هنا
-    // ونترك `loading` كما هو — لأن الدوّار لا يُعرض إلا عند وجود جلسة.
-    if (!user?.uid || !db) return;
-    let mounted = true;
-    async function loadProfile() {
-      setLoading(true);
-      setLoadError("");
-      try {
-        // قراءة محدودة بزمن: قراءة Firestore قد تبقى معلّقة بلا خطأ،
-        // فلا نجعل الانتظار هو النهاية.
-        const snap = await withTimeout(getDoc(doc(db!, "users", user!.uid)), PROFILE_READ_TIMEOUT_MS);
-        if (!mounted) return;
-        if (snap.exists()) {
-          const d = snap.data() as Partial<ProfileData>;
-          setProfile({
-            displayName: d.displayName || user!.displayName || "",
-            companyName: d.companyName || "",
-            role: d.role || "",
-            phone: d.phone || "",
-            website: d.website || "",
-            bio: d.bio || "",
-            industry: d.industry || "",
-            stage: d.stage || "",
-          });
-        } else {
-          setProfile(p => ({ ...p, displayName: user!.displayName || "" }));
-        }
-      } catch {
-        if (mounted) setLoadError("read");
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    }
-    void loadProfile();
-    return () => { mounted = false; };
-  }, [user, reloadKey]);
+    setDraft((d) => ({ ...(d ?? contextProfile), [key]: value }));
+  }, [contextProfile]);
 
   const hasSession = Boolean(user?.uid && db);
-  const loadState = resolveProfileLoadState({ loading, hasSession, error: loadError });
+  const loadState = resolveProfileLoadState({
+    loading: dbUserLoading,
+    hasSession,
+    // خطأ القراءة لا يُعرض إذا كان المستند بين أيدينا: البيانات صحيحة،
+    // وفشل تحديث لاحق ليس سبباً لإخفائها.
+    error: dbUserError && !dbUser ? "read" : "",
+  });
+
+  const retryLoad = useCallback(() => {
+    setDraft(null);
+    void refreshDBUser();
+  }, [refreshDBUser]);
 
   const handleSave = useCallback(async () => {
     if (!user?.uid || !db || saving) return;
@@ -215,7 +197,7 @@ export default function ProfilePage() {
               </p>
               <button
                 type="button"
-                onClick={() => setReloadKey((k) => k + 1)}
+                onClick={retryLoad}
                 className="inline-flex items-center gap-2 rounded-xl bg-cyan-500/90 px-4 py-2 text-sm font-semibold text-black"
               >
                 <RefreshCw size={16} />
