@@ -15,8 +15,12 @@
  *    stays unsettled and `onFailure` reports it with enough detail to
  *    reconcile by hand, because a silent loss is what got us here.
  */
+export type SettlementOutcome = 'open' | 'kept' | 'refunded';
+
 export interface Settlement {
   isSettled(): boolean;
+  /** What happened to the charge: still open, kept for a delivered answer, or refunded. */
+  outcome(): SettlementOutcome;
   /** Keep the charge. The answer was delivered. */
   keep(): void;
   /** Refund the charge once. Returns true when this call did the refund. */
@@ -34,17 +38,19 @@ export function createSettlement(
   refundCharge: (reason: string) => Promise<void>,
   options: SettlementOptions = {},
 ): Settlement {
-  let settled = false;
+  let state: SettlementOutcome = 'open';
   let inFlight: Promise<boolean> | null = null;
+  const settled = () => state !== 'open';
   const attempts = Math.max(1, options.attempts ?? 2);
 
   return {
-    isSettled: () => settled,
+    isSettled: settled,
+    outcome: () => state,
     keep: () => {
-      settled = true;
+      state = 'kept';
     },
     refund: async (reason: string) => {
-      if (settled) return false;
+      if (settled()) return false;
       // A second concurrent caller (deadline + finally) waits for the first
       // write instead of racing it, and reports that it did not do the refund.
       if (inFlight) {
@@ -57,7 +63,7 @@ export function createSettlement(
         for (let attempt = 0; attempt < attempts; attempt += 1) {
           try {
             await refundCharge(reason);
-            settled = true;
+            state = 'refunded';
             return true;
           } catch (e) {
             lastError = e instanceof Error ? e : new Error(String(e));

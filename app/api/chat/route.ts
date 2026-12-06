@@ -281,7 +281,7 @@ export async function POST(req: NextRequest) {
       marks: timing,
       totalMs: Date.now() - t0,
       charged: userId !== 'guest-system',
-      kept: settlement.isSettled(),
+      settlement: settlement.outcome(),
       terminal: sentTerminal,
       nodes: nodePath,
       endedBy,
