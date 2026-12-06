@@ -377,7 +377,19 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
       modelId = fb.modelId;
     }
   }
-  if (!result) throw lastErr;
+  if (!result) {
+    logger.warn({
+      msg: 'llm_call_failed',
+      kind: 'text',
+      agent: ctx.agent,
+      model: modelId,
+      durationMs: Date.now() - t0,
+      attempts: attemptsUsed,
+      budgetMs: ctx.budgetMs,
+      error: lastErr instanceof Error ? lastErr.message : String(lastErr),
+    });
+    throw lastErr;
+  }
   const durationMs = Date.now() - t0;
   logger.info({
     msg: 'llm_call',
@@ -494,7 +506,19 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
       modelId = fb.modelId;
     }
   }
-  if (!result) throw lastErr;
+  if (!result) {
+    logger.warn({
+      msg: 'llm_call_failed',
+      kind: 'object',
+      agent: ctx.agent,
+      model: modelId,
+      durationMs: Date.now() - t0,
+      attempts: attemptsUsed,
+      budgetMs: ctx.budgetMs,
+      error: lastErr instanceof Error ? lastErr.message : String(lastErr),
+    });
+    throw lastErr;
+  }
   const durationMs = Date.now() - t0;
   logger.info({
     msg: 'llm_call',

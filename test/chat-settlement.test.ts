@@ -122,3 +122,17 @@ describe('refund writes that fail', () => {
     expect(b).toBe(false);
   });
 });
+
+describe('settlement outcome', () => {
+  it('reports kept, refunded and open distinctly', async () => {
+    const kept = createSettlement(async () => {});
+    expect(kept.outcome()).toBe('open');
+    kept.keep();
+    expect(kept.outcome()).toBe('kept');
+
+    const refunded = createSettlement(async () => {});
+    expect(await refunded.refund('deadline')).toBe(true);
+    expect(refunded.outcome()).toBe('refunded');
+    expect(refunded.isSettled()).toBe(true);
+  });
+});

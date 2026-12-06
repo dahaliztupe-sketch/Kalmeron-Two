@@ -151,6 +151,7 @@ export async function POST(req: NextRequest) {
   // and its refund is a no-op.
   let settlement: Settlement = {
     isSettled: () => true,
+    outcome: () => 'kept',
     keep: () => {},
     refund: async () => false,
   };
@@ -281,7 +282,7 @@ export async function POST(req: NextRequest) {
       marks: timing,
       totalMs: Date.now() - t0,
       charged: userId !== 'guest-system',
-      kept: settlement.isSettled(),
+      settlement: settlement.outcome(),
       terminal: sentTerminal,
       nodes: nodePath,
       endedBy,

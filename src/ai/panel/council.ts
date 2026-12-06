@@ -95,8 +95,11 @@ ${roster}
  */
 export async function runCouncil(input: CouncilInput): Promise<CouncilResult> {
   /** Ceiling for one council attempt, and for all attempts of one council call. */
-const COUNCIL_ATTEMPT_TIMEOUT_MS = 12_000;
-const COUNCIL_CALL_BUDGET_MS = 28_000;
+// 25s for the first attempt: the council has never answered inside 12s on
+// prod, so 25s is enough to tell "slow but working" from "never answers".
+// Two attempts still fit inside the route's 50s deadline.
+const COUNCIL_ATTEMPT_TIMEOUT_MS = 25_000;
+const COUNCIL_CALL_BUDGET_MS = 45_000;
 
 const t0 = Date.now();
   const mode = input.mode ?? 'deep';
