@@ -258,10 +258,12 @@ export async function proxy(request: NextRequest) {
   if (isProtectedPath(url.pathname) && !devTestBypass) {
     const session = request.cookies.get(SESSION_COOKIE);
     if (!session) {
-      const loginUrl = new URL('/auth/login', request.url);
-      const next = `${url.pathname}${url.search || ''}`;
-      if (next && next !== '/') loginUrl.searchParams.set('next', next);
-      return NextResponse.redirect(loginUrl);
+      // لا توجيه من الخادم هنا. كوكي العلامة يُكتب من المتصفح، وقد يغيب لحظة
+      // الطلب بينما جلسة Firebase قائمة — رأينا مستخدماً مسجّلاً يُرسل إلى
+      // /auth/login ثم إلى /dashboard، فيظن أنه خرج من حسابه. من يعرف من أنت
+      // هو العميل: يقرأ حالة Firebase ويوجّه إلى الدخول إن لم تكن هناك جلسة.
+      // الخادم يترك أثراً في الاستجابة كي يبقى هذا مرئياً في السجل.
+      response.headers.set('x-kal-auth-hint', 'no-marker-cookie');
     }
   }
 
