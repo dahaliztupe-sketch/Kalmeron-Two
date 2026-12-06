@@ -1,4 +1,5 @@
 import { generateText } from 'ai';
+import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
@@ -56,7 +57,7 @@ ${assessment.context ? `السياق الإضافي: ${assessment.context}` : ''
 
 استخدم نبرة المرشد الحكيم الذي يفهم ضغوط الريادة.`;
 
-      const { text } = await generateText({ model: MODELS.FLASH, system, prompt });
+      const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal, model: MODELS.FLASH, system, prompt }), { agent: 'wellbeing-coach', timeoutMs: 20_000 });
       return text;
     },
     { model: 'gemini-flash', input: assessment, toolsUsed: ['wellbeing.assessment', 'wellbeing.recommendations'] }
@@ -68,11 +69,11 @@ export async function quickCheckInAction(mood: string): Promise<string> {
     'wellbeing_coach_checkin',
     async () => {
       const system = `أنت مدرب الرفاه النفسي في كلميرون. رد بإيجاز دافئ (50-100 كلمة) على حالة رائد الأعمال. كن عملياً وداعماً.`;
-      const { text } = await generateText({
+      const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
         model: MODELS.FLASH,
         system,
         prompt: `رائد الأعمال يقول: "${mood}". قدّم رداً داعماً وعملياً.`,
-      });
+      }), { agent: 'wellbeing-coach', timeoutMs: 20_000 });
       return text;
     },
     { model: 'gemini-flash', input: { mood }, toolsUsed: ['wellbeing.checkin'] }

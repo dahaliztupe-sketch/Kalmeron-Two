@@ -1,4 +1,5 @@
 import { geminiModel } from '@/src/lib/model-ids';
+import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { generateText } from "ai";
 
@@ -57,11 +58,11 @@ export const FLEX_CONFIG = {
 export async function compressText(text: string): Promise<string> {
     if (text.length < 2000) return text;
   
-    const { text: summary } = await generateText({
+    const { text: summary } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
       model: MODELS.LITE,
       system: "أنت خبير في تلخيص النصوص. قم بتلخيص النص التالي مع الحفاظ على كافة النقاط الجوهرية والبيانات الهامة لرائد الأعمال. اجعل التلخيص مكثفاً جداً.",
       prompt: text,
-    });
+    }), { agent: 'compress-text', timeoutMs: 20_000 });
   
     return summary;
   }

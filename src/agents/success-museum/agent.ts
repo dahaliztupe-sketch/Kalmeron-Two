@@ -1,4 +1,5 @@
 import { generateObject, generateText } from 'ai';
+import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { SUCCESS_MUSEUM_SYSTEM_PROMPT } from './prompt';
 import { z } from 'zod';
@@ -41,12 +42,12 @@ export const analyzeCompany = unstable_cache(
   ركز على الدروس التي يمكن لرائد أعمال مصري أن يستفيد منها.
   `;
 
-      const { object } = await generateObject({
+      const { object } = await withModelCeiling((abortSignal) => generateObject({ abortSignal,
         model: MODELS.FLASH,
         system: SUCCESS_MUSEUM_SYSTEM_PROMPT,
         prompt: prompt,
         schema: CompanyAnalysisSchema,
-      });
+      }), { agent: 'success-museum', timeoutMs: 20_000 });
 
       return object;
     }, { model: 'gemini-flash', input: { companyName }, toolsUsed: ['rag.search'] });
@@ -62,11 +63,11 @@ export const suggestCompanies = unstable_cache(
   اقترح 5 شركات (مصرية أو عالمية) يمكن أن تكون تحليلاتها مفيدة جداً لهذا المستخدم. قدم الأسماء فقط.
   `;
 
-    const result = await generateText({
+    const result = await withModelCeiling((abortSignal) => generateText({ abortSignal,
       model: MODELS.FLASH,
       system: SUCCESS_MUSEUM_SYSTEM_PROMPT,
       prompt: prompt,
-    });
+    }), { agent: 'success-museum', timeoutMs: 20_000 });
 
     return result.text.split('\n').filter(name => name.trim() !== '');
   },

@@ -1,4 +1,5 @@
 import { generateText } from 'ai';
+import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
@@ -14,7 +15,7 @@ export async function competitorIntelAction(industry: string, companyName?: stri
       const prompt = companyName
         ? `حلل المنافسين في قطاع "${industry}" بالتفصيل، مع التركيز على كيفية تميز شركة "${companyName}" عنهم.`
         : `حلل المنافسين في قطاع "${industry}" وحدد أبرز الفجوات والفرص المتاحة لشركة ناشئة جديدة.`;
-      const { text } = await generateText({ model: MODELS.PRO, system, prompt });
+      const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal, model: MODELS.PRO, system, prompt }), { agent: 'competitor-intel', timeoutMs: 20_000 });
       return text;
     },
     { model: 'gemini-pro', input: { industry, companyName }, toolsUsed: ['competitor.analysis'] }

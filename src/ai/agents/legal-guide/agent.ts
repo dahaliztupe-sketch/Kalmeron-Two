@@ -1,4 +1,5 @@
 import { generateText } from 'ai';
+import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { LEGAL_KNOWLEDGE } from './knowledge-base';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
@@ -23,11 +24,11 @@ export async function legalGuideAction(query: string, context?: string): Promise
       const learnedAddon = getCurrentLearnedSkillsAddon();
       const system = learnedAddon ? `${baseSystem}\n\n${learnedAddon}` : baseSystem;
       const fullQuery = context ? `السياق: ${context}\n\nالاستفسار: ${query}` : query;
-      const { text } = await generateText({
+      const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
         model: MODELS.PRO,
         system,
         prompt: fullQuery,
-      });
+      }), { agent: 'legal-guide', timeoutMs: 20_000 });
       return text;
     },
     { model: 'gemini-pro', input: { query }, toolsUsed: ['legal.knowledge_base', 'legal.egypt_law'] }

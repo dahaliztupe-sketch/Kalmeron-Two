@@ -24,6 +24,7 @@
  */
 
 import { generateObject } from 'ai';
+import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { z } from 'zod';
 import { MODELS } from '@/src/lib/gemini';
 
@@ -179,14 +180,14 @@ export async function extractProfilePatchLLM(message: string): Promise<Partial<F
     return null;
   }
   try {
-    const { object } = await generateObject({
+    const { object } = await withModelCeiling((abortSignal) => generateObject({ abortSignal,
       model: MODELS.LITE,
       schema: ExtractSchema,
       system:
         'استخرج فقط ما ذكره المستخدم صراحة عن نفسه/مشروعه. لا تخترع شيئاً. كل القوائم اختيارية وقد تكون فارغة. أعد JSON فقط.',
       prompt: `رسالة المستخدم: "${message.slice(0, 2000)}"`,
       maxRetries: 0,
-    });
+    }), { agent: 'memory', timeoutMs: 20_000 });
     return object as Partial<FounderProfile>;
   } catch {
     return null;

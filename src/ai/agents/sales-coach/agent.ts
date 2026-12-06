@@ -1,4 +1,5 @@
 import { generateText } from 'ai';
+import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
@@ -22,7 +23,7 @@ export async function salesCoachAction(product: string, target: string, challeng
       const prompt = challenge
         ? `أبيع "${product}" لـ "${target}". التحدي الحالي: "${challenge}". ساعدني بخطة مبيعات تتجاوز هذا التحدي.`
         : `ساعدني في بناء استراتيجية مبيعات لـ "${product}" موجّهة لـ "${target}" في السوق المصري.`;
-      const { text } = await generateText({ model: MODELS.FLASH, system, prompt });
+      const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal, model: MODELS.FLASH, system, prompt }), { agent: 'sales-coach', timeoutMs: 20_000 });
       return text;
     },
     { model: 'gemini-flash', input: { product, target, challenge }, toolsUsed: ['sales.strategy'] }
