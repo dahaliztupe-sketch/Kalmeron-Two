@@ -171,35 +171,10 @@ export function isAuthPath(pathname: string): boolean {
   );
 }
 
-/**
- * Verified user id for the request, or null when the caller is anonymous.
- * Only a token that verifies counts: the header alone proves nothing.
- */
-export async function verifiedUserId(req: NextRequest): Promise<string | null> {
-  const header = req.headers.get('authorization');
-  if (!header?.startsWith('Bearer ')) return null;
-  try {
-    const { adminAuth } = await import('@/src/lib/firebase-admin');
-    const decoded = await adminAuth.verifyIdToken(header.slice(7));
-    return decoded.uid || null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Limit by user id when the caller is signed in, and by IP only as a coarse
- * backstop for anonymous traffic. One office or carrier NAT shares an IP, so an
- * IP-keyed limit would let one person spend another's budget.
- */
-export async function rateLimitPrincipal(
-  req: NextRequest,
-  options: RateLimitOptions,
-): Promise<{ success: boolean; remaining: number; backend: 'redis' | 'memory'; principal: 'user' | 'ip' }> {
-  const uid = options.userId ?? (await verifiedUserId(req));
-  const result = await rateLimitAsync(req, { ...options, userId: uid ?? undefined });
-  return { ...result, principal: uid ? 'user' : 'ip' };
-}
+// Per-user limiting for signed-in traffic lives in ./rate-limit-principal.ts.
+// It reaches firebase-admin, which cannot be bundled into an Edge function, and
+// app/api/analytics/vitals (runtime = "edge") imports this file. Keep this
+// module free of Node-only imports; test/edge-runtime-imports.test.ts enforces it.
 
 /**
  * فحص حد per-user لإيجنت محدد. يُستخدم داخل /api/chat قبل تشغيل الـ Orchestrator
