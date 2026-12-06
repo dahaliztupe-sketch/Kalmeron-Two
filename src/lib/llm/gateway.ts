@@ -24,7 +24,8 @@ import {
   type ModelMessage,
 } from 'ai';
 import { logger } from '@/src/lib/logger';
-import { readUsage, tokenCostUsd } from '@/src/lib/llm/pricing';
+import { readUsage } from '@/src/lib/llm/pricing';
+import { costFieldsFor } from '@/src/lib/llm/cost-line';
 import { isProModelId, proDailyAllowance, reserveModelCall } from '@/src/lib/llm/quota-ledger';
 import type { z } from 'zod';
 import { sanitizeInput, validatePromptIntegrity } from '@/src/lib/security/prompt-guard';
@@ -219,6 +220,9 @@ export interface GatewayMeta {
   durationMs: number;
   piiHits: Array<{ type: string; count: number }>;
   injectionBlocked: boolean;
+  /** تكلفة هذا النداء من رقم المزوّد، أو غيابها صريحاً — لا تقدير. */
+  costUsd?: number;
+  costSource?: 'provider' | 'unpriced' | 'unavailable';
 }
 
 export class PromptInjectionBlockedError extends Error {
@@ -254,11 +258,11 @@ const COST_BY_AGENT: Map<string, number> = new Map();
 type ModelCost = { inputTokens: number; outputTokens: number; costUsd: number; calls: number };
 const COST_BY_MODEL: Map<string, ModelCost> = new Map();
 
-function bumpModelCost(model: string, inputLen: number, outputLen: number, cost: number): void {
+function bumpModelCost(model: string, inputTokens: number | undefined, outputTokens: number | undefined, cost: number): void {
   const cur = COST_BY_MODEL.get(model) || { inputTokens: 0, outputTokens: 0, costUsd: 0, calls: 0 };
-  // Approximate token count from char length (Gemini ~4 chars/token).
-  cur.inputTokens += Math.ceil(inputLen / 4);
-  cur.outputTokens += Math.ceil(outputLen / 4);
+  // أرقام المزوّد فقط. حين لا يُبلغ، يبقى العدّ صفراً بدل تقدير بالحروف.
+  cur.inputTokens += inputTokens ?? 0;
+  cur.outputTokens += outputTokens ?? 0;
   cur.costUsd += cost;
   cur.calls += 1;
   COST_BY_MODEL.set(model, cur);
@@ -519,8 +523,7 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
   // عدّ الرموز من المزوّد نفسه، والتكلفة من جدول الأسعار المنشور. التقدير
   // بالحروف يبقى فقط للنماذج غير المسعّرة حتى لا يختفي رقم التكلفة.
   const usage = readUsage(result);
-  const pricedCost = usage ? tokenCostUsd(modelId, usage.inputTokens, usage.outputTokens) : null;
-  const cost = pricedCost ?? approxCostUsd(modelId, rawPrompt.length, outLen);
+  const cost = costFieldsFor(modelId, usage);
   logger.info({
     msg: 'llm_call',
     kind: 'text',
@@ -529,32 +532,29 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
     durationMs,
     attempts: attemptsUsed,
     outputLength: outLen,
-    inputTokens: usage?.inputTokens,
-    outputTokens: usage?.outputTokens,
-    totalTokens: usage?.totalTokens,
-    costUsd: cost,
-    costSource: pricedCost === null ? 'estimated' : 'provider',
+    ...cost,
     userId,
   });
 
-  COST_BY_USER.set(userId, (COST_BY_USER.get(userId) || 0) + cost);
-  COST_BY_AGENT.set(ctx.agent, (COST_BY_AGENT.get(ctx.agent) || 0) + cost);
-  bumpModelCost(modelId, rawPrompt.length, outLen, cost);
+  const chargedUsd = cost.costUsd ?? 0;
+  COST_BY_USER.set(userId, (COST_BY_USER.get(userId) || 0) + chargedUsd);
+  COST_BY_AGENT.set(ctx.agent, (COST_BY_AGENT.get(ctx.agent) || 0) + chargedUsd);
+  bumpModelCost(modelId, cost.inputTokens, cost.outputTokens, chargedUsd);
 
   pushAudit({
     ts: Date.now(), agent: ctx.agent, userId, promptHash,
     outputLength: outLen, piiHits, injectionBlocked: false, durationMs,
     model: modelId,
-    inputTokens: usage?.inputTokens ?? Math.ceil(rawPrompt.length / 4),
-    outputTokens: usage?.outputTokens ?? Math.ceil(outLen / 4),
-    costUsd: cost,
+    inputTokens: cost.inputTokens,
+    outputTokens: cost.outputTokens,
+    costUsd: cost.costUsd,
   });
 
   if (ctx.softCostBudgetUsd && cost > ctx.softCostBudgetUsd) {
     // soft cost budget exceeded — logged via audit trail above
   }
 
-  return { result, meta: { agent: ctx.agent, userId, durationMs, piiHits, injectionBlocked: false } };
+  return { result, meta: { agent: ctx.agent, userId, durationMs, piiHits, injectionBlocked: false, costUsd: cost.costUsd, costSource: cost.costSource } };
 }
 
 /**
@@ -697,8 +697,7 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
   const durationMs = Date.now() - t0;
   const outLen = JSON.stringify(result.object ?? {}).length;
   const usage = readUsage(result);
-  const pricedCost = usage ? tokenCostUsd(modelId, usage.inputTokens, usage.outputTokens) : null;
-  const cost = pricedCost ?? approxCostUsd(modelId, rawPrompt.length, outLen);
+  const cost = costFieldsFor(modelId, usage);
   logger.info({
     msg: 'llm_call',
     kind: 'object',
@@ -707,28 +706,25 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
     durationMs,
     attempts: attemptsUsed,
     outputLength: outLen,
-    inputTokens: usage?.inputTokens,
-    outputTokens: usage?.outputTokens,
-    totalTokens: usage?.totalTokens,
-    costUsd: cost,
-    costSource: pricedCost === null ? 'estimated' : 'provider',
+    ...cost,
     userId,
   });
 
-  COST_BY_USER.set(userId, (COST_BY_USER.get(userId) || 0) + cost);
-  COST_BY_AGENT.set(ctx.agent, (COST_BY_AGENT.get(ctx.agent) || 0) + cost);
-  bumpModelCost(modelId, rawPrompt.length, outLen, cost);
+  const chargedUsd = cost.costUsd ?? 0;
+  COST_BY_USER.set(userId, (COST_BY_USER.get(userId) || 0) + chargedUsd);
+  COST_BY_AGENT.set(ctx.agent, (COST_BY_AGENT.get(ctx.agent) || 0) + chargedUsd);
+  bumpModelCost(modelId, cost.inputTokens, cost.outputTokens, chargedUsd);
 
   pushAudit({
     ts: Date.now(), agent: ctx.agent, userId, promptHash,
     outputLength: outLen, piiHits, injectionBlocked: false, durationMs,
     model: modelId,
-    inputTokens: usage?.inputTokens ?? Math.ceil(rawPrompt.length / 4),
-    outputTokens: usage?.outputTokens ?? Math.ceil(outLen / 4),
-    costUsd: cost,
+    inputTokens: cost.inputTokens,
+    outputTokens: cost.outputTokens,
+    costUsd: cost.costUsd,
   });
 
-  return { result: result as never, meta: { agent: ctx.agent, userId, durationMs, piiHits, injectionBlocked: false } };
+  return { result: result as never, meta: { agent: ctx.agent, userId, durationMs, piiHits, injectionBlocked: false, costUsd: cost.costUsd, costSource: cost.costSource } };
 }
 
 /** Wrapper around `streamText` (preflight on inputs only). */
@@ -849,8 +845,13 @@ export async function safeGenerateTextSmart<TOOLS extends ToolSet = ToolSet>(
       }
       const model = await getModelInstance(chosen.provider, chosen.id);
       const out = await safeGenerateText<TOOLS>({ ...args, model }, ctx);
-      const realCost = approxCostUsd(chosen.id, rawPrompt.length, out.result.text?.length ?? 0);
-      recordSpend(chosen.id, realCost);
+      // التكلفة المسجّلة في الميزانية من رقم المزوّد حين يوجد. حين لا يوجد
+      // نكتب سطراً صريحاً بدل تقدير صامت بالحروف.
+      if (typeof out.meta.costUsd === 'number') {
+        recordSpend(chosen.id, out.meta.costUsd);
+      } else {
+        logger.warn({ msg: 'llm_cost_unavailable', agent: ctx.agent, model: chosen.id, path: 'text' });
+      }
       return { ...out, modelId: chosen.id };
     },
     ctx.providerOrder,
@@ -893,8 +894,11 @@ export async function safeGenerateObjectSmart<SCHEMA extends z.ZodType>(
       }
       const model = await getModelInstance(chosen.provider, chosen.id);
       const out = await safeGenerateObject<SCHEMA>({ ...args, model } as SafeGenerateObjectArgs<SCHEMA>, ctx);
-      const realCost = approxCostUsd(chosen.id, rawPrompt.length, JSON.stringify(out.result.object ?? {}).length);
-      recordSpend(chosen.id, realCost);
+      if (typeof out.meta.costUsd === 'number') {
+        recordSpend(chosen.id, out.meta.costUsd);
+      } else {
+        logger.warn({ msg: 'llm_cost_unavailable', agent: ctx.agent, model: chosen.id, path: 'object' });
+      }
       return { ...out, modelId: chosen.id };
     },
     ctx.providerOrder,

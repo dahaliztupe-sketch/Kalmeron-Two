@@ -23,6 +23,7 @@ import {
 import { buildPanelRoster } from './router';
 import { routePanelHybrid } from './router-cache';
 import { ALL_EXPERTS } from './experts';
+import { councilEnabled } from '@/src/lib/llm/turn-budget';
 
 export interface CouncilInput {
   /** اسم الوكيل الأصلي (مثل: idea-validator، cfo-agent…). */
@@ -283,6 +284,13 @@ export async function runCouncilSafe(input: CouncilInput): Promise<{
   result?: CouncilResult;
   error?: string;
 }> {
+  // المفتاح يُحترم هنا أيضاً: لا نداء مجلس من أي مسار وهو مغلق.
+  if (!councilEnabled()) {
+    return {
+      markdown: 'المجلس غير مُفعَّل حالياً. يمكنك متابعة العمل مع المساعد العادي كما هو.',
+      error: 'council_disabled',
+    };
+  }
   try {
     const result = await runCouncil(input);
     return { markdown: result.markdown, result };

@@ -15,6 +15,7 @@ import { routeIntent, logIntentRoute, type IntentRoute } from '@/src/ai/orchestr
 import { rateLimitAgent } from '@/src/lib/security/rate-limit';
 import { runCouncilSafe } from '@/src/ai/panel';
 import { judgeDraft, judgeOverall, REFLEXION_ENABLED } from '@/src/ai/panel/judge';
+import { councilEnabled } from '@/src/lib/llm/turn-budget';
 import {
   extractFinanceQuery,
   calcIncomeTax,
@@ -51,7 +52,9 @@ import { hiringAdvisorAction } from '@/src/ai/agents/hiring-advisor/agent';
  *
  * يمكن تعطيله عبر متغير البيئة KALMERON_COUNCIL=off للاختبارات.
  */
-const COUNCIL_ENABLED = process.env.KALMERON_COUNCIL !== 'off';
+// اللجنة خلف مفتاح، مغلق افتراضياً: لا تُستهلك أدوارها حتى يُفعَّل صراحةً.
+const COUNCIL_ENABLED =
+  councilEnabled() || process.env.KALMERON_COUNCIL === 'on';
 
 /** سقف الاستدعاء الواحد في المسار المباشر، وميزانيته الكلية — داخل مهلة المسار. */
 const DIRECT_ATTEMPT_TIMEOUT_MS = 15_000;

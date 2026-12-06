@@ -4,6 +4,13 @@ import { runCouncilSafe } from '@/src/ai/panel';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import { adminAuth } from '@/src/lib/firebase-admin';
 import { logger } from '@/src/lib/logger';
+import { resolvePlanId } from '@/src/lib/billing/authoritative-plan';
+import {
+  councilEnabled,
+  councilTurnCost,
+  reserveTurns,
+  turnBudgetMessage,
+} from '@/src/lib/llm/turn-budget';
 
 export const runtime = 'nodejs';
 
@@ -57,6 +64,47 @@ export async function POST(req: NextRequest) {
   if (!rl.success) return rateLimitResponse();
   if (isGuest) {
     logger.warn({ event: 'council_guest_call', path: '/api/council' }, 'council_guest_call');
+  }
+
+  // اللجنة مغلقة افتراضياً: مسار مغلق برسالة صريحة، لا خطأ خادم.
+  if (!councilEnabled()) {
+    return NextResponse.json(
+      {
+        error: 'council_disabled',
+        message: 'المجلس غير مُفعَّل حالياً. يمكنك متابعة العمل مع المساعد العادي كما هو.',
+      },
+      { status: 503 },
+    );
+  }
+
+  // دور اللجنة يُحجز بعدد أدواره من الإعدادات، لا دوراً واحداً.
+  if (!isGuest) {
+    const plan = await resolvePlanId(userId);
+    const turns = councilTurnCost();
+    const reservation = await reserveTurns({ userId, turns, planId: plan.planId });
+    logger.info({
+      msg: 'council_turn_budget',
+      userId,
+      plan: plan.planId,
+      turns,
+      allowed: reservation.allowed,
+      used: reservation.used,
+      limit: reservation.limit,
+      period: reservation.period,
+      store: reservation.store,
+    });
+    if (!reservation.allowed) {
+      return NextResponse.json(
+        {
+          code: 'turn_budget_exhausted',
+          message: turnBudgetMessage(reservation),
+          limit: reservation.limit,
+          remaining: 0,
+          resetsAt: reservation.resetsAt,
+        },
+        { status: 200 },
+      );
+    }
   }
 
   let payload: unknown;

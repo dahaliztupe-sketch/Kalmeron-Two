@@ -20,6 +20,13 @@ import { runWithLearningContext } from '@/src/lib/learning/context';
 import { createSettlement, type Settlement } from '@/src/lib/billing/settlement';
 import { isTerminalEvent } from '@/src/lib/chat/stream-outcome';
 import { providerRefusal } from '@/src/lib/llm/provider-refusal';
+import { resolvePlanId } from '@/src/lib/billing/authoritative-plan';
+import {
+  councilEnabled,
+  councilTurnCost,
+  reserveTurns,
+  turnBudgetMessage,
+} from '@/src/lib/llm/turn-budget';
 
 export const runtime = 'nodejs';
 
@@ -165,6 +172,38 @@ export async function POST(req: NextRequest) {
   };
   const settleRefund = (reason: string) => settlement.refund(reason);
   const settleKeep = () => settlement.keep();
+
+  // رصيد الأسئلة الشهري: يُحجز قبل الإرسال لا بعده. النفاد ليس خطأ في الخادم —
+  // الدور لم يبدأ، فلا شيء يضيع ولا خصم، والرسالة تقول ذلك وتقول متى يتجدّد.
+  if (userId !== 'guest-system') {
+    const plan = await resolvePlanId(userId);
+    const turns = councilEnabled() ? councilTurnCost() : 1;
+    const reservation = await reserveTurns({ userId, turns, planId: plan.planId });
+    log.info({
+      msg: 'turn_budget',
+      userId,
+      plan: plan.planId,
+      turns,
+      allowed: reservation.allowed,
+      used: reservation.used,
+      limit: reservation.limit,
+      remaining: reservation.remaining,
+      period: reservation.period,
+      store: reservation.store,
+    });
+    if (!reservation.allowed) {
+      return new Response(
+        JSON.stringify({
+          code: 'turn_budget_exhausted',
+          message: turnBudgetMessage(reservation),
+          limit: reservation.limit,
+          remaining: 0,
+          resetsAt: reservation.resetsAt,
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+  }
 
   if (userId !== 'guest-system') {
     const creditManager = new CreditManager(userId);
