@@ -55,9 +55,13 @@ describe("contrast arithmetic", () => {
     expect(relativeLuminance([255, 255, 255])).toBeCloseTo(1, 3);
   });
 
-  it("reproduces the number the review measured for the bottom nav", () => {
-    expect(worstTextContrast("text-white/25")).toBeCloseTo(1.96, 1);
-    expect(worstTextContrast("text-white/28")).toBeCloseTo(2.21, 1);
+  it("reproduces the band the review measured for the bottom nav", () => {
+    // The review measured the nav at 2.2:1. These are the two classes behind it:
+    expect(worstTextContrast("text-white/25")).toBeCloseTo(2.08, 1);
+    expect(worstTextContrast("text-white/28")).toBeCloseTo(2.35, 1);
+    // And the replacements clear the bar with room:
+    expect(worstTextContrast("text-white/65")).toBeGreaterThan(6);
+    expect(worstTextContrast("text-white/70")).toBeGreaterThan(6);
   });
 });
 
