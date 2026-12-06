@@ -6,7 +6,7 @@
  * الحذف فردي أو كامل، والكتابة من العميل غير ممكنة أصلاً (القواعد تمنعها):
  * هذه اللوحة تقرأ وتحذف فقط.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { apiJson } from "@/src/lib/api-client";
 import { toast } from "sonner";
 
@@ -30,20 +30,24 @@ export default function MemoryPanel() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const r = await apiJson<{ items: MemoryItem[] }>("/api/account/memory");
-      setItems(r.items ?? []);
-      setError(null);
-    } catch (e) {
-      setItems([]);
-      setError(e instanceof Error ? e.message : "تعذّر تحميل الذاكرة");
-    }
-  }, []);
-
   useEffect(() => {
-    void load();
-  }, [load]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const r = await apiJson<{ items: MemoryItem[] }>("/api/account/memory");
+        if (cancelled) return;
+        setItems(r.items ?? []);
+        setError(null);
+      } catch (e) {
+        if (cancelled) return;
+        setItems([]);
+        setError(e instanceof Error ? e.message : "تعذّر تحميل الذاكرة");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const remove = async (id: string) => {
     setBusy(id);
