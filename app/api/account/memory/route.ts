@@ -34,6 +34,8 @@ export const GET = guardedRoute(
 
 export const DELETE = guardedRoute(
   async ({ userId, req, log }) => {
+    // requireAuth يضمن وجود المستخدم، والنوع يبقى قابلاً للعدم.
+    if (!userId) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
     const params = new URL(req.url).searchParams;
     if (params.get('all') === '1') {
       await deleteAllMemory(userId);
