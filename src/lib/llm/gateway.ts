@@ -24,6 +24,7 @@ import {
   type ModelMessage,
 } from 'ai';
 import { logger } from '@/src/lib/logger';
+import { readUsage, tokenCostUsd } from '@/src/lib/llm/pricing';
 import type { z } from 'zod';
 import { sanitizeInput, validatePromptIntegrity } from '@/src/lib/security/prompt-guard';
 import { redactPII } from '@/src/lib/compliance/pii-redactor';
@@ -493,6 +494,12 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
     throw lastErr;
   }
   const durationMs = Date.now() - t0;
+  const outLen = typeof result.text === 'string' ? result.text.length : 0;
+  // عدّ الرموز من المزوّد نفسه، والتكلفة من جدول الأسعار المنشور. التقدير
+  // بالحروف يبقى فقط للنماذج غير المسعّرة حتى لا يختفي رقم التكلفة.
+  const usage = readUsage(result);
+  const pricedCost = tokenCostUsd(modelId, usage?.inputTokens, usage?.outputTokens);
+  const cost = pricedCost ?? approxCostUsd(modelId, rawPrompt.length, outLen);
   logger.info({
     msg: 'llm_call',
     kind: 'text',
@@ -500,12 +507,15 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
     model: modelId,
     durationMs,
     attempts: attemptsUsed,
-    outputLength: typeof result.text === 'string' ? result.text.length : 0,
+    outputLength: outLen,
+    inputTokens: usage?.inputTokens,
+    outputTokens: usage?.outputTokens,
+    totalTokens: usage?.totalTokens,
+    costUsd: cost,
+    costSource: pricedCost === null ? 'estimated' : 'provider',
     userId,
   });
 
-  const outLen = typeof result.text === 'string' ? result.text.length : 0;
-  const cost = approxCostUsd(modelId, rawPrompt.length, outLen);
   COST_BY_USER.set(userId, (COST_BY_USER.get(userId) || 0) + cost);
   COST_BY_AGENT.set(ctx.agent, (COST_BY_AGENT.get(ctx.agent) || 0) + cost);
   bumpModelCost(modelId, rawPrompt.length, outLen, cost);
@@ -514,8 +524,8 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
     ts: Date.now(), agent: ctx.agent, userId, promptHash,
     outputLength: outLen, piiHits, injectionBlocked: false, durationMs,
     model: modelId,
-    inputTokens: Math.ceil(rawPrompt.length / 4),
-    outputTokens: Math.ceil(outLen / 4),
+    inputTokens: usage?.inputTokens ?? Math.ceil(rawPrompt.length / 4),
+    outputTokens: usage?.outputTokens ?? Math.ceil(outLen / 4),
     costUsd: cost,
   });
 
@@ -648,6 +658,10 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
     throw lastErr;
   }
   const durationMs = Date.now() - t0;
+  const outLen = JSON.stringify(result.object ?? {}).length;
+  const usage = readUsage(result);
+  const pricedCost = tokenCostUsd(modelId, usage?.inputTokens, usage?.outputTokens);
+  const cost = pricedCost ?? approxCostUsd(modelId, rawPrompt.length, outLen);
   logger.info({
     msg: 'llm_call',
     kind: 'object',
@@ -655,11 +669,15 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
     model: modelId,
     durationMs,
     attempts: attemptsUsed,
+    outputLength: outLen,
+    inputTokens: usage?.inputTokens,
+    outputTokens: usage?.outputTokens,
+    totalTokens: usage?.totalTokens,
+    costUsd: cost,
+    costSource: pricedCost === null ? 'estimated' : 'provider',
     userId,
   });
 
-  const outLen = JSON.stringify(result.object ?? {}).length;
-  const cost = approxCostUsd(modelId, rawPrompt.length, outLen);
   COST_BY_USER.set(userId, (COST_BY_USER.get(userId) || 0) + cost);
   COST_BY_AGENT.set(ctx.agent, (COST_BY_AGENT.get(ctx.agent) || 0) + cost);
   bumpModelCost(modelId, rawPrompt.length, outLen, cost);
@@ -668,8 +686,8 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
     ts: Date.now(), agent: ctx.agent, userId, promptHash,
     outputLength: outLen, piiHits, injectionBlocked: false, durationMs,
     model: modelId,
-    inputTokens: Math.ceil(rawPrompt.length / 4),
-    outputTokens: Math.ceil(outLen / 4),
+    inputTokens: usage?.inputTokens ?? Math.ceil(rawPrompt.length / 4),
+    outputTokens: usage?.outputTokens ?? Math.ceil(outLen / 4),
     costUsd: cost,
   });
 
