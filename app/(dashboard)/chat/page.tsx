@@ -26,6 +26,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/src/lib/utils";
+import {
+  parseSseBlocks,
+  isTerminalEvent,
+  streamOutcome,
+  isNonSseResponse,
+} from "@/src/lib/chat/stream-outcome";
 import ReactMarkdown from "react-markdown";
 import { AssistantContent } from "@/components/chat/AssistantContent";
 import { toast } from "sonner";
@@ -1316,6 +1322,26 @@ const CHAT_IDLE_TIMEOUT_MS = 55_000;
       }
       if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
 
+      // A 200 that is not an SSE stream (an error object, a proxy page, an
+      // empty body) used to be read as a stream that never ended: the bubble
+      // spun forever on credits already spent. Say what came back instead.
+      if (isNonSseResponse(res.headers.get("content-type"))) {
+        let message = tToasts("genericError");
+        try {
+          const body = await res.clone().json();
+          message = body?.message || body?.error || message;
+        } catch {
+          /* not JSON either */
+        }
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId ? { ...m, content: message, thinking: false } : m
+          )
+        );
+        toast.error(message);
+        return;
+      }
+
       // Headers mean the stream is open; from here the timer measures silence.
       armIdleTimer();
       const reader = res.body.getReader();
@@ -1324,11 +1350,15 @@ const CHAT_IDLE_TIMEOUT_MS = 55_000;
       let collectedText = "";
       let collectedPhases: Phase[] = [];
       let collectedCitations: Citation[] = [];
+      // A turn is over only when the server says so. Tracked so the loop can
+      // tell "finished" from "the stream just stopped".
+      let sawTerminal = false;
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const handleEvent = (event: string, data: any) => {
         // Any event is proof the server is still working on this answer.
         armIdleTimer();
+        if (isTerminalEvent(event)) sawTerminal = true;
         if (event === "phase") {
           collectedPhases = [...collectedPhases, { id: data.id, label: data.label }];
           setActivePhases(collectedPhases);
@@ -1365,7 +1395,17 @@ const CHAT_IDLE_TIMEOUT_MS = 55_000;
             return next;
           });
         } else if (event === "error") {
-          toast.error(data.message || tToasts("genericError"));
+          // The server failed the turn (and refunded it). End the thinking
+          // state here: the toast disappears, the bubble must not.
+          const message = data.message || tToasts("genericError");
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId
+                ? { ...m, content: collectedText || message, thinking: false }
+                : m
+            )
+          );
+          toast.error(message);
         }
       };
 
@@ -1373,20 +1413,25 @@ const CHAT_IDLE_TIMEOUT_MS = 55_000;
         const { done, value } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
-        let idx;
-        while ((idx = buffer.indexOf("\n\n")) !== -1) {
-          const block = buffer.slice(0, idx);
-          buffer = buffer.slice(idx + 2);
-          if (!block.trim()) continue;
-          let event = "message";
-          let dataStr = "";
-          for (const line of block.split("\n")) {
-            if (line.startsWith("event:")) event = line.slice(6).trim();
-            else if (line.startsWith("data:")) dataStr += line.slice(5).trim();
-          }
-          if (!dataStr) continue;
-          try { handleEvent(event, JSON.parse(dataStr)); } catch {}
+        const parsed = parseSseBlocks(buffer);
+        buffer = parsed.rest;
+        for (const ev of parsed.events) {
+          try { handleEvent(ev.event, JSON.parse(ev.data)); } catch {}
         }
+      }
+
+      // The stream closed. If it never reached a terminal event the answer is
+      // gone, so the bubble has to stop looking like one is still coming.
+      if (streamOutcome(sawTerminal) === "incomplete") {
+        const message = collectedText
+          ? collectedText
+          : "لم يكتمل الرد هذه المرة. لم يُخصم رصيد لهذه المحاولة، جرّب إرسال السؤال مرة أخرى.";
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId ? { ...m, content: message, thinking: false } : m
+          )
+        );
+        toast.error("لم يكتمل الرد هذه المرة. جرّب مرة أخرى.");
       }
     } catch (err: unknown) {
       const isAbort = err instanceof Error && err.name === "AbortError";

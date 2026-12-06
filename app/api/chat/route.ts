@@ -16,6 +16,8 @@ import { markTtfvStage } from '@/src/lib/analytics/ttfv';
 import { quarantineCorpus } from '@/src/lib/security/context-quarantine';
 import { toErrorDetails } from '@/src/lib/errors/to-message';
 import { runWithLearningContext } from '@/src/lib/learning/context';
+import { createSettlement, type Settlement } from '@/src/lib/billing/settlement';
+import { isTerminalEvent } from '@/src/lib/chat/stream-outcome';
 
 export const runtime = 'nodejs';
 
@@ -129,8 +131,15 @@ export async function POST(req: NextRequest) {
 
   // Settled exactly once per request: kept on success, refunded on any other
   // ending. Declared here because the stream closure below is what settles it.
-  let settleRefund: (reason: string) => Promise<void> = async () => {};
-  let settleKeep: () => void = () => {};
+  // A guest has nothing charged, so the default settlement is already settled
+  // and its refund is a no-op.
+  let settlement: Settlement = {
+    isSettled: () => true,
+    keep: () => {},
+    refund: async () => false,
+  };
+  const settleRefund = (reason: string) => settlement.refund(reason);
+  const settleKeep = () => settlement.keep();
 
   if (userId !== 'guest-system') {
     const creditManager = new CreditManager(userId);
@@ -149,13 +158,7 @@ export async function POST(req: NextRequest) {
     // `done` event; every other ending (model error, deadline, visitor closing
     // the tab) refunds it, because the user got nothing for it.
     const charged = creditResult.charged;
-    let settled = false;
-    const keepCharge = () => {
-      settled = true;
-    };
-    const refundCharge = async (reason: string) => {
-      if (settled) return;
-      settled = true;
+    settlement = createSettlement(async (reason: string) => {
       if (!charged) return;
       try {
         await creditManager.refundCredits(charged, reason);
@@ -163,9 +166,7 @@ export async function POST(req: NextRequest) {
       } catch (e) {
         log.warn({ msg: 'credits_refund_failed', reason, err: (e as Error)?.message });
       }
-    };
-    settleRefund = refundCharge;
-    settleKeep = keepCharge;
+    });
   }
 
   const lastMessage = messages?.[messages.length - 1];
@@ -227,9 +228,14 @@ export async function POST(req: NextRequest) {
   // so keep a reference here. `start` runs synchronously when the stream is
   // constructed, well before the timer can fire.
   let streamController: ReadableStreamDefaultController | null = null;
+  // Every request must end with a terminal event (`done` or `error`). The
+  // client stops its thinking state on those and on nothing else, so a stream
+  // that simply stops leaves the user staring at a spinner they paid for.
+  let sentTerminal = false;
 
   const deadlineTimer = setTimeout(() => {
     void settleRefund('deadline');
+    sentTerminal = true;
     try {
       streamController?.enqueue(
         encoder.encode(
@@ -254,6 +260,7 @@ export async function POST(req: NextRequest) {
     async start(controller) {
       streamController = controller;
       const send = (event: string, data: unknown) => {
+        if (isTerminalEvent(event)) sentTerminal = true;
         try {
           controller.enqueue(encoder.encode(sseEncode(event, data)));
         } catch {
@@ -423,6 +430,15 @@ export async function POST(req: NextRequest) {
         await settleRefund('stream_error');
       } finally {
         clearTimeout(deadlineTimer);
+        // Last line of defence: if this request never reached a terminal event,
+        // say so and give the credits back instead of closing silently.
+        if (!sentTerminal) {
+          send('error', {
+            message:
+              'لم يكتمل الرد هذه المرة، ولم يُخصم أي رصيد لهذه المحاولة. جرّب إرسال السؤال مرة أخرى.',
+          });
+          await settleRefund('no_done');
+        }
         controller.close();
       }
     },
