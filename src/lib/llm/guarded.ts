@@ -38,14 +38,17 @@ export async function withModelCeiling<T>(
 
   try {
     const result = await raceWithCeiling(call(signal), timeoutMs, `${opts.agent}:${kind}`);
-    // عدّ الرموز موجود في نتيجة المزوّد؛ نُسجّله هنا أيضاً حتى يكون لكل نداء
-    // رقم تكلفة حقيقي، لا تقدير بحروف.
-    const cost = costFieldsFor(opts.model ?? '', readUsage(result));
+    // معرّف النموذج من المزوّد نفسه: نتيجة الـ SDK تحمل `response.modelId` (أو
+    // `model.modelId` في بعض الإصدارات). بلا هذا كان السطر يقول "unspecified"
+    // فتظهر الرموز بلا سعر ولا تكلفة، ولا يمكن جمع تكلفة الدور.
+    const reported = result as { response?: { modelId?: string }; model?: { modelId?: string } };
+    const modelId = opts.model || reported?.response?.modelId || reported?.model?.modelId || '';
+    const cost = costFieldsFor(modelId, readUsage(result));
     logger.info({
       msg: 'llm_call',
       kind,
       agent: opts.agent,
-      model: opts.model ?? 'unspecified',
+      model: modelId || 'unspecified',
       durationMs: Date.now() - startedAt,
       attempts: 1,
       ...cost,
