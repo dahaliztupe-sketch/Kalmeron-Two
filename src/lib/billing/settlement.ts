@@ -6,6 +6,14 @@
  * deadline, visitor abort, or a stream that simply stops without finishing -
  * refunds it. This keeps that rule in one place and makes "settled once"
  * testable without a route handler.
+ *
+ * Two rules that used to be broken here and cost real credits:
+ *  - The settlement is marked settled only AFTER the refund write succeeds.
+ *    Marking it first meant one failed write blocked every later attempt,
+ *    including the `finally` path that exists to catch it.
+ *  - A failed write is retried once. If both attempts fail the settlement
+ *    stays unsettled and `onFailure` reports it with enough detail to
+ *    reconcile by hand, because a silent loss is what got us here.
  */
 export interface Settlement {
   isSettled(): boolean;
@@ -15,8 +23,21 @@ export interface Settlement {
   refund(reason: string): Promise<boolean>;
 }
 
-export function createSettlement(refundCharge: (reason: string) => Promise<void>): Settlement {
+export interface SettlementOptions {
+  /** Total write attempts per refund call (default 2: the write and one retry). */
+  attempts?: number;
+  /** Called when every attempt failed. The settlement is left unsettled. */
+  onFailure?: (reason: string, error: Error) => void;
+}
+
+export function createSettlement(
+  refundCharge: (reason: string) => Promise<void>,
+  options: SettlementOptions = {},
+): Settlement {
   let settled = false;
+  let inFlight: Promise<boolean> | null = null;
+  const attempts = Math.max(1, options.attempts ?? 2);
+
   return {
     isSettled: () => settled,
     keep: () => {
@@ -24,9 +45,33 @@ export function createSettlement(refundCharge: (reason: string) => Promise<void>
     },
     refund: async (reason: string) => {
       if (settled) return false;
-      settled = true;
-      await refundCharge(reason);
-      return true;
+      // A second concurrent caller (deadline + finally) waits for the first
+      // write instead of racing it, and reports that it did not do the refund.
+      if (inFlight) {
+        await inFlight;
+        return false;
+      }
+
+      inFlight = (async () => {
+        let lastError: Error | undefined;
+        for (let attempt = 0; attempt < attempts; attempt += 1) {
+          try {
+            await refundCharge(reason);
+            settled = true;
+            return true;
+          } catch (e) {
+            lastError = e instanceof Error ? e : new Error(String(e));
+          }
+        }
+        options.onFailure?.(reason, lastError ?? new Error('refund_failed'));
+        return false;
+      })();
+
+      try {
+        return await inFlight;
+      } finally {
+        inFlight = null;
+      }
     },
   };
 }

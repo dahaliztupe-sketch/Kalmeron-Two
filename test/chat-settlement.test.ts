@@ -58,3 +58,67 @@ describe('chat credit settlement', () => {
     expect(await s.refund('no_done')).toBe(false);
   });
 });
+
+/**
+ * The two ways a refund used to be lost. Both cases fail on the previous
+ * implementation: it marked the settlement settled before the write, and it
+ * made exactly one attempt.
+ */
+describe('refund writes that fail', () => {
+  it('retries once and still refunds when the first write throws', async () => {
+    let calls = 0;
+    const refund = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) throw new Error('firestore unavailable');
+    });
+    const s = createSettlement(refund);
+
+    expect(await s.refund('deadline')).toBe(true);
+    expect(refund).toHaveBeenCalledTimes(2);
+    expect(s.isSettled()).toBe(true);
+  });
+
+  it('stays unsettled when every attempt fails, so the finally path can still refund', async () => {
+    let fail = true;
+    const refund = vi.fn(async () => {
+      if (fail) throw new Error('firestore unavailable');
+    });
+    const onFailure = vi.fn();
+    const s = createSettlement(refund, { onFailure });
+
+    expect(await s.refund('deadline')).toBe(false);
+    expect(s.isSettled()).toBe(false);
+    expect(onFailure).toHaveBeenCalledTimes(1);
+
+    fail = false;
+    expect(await s.refund('no_done')).toBe(true);
+    expect(s.isSettled()).toBe(true);
+  });
+
+  it('does not settle before the write resolves', async () => {
+    let resolveWrite: () => void = () => {};
+    const refund = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveWrite = resolve;
+        }),
+    );
+    const s = createSettlement(refund);
+
+    const pending = s.refund('deadline');
+    expect(s.isSettled()).toBe(false);
+    resolveWrite();
+    expect(await pending).toBe(true);
+    expect(s.isSettled()).toBe(true);
+  });
+
+  it('joins a refund already in flight instead of writing twice', async () => {
+    const refund = vi.fn(async () => {});
+    const s = createSettlement(refund);
+
+    const [a, b] = await Promise.all([s.refund('deadline'), s.refund('no_done')]);
+    expect(refund).toHaveBeenCalledTimes(1);
+    expect(a).toBe(true);
+    expect(b).toBe(false);
+  });
+});
