@@ -23,6 +23,7 @@ import {
   recordProfileReadEvent,
   shouldRetryProfileRead,
 } from "@/src/lib/auth/profile-read";
+import { AUTH_SIGNED_OUT_SETTLE_MS } from "@/src/lib/auth/auth-settle";
 import { reportClientError } from "@/src/lib/report-client-error";
 import { toast } from "sonner";
 
@@ -111,6 +112,11 @@ interface AuthContextType {
    * retry instead of sending an existing user through onboarding.
    */
   dbUserError: boolean;
+  /**
+   * `true` حين أبلغ Firebase عن مستخدم فارغ ولم تنتهِ نافذة الاستقرار بعد.
+   * الواجهة لا تنقل المستخدم إلى /auth/login في هذه الحالة: قد تعود الجلسة.
+   */
+  signedOutPending: boolean;
   /**
    * Sign in with Google. Pass `remember=false` to use session persistence
    * (the user is signed out automatically when they close the browser).
@@ -250,6 +256,9 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
   // فشل قراءة المستند بعد إعادة المحاولة. لا يعني أن الملف ناقص — يعني أننا
   // لا نعرفه، وعلى الواجهة أن تقول ذلك بدل أن تعتبر المستخدم جديداً.
   const [dbUserError, setDbUserError] = useState(false);
+  const [signedOutPending, setSignedOutPending] = useState(false);
+  // مؤقّت نافذة الاستقرار لخروج مرشّح؛ يُلغى إن عادت الجلسة.
+  const signedOutTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   // Tracks if mergeDBUser was called for the current uid. When true, we will
   // NOT overwrite local optimistic state with a stale Firestore re-fetch —
   // this prevents the post-onboarding bounce where a background fetch races
@@ -357,11 +366,7 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
         }
       });
 
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      // Set user + finish auth-loading immediately so the UI can react.
-      // Firestore doc setup runs in parallel and is tracked separately by
-      // `dbUserLoading` — routing components should wait on BOTH before
-      // making profile-based decisions.
+    const applyAuth = (currentUser: User | null) => {
       logAuthState(Boolean(currentUser));
       setUser(currentUser);
       setLoading(false);
@@ -395,6 +400,27 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
         setDbUserLoading(false);
         optimisticUidRef.current = null;
       }
+    };
+
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      if (signedOutTimerRef.current) {
+        clearTimeout(signedOutTimerRef.current);
+        signedOutTimerRef.current = null;
+      }
+      if (currentUser) {
+        setSignedOutPending(false);
+        applyAuth(currentUser);
+        return;
+      }
+      // Firebase يبلّغ عن مستخدم فارغ في لحظات الانتقال (استعادة جلسة، تجديد
+      // رمز) ثم يعود بالجلسة. إعلان الخروج فوراً كان يرسل مستخدماً مسجّلاً
+      // إلى /auth/login ثم إلى /dashboard. ننتظر نافذة قصيرة ونلغيها إن عادت.
+      setSignedOutPending(true);
+      signedOutTimerRef.current = setTimeout(() => {
+        signedOutTimerRef.current = null;
+        setSignedOutPending(false);
+        applyAuth(null);
+      }, AUTH_SIGNED_OUT_SETTLE_MS);
     });
 
     return () => unsubscribe();
@@ -554,7 +580,7 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, dbUser, loading, dbUserLoading, dbUserError, signInWithGoogle,
+    <AuthContext.Provider value={{ user, dbUser, loading, dbUserLoading, dbUserError, signedOutPending, signInWithGoogle,
       signInWithRedirectFlow, signOut, refreshDBUser, mergeDBUser }}>
       {children}
     </AuthContext.Provider>

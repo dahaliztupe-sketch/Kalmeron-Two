@@ -61,6 +61,7 @@ describe("a failed profile read never navigates", () => {
     profileCompleted: false,
     profileFetchFailed: true,
     justOnboarded: false,
+    signedOutPending: false,
   };
 
   it("shows the error in place instead of sending the user to onboarding or login", () => {

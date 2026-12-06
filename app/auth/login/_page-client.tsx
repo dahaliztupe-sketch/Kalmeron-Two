@@ -60,7 +60,7 @@ export default function LoginPage() {
     } else if (!dbUserLoading) {
       // Profile loaded (complete or unknown) → intended destination or dashboard
       navigated.current = true;
-      router.replace(next ?? "/dashboard");
+      router.replace(next ?? "/");
     }
     // Still waiting for Firestore fetch: don't navigate yet, wait for next fire
   }, [user, dbUser, loading, dbUserLoading, router]);
