@@ -81,7 +81,9 @@
         prompt: `السياق:\n${contextSummary}\nالرسالة: ${args.message}`,
       });
       // Update shared memory in background
-      observe(args.userId, `${args.message}\n${text}`).then(facts => reflect(args.userId, facts)).catch(()=>{});
+      observe(args.userId, { userMessage: args.message, source: 'unknown' })
+        .then(facts => reflect(args.userId, facts, { saidText: args.message, source: 'unknown' }))
+        .catch(()=>{});
       return { text, intent: 'DIRECT' };
     }
 
@@ -107,7 +109,9 @@
   ${JSON.stringify(results, null, 2).slice(0, 3000)}`,
     });
 
-    observe(args.userId, `${args.message}\n${summary.text}`).then(facts => reflect(args.userId, facts)).catch(()=>{});
+    observe(args.userId, { userMessage: args.message, source: 'unknown' })
+      .then(facts => reflect(args.userId, facts, { saidText: args.message, source: 'unknown' }))
+      .catch(()=>{});
 
     return {
       text: summary.text,

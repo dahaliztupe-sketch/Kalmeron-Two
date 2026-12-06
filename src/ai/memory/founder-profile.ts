@@ -27,6 +27,7 @@ import { generateObject } from 'ai';
 import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { z } from 'zod';
 import { MODELS } from '@/src/lib/gemini';
+import { logger } from '@/src/lib/logger';
 
 export const FounderProfileSchema = z.object({
   userId: z.string(),
@@ -54,9 +55,15 @@ export const FounderProfileSchema = z.object({
   provenance: z
     .array(
       z.object({
+        /** معرّف ثابت للعنصر: هو ما يُحذف من لوحة «ما أتذكره عنك». */
+        id: z.string().optional(),
         value: z.string(),
         saidAt: z.number(),
         saidText: z.string(),
+        /** من أين جاء: محادثة الويب أو قناة واتساب/تيليجرام. */
+        source: z.enum(['web', 'whatsapp', 'telegram', 'unknown']).optional(),
+        /** معرّف الرسالة في مصدرها حين يكون معروفاً. */
+        messageId: z.string().optional(),
       }),
     )
     .max(20)
@@ -104,14 +111,181 @@ export function setFounderProfile(p: FounderProfile): void {
   STORE.set(p.userId, { ...p, updatedAt: Date.now() });
 }
 
+// ── التخزين ──────────────────────────────────────────────────────────────────
+/**
+ * ملف الذاكرة يُحفظ في users/{uid}/memory/profile، ويكتبه الخادم فقط.
+ *
+ * الخريطة أعلاه ذاكرة قراءة داخل العملية؛ المصدر هو الوثيقة. قواعد Firestore
+ * تسمح للمالك بالقراءة وتمنع الكتابة من العميل: لا يستطيع مستخدم أن يكتب ذكرى
+ * عن نفسه بلا مصدر، ولا أن يعدّل ما قاله.
+ *
+ * لا انتهاء صلاحية صامت: العنصر يبقى حتى يحذفه هو، و`saidAt` على كل عنصر
+ * يجعل التقادم مرئياً بدل أن يُخفى.
+ */
+export interface MemoryStore {
+  read(userId: string): Promise<FounderProfile | null>;
+  write(userId: string, profile: FounderProfile): Promise<void>;
+  remove(userId: string): Promise<void>;
+}
+
+async function firestoreMemoryStore(): Promise<MemoryStore> {
+  const { adminDb } = await import('@/src/lib/firebase-admin');
+  const ref = (userId: string) =>
+    adminDb.collection('users').doc(userId).collection('memory').doc('profile');
+  return {
+    async read(userId) {
+      const snap = await ref(userId).get();
+      if (!snap.exists) return null;
+      const parsed = FounderProfileSchema.safeParse(snap.data());
+      return parsed.success ? parsed.data : null;
+    },
+    async write(userId, profile) {
+      await ref(userId).set(profile, { merge: false });
+    },
+    async remove(userId) {
+      await ref(userId).delete();
+    },
+  };
+}
+
+let injectedStore: MemoryStore | null = null;
+let storePromise: Promise<MemoryStore> | null = null;
+
+/** للاختبارات: مخزن بديل، أو null لإرجاع Firestore. */
+export function setMemoryStore(store: MemoryStore | null): void {
+  injectedStore = store;
+  storePromise = null;
+}
+
+async function memoryStore(): Promise<MemoryStore> {
+  if (injectedStore) return injectedStore;
+  if (!storePromise) storePromise = firestoreMemoryStore();
+  return storePromise;
+}
+
+async function persist(userId: string): Promise<void> {
+  // في الاختبارات لا مخزن افتراضي: لا نلمس Firestore.
+  if (!injectedStore && process.env.NODE_ENV === 'test') return;
+  const profile = STORE.get(userId);
+  if (!profile) return;
+  try {
+    await (await memoryStore()).write(userId, profile);
+  } catch (e) {
+    logger.warn({
+      msg: 'memory_write_failed',
+      userId,
+      err: e instanceof Error ? e.message : String(e),
+    });
+  }
+}
+
+/** يقرأ الملف المحفوظ مرة واحدة ويضعه في الخريطة. */
+export async function loadFounderProfile(userId: string | undefined | null): Promise<FounderProfile | null> {
+  if (!userId) return null;
+  const cached = STORE.get(userId);
+  if (cached) return cached;
+  if (!injectedStore && process.env.NODE_ENV === 'test') return null;
+  try {
+    const saved = await (await memoryStore()).read(userId);
+    if (saved) {
+      STORE.set(userId, saved);
+      return saved;
+    }
+  } catch (e) {
+    logger.warn({
+      msg: 'memory_read_failed',
+      userId,
+      err: e instanceof Error ? e.message : String(e),
+    });
+  }
+  return null;
+}
+
+/** يحذف عنصراً واحداً بمعرّفه، ويحذف قيمته من الحقول المشتقة. */
+export async function deleteMemoryItem(userId: string, id: string): Promise<boolean> {
+  const profile = STORE.get(userId) ?? (await loadFounderProfile(userId));
+  if (!profile) return false;
+  const item = (profile.provenance || []).find((p) => p.id === id);
+  if (!item) return false;
+  const next: FounderProfile = {
+    ...profile,
+    provenance: (profile.provenance || []).filter((p) => p.id !== id),
+    goals: (profile.goals || []).filter((g) => item.value !== `هدف: ${g}`),
+    painPoints: (profile.painPoints || []).filter((g) => item.value !== `ألم: ${g}`),
+    preferences: (profile.preferences || []).filter((g) => item.value !== `تفضيل: ${g}`),
+    notes: (profile.notes || []).filter((g) => item.value !== `ملاحظة: ${g}`),
+    updatedAt: Date.now(),
+  };
+  if (item.value === `المجال: ${profile.industry}`) delete next.industry;
+  if (item.value === `الموقع: ${profile.location}`) delete next.location;
+  if (item.value === `حجم الفريق: ${profile.teamSize}`) delete next.teamSize;
+  if (item.value === `الإيراد الشهري: ${profile.monthlyRevenueEgp}`) delete next.monthlyRevenueEgp;
+  STORE.set(userId, next);
+  await persist(userId);
+  return true;
+}
+
+/** يحذف كل ما أتذكره عن المستخدم: الوثيقة والذاكرة. */
+export async function deleteAllMemory(userId: string): Promise<void> {
+  STORE.delete(userId);
+  if (!injectedStore && process.env.NODE_ENV === 'test') return;
+  try {
+    await (await memoryStore()).remove(userId);
+  } catch (e) {
+    logger.warn({
+      msg: 'memory_delete_failed',
+      userId,
+      err: e instanceof Error ? e.message : String(e),
+    });
+  }
+}
+
 /**
  * Merge an extracted partial profile into the existing one. Lists union with
  * cap; scalar fields prefer the *new* value when defined.
  */
+export type MemorySource = {
+  saidText: string;
+  saidAt?: number;
+  source?: 'web' | 'whatsapp' | 'telegram' | 'unknown';
+  messageId?: string;
+};
+
+type ProvenanceEntry = FounderProfile['provenance'][number];
+
+function provenanceEntry(value: string, source: MemorySource): ProvenanceEntry {
+  const saidAt = source.saidAt ?? Date.now();
+  return {
+    id: `${saidAt.toString(36)}${Math.random().toString(36).slice(2, 8)}`,
+    value,
+    saidAt,
+    saidText: source.saidText.slice(0, 400),
+    source: source.source ?? 'web',
+    ...(source.messageId ? { messageId: source.messageId } : {}),
+  };
+}
+
+/** كل حقيقة محفوظة تحمل نص كلام المستخدم ووقته ومصدره. */
+function buildProvenance(patch: Partial<FounderProfile>, source?: MemorySource): ProvenanceEntry[] {
+  if (!source) return [];
+  const out: ProvenanceEntry[] = [];
+  if (patch.industry) out.push(provenanceEntry(`المجال: ${patch.industry}`, source));
+  if (patch.location) out.push(provenanceEntry(`الموقع: ${patch.location}`, source));
+  if (patch.teamSize !== undefined) out.push(provenanceEntry(`حجم الفريق: ${patch.teamSize}`, source));
+  if (patch.monthlyRevenueEgp !== undefined) {
+    out.push(provenanceEntry(`الإيراد الشهري: ${patch.monthlyRevenueEgp}`, source));
+  }
+  for (const g of patch.goals || []) out.push(provenanceEntry(`هدف: ${g}`, source));
+  for (const p of patch.painPoints || []) out.push(provenanceEntry(`ألم: ${p}`, source));
+  for (const p of patch.preferences || []) out.push(provenanceEntry(`تفضيل: ${p}`, source));
+  for (const n of patch.notes || []) out.push(provenanceEntry(`ملاحظة: ${n}`, source));
+  return out;
+}
+
 export function mergeFounderProfile(
   userId: string,
   patch: Partial<FounderProfile>,
-  source?: { saidText: string; saidAt?: number },
+  source?: MemorySource,
 ): FounderProfile {
   const cur = ensure(userId);
   const merged: FounderProfile = {
@@ -121,23 +295,14 @@ export function mergeFounderProfile(
     painPoints: dedup([...(cur.painPoints || []), ...((patch.painPoints as string[]) || [])]).slice(0, 5),
     preferences: dedup([...(cur.preferences || []), ...((patch.preferences as string[]) || [])]).slice(0, 5),
     notes: dedup([...(cur.notes || []), ...((patch.notes as string[]) || [])]).slice(-10),
-    provenance: [
-      ...(cur.provenance || []),
-      ...(source
-        ? [
-            ...(patch.industry ? [{ value: `المجال: ${patch.industry}`, saidAt: source.saidAt ?? Date.now(), saidText: source.saidText }] : []),
-            ...(patch.location ? [{ value: `الموقع: ${patch.location}`, saidAt: source.saidAt ?? Date.now(), saidText: source.saidText }] : []),
-            ...(patch.teamSize !== undefined ? [{ value: `حجم الفريق: ${patch.teamSize}`, saidAt: source.saidAt ?? Date.now(), saidText: source.saidText }] : []),
-            ...(patch.monthlyRevenueEgp !== undefined ? [{ value: `الإيراد الشهري: ${patch.monthlyRevenueEgp}`, saidAt: source.saidAt ?? Date.now(), saidText: source.saidText }] : []),
-            ...((patch.goals || []).map((g) => ({ value: `هدف: ${g}`, saidAt: source.saidAt ?? Date.now(), saidText: source.saidText }))),
-          ]
-        : []),
-    ].slice(-20),
+    provenance: [...(cur.provenance || []), ...buildProvenance(patch, source)].slice(-20),
     userId,
     updatedAt: Date.now(),
     messageCount: (cur.messageCount || 0) + 1,
   };
   STORE.set(userId, merged);
+  // الحفظ في الوثيقة لا ينتظر الرد: الذاكرة ليست حرجة للمسار.
+  void persist(userId);
   return merged;
 }
 

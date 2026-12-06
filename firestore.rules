@@ -105,6 +105,9 @@ service cloud.firestore {
       match /mistakes_viewed/{docId}    { allow read, write: if isOwner(userId); }
       match /settings/{settingId}       { allow read, write: if isOwner(userId); }
       match /preferences/{docId}        { allow read, write: if isOwner(userId); }
+      // ذاكرة المستخدم: قراءة للمالك، وكتابة للخادم فقط. لا يكتب المستخدم
+      // ذكرى عن نفسه بلا مصدر، ولا يعدّل ما قاله.
+      match /memory/{docId}             { allow read: if isOwner(userId); allow write: if false; }
 
       // FCM tokens — client may register/remove its own tokens.
       match /fcm_tokens/{tokenId}       { allow read, write: if isOwner(userId); }
