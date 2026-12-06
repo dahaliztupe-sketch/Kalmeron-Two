@@ -21,6 +21,7 @@ const base: GuardInput = {
   profileCompleted: true,
   profileFetchFailed: false,
   justOnboarded: false,
+  signedOutPending: false,
 };
 
 describe("auth guard decision", () => {
@@ -65,6 +66,16 @@ describe("auth guard decision", () => {
 
   it("renders right after onboarding instead of bouncing back", () => {
     expect(decideGuardAction({ ...base, profileCompleted: false, justOnboarded: true })).toBe("render");
+  });
+
+  it("waits instead of navigating while a signed-out callback is still unsettled", () => {
+    const action = decideGuardAction({ ...base, signedIn: false, signedOutPending: true });
+    expect(action).toBe("wait");
+    expect(action).not.toBe("login");
+  });
+
+  it("navigates to login only after the signed-out state has settled", () => {
+    expect(decideGuardAction({ ...base, signedIn: false, signedOutPending: false })).toBe("login");
   });
 
   it("is a pure function of its input", () => {

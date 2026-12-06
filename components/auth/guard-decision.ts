@@ -22,11 +22,17 @@ export interface GuardInput {
   profileFetchFailed: boolean;
   /** أكمل المستخدم onboarding للتوّ والكتابة ما زالت في الطريق. */
   justOnboarded: boolean;
+  /**
+   * Firebase أبلغ عن مستخدم فارغ لكن نافذة الاستقرار لم تنتهِ بعد. خروج
+   * مرشّح كهذا لا يُنقل المستخدم بسببه: الانتظار أرخص من قذفه إلى الدخول.
+   */
+  signedOutPending: boolean;
 }
 
 export function decideGuardAction(input: GuardInput): GuardAction {
   if (input.loading) return "wait";
-  if (!input.signedIn) return "login";
+  // خروج لم يستقر بعد ليس خروجاً: ننتظر بدل التنقّل.
+  if (!input.signedIn) return input.signedOutPending ? "wait" : "login";
   if (!input.requireProfile) return "render";
 
   // لا قرار قبل أن تنتهي قراءة المستند: dbUser === null هنا لا يعني "جديد".

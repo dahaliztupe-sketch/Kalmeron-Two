@@ -42,7 +42,7 @@ function FullScreenLoader({ label }: { label: string }) {
 }
 
 export function AuthGuard({ children, requireProfile = true }: AuthGuardProps) {
-  const { user, dbUser, loading, dbUserLoading, dbUserError, refreshDBUser } = useAuth();
+  const { user, dbUser, loading, dbUserLoading, dbUserError, signedOutPending, refreshDBUser } = useAuth();
   const router = useRouter();
 
   const action = decideGuardAction({
@@ -54,6 +54,7 @@ export function AuthGuard({ children, requireProfile = true }: AuthGuardProps) {
     profileCompleted: Boolean(dbUser?.profile_completed),
     profileFetchFailed: Boolean(dbUserError),
     justOnboarded: isJustOnboarded(),
+    signedOutPending,
   });
 
   useEffect(() => {
