@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { adminAuth, adminDb } from '@/src/lib/firebase-admin';
 import { getPlan, type PlanId } from '@/src/lib/billing/plans';
+import { pickPlanId } from '@/src/lib/billing/plan-source';
 import { toErrorMessage } from '@/src/lib/errors/to-message';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import type { Timestamp } from 'firebase-admin/firestore';
@@ -41,7 +42,26 @@ export async function GET(req: NextRequest) {
       adminDb.collection('user_credits').doc(userId).get(),
       adminDb.collection('users').doc(userId).get(),
     ]);
-    const userPlanId = (userDoc.data()?.plan as PlanId) || 'free';
+    // `users/{uid}.plan` is client-writable, so it is only trusted when the
+    // server-written `planUpdatedAt` marker is present. See plan-source.ts and authoritative-plan.ts.
+    const walletData = walletDoc.data() as { plan?: unknown } | undefined;
+    const userData = (userDoc.data() ?? {}) as Record<string, unknown>;
+    const planDecision = pickPlanId({
+      walletPlan: walletData?.plan,
+      userPlan: userData['plan'],
+      hasServerMarker: Boolean(userData['planUpdatedAt']),
+    });
+    if (planDecision.mismatch) {
+      const { logger } = await import('@/src/lib/logger');
+      logger.warn({
+        msg: 'plan_mismatch',
+        userId,
+        walletPlan: walletData?.plan,
+        userPlan: userData['plan'],
+        chosen: planDecision.planId,
+      });
+    }
+    const userPlanId = planDecision.planId;
     const userPlan = getPlan(userPlanId);
 
     if (!walletDoc.exists) {
@@ -77,7 +97,7 @@ export async function GET(req: NextRequest) {
           monthlyResetAt?: Timestamp;
         }
       | undefined;
-    const planFromWallet = getPlan(w?.plan || userPlanId);
+    const planFromWallet = getPlan(userPlanId);
     const total = planFromWallet.unlimited
       ? -1
       : (w?.dailyBalance || 0) + (w?.monthlyBalance || 0) + (w?.rolledOverCredits || 0);

@@ -148,4 +148,49 @@ describe('Firestore security rules', () => {
     await l.assertFails(env.authenticatedContext('eve').firestore().doc('company_workspaces/alice').get());
     await l.assertFails(env.unauthenticatedContext().firestore().doc('company_workspaces/alice').get());
   });
+
+  it('forbids a client from granting itself a plan on its own profile', async () => {
+    const l = await loadLib();
+    if (!l || !env) return;
+    const uid = 'alice';
+    await env.withSecurityRulesDisabled(async (admin: any) => {
+      await admin.firestore().doc(`users/${uid}`).set({ email: 'a@x.com', plan: 'free' });
+    });
+    const ctx = env.authenticatedContext(uid);
+    await l.assertFails(ctx.firestore().doc(`users/${uid}`).update({ plan: 'founder' }));
+  });
+
+  it('forbids creating a profile that already claims a paid plan', async () => {
+    const l = await loadLib();
+    if (!l || !env) return;
+    const ctx = env.authenticatedContext('alice');
+    await l.assertFails(
+      ctx.firestore().doc('users/alice').set({ uid: 'alice', email: 'a@x.com', plan: 'founder' }),
+    );
+  });
+
+  it('forbids writing the server-only plan marker', async () => {
+    const l = await loadLib();
+    if (!l || !env) return;
+    const uid = 'alice';
+    await env.withSecurityRulesDisabled(async (admin: any) => {
+      await admin.firestore().doc(`users/${uid}`).set({ email: 'a@x.com' });
+    });
+    const ctx = env.authenticatedContext(uid);
+    await l.assertFails(ctx.firestore().doc(`users/${uid}`).update({ planUpdatedAt: new Date() }));
+  });
+
+  it('allows the profile fields the app actually writes', async () => {
+    const l = await loadLib();
+    if (!l || !env) return;
+    const uid = 'alice';
+    await env.withSecurityRulesDisabled(async (admin: any) => {
+      await admin.firestore().doc(`users/${uid}`).set({ email: 'a@x.com', plan: 'free' });
+    });
+    const ctx = env.authenticatedContext(uid);
+    await l.assertSucceeds(ctx.firestore().doc(`users/${uid}`).update({ name: 'A', profile_completed: true }));
+    await l.assertSucceeds(
+      ctx.firestore().doc(`users/${uid}`).update({ displayName: 'A', bio: 'b', updatedAt: new Date() }),
+    );
+  });
 });

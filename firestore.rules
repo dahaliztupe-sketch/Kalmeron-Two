@@ -50,10 +50,31 @@ service cloud.firestore {
     // (see app/market-lab, app/(dashboard)/chat, ideas/analyze,
     //  brand-voice, etc.). Owner-only access for everything below.
     // ============================================================
+    // Fields the client is allowed to write on its own profile document.
+    // Verified against the actual client write sites, not guessed:
+    //   contexts/AuthContext.tsx (create: uid, email, name, created_at, profile_completed)
+    //   components/onboarding/OnboardingForm.tsx (name, company_name, startup_stage,
+    //     industry, governorate, goals, profile_completed, onboarded_at)
+    //   components/dashboard/FirstTimeTour.tsx (tour_completed, tour_completed_at)
+    //   app/(dashboard)/profile/page.tsx (displayName, companyName, role, phone,
+    //     website, bio, industry, stage, email, updatedAt)
+    // Deliberately absent, so a client can never write them: plan, planUpdatedAt,
+    // planId, planCycle, planRenewsAt, stripeCustomerId, credits, and anything
+    // else entitlement-shaped. Those are written by the billing webhooks through
+    // the Admin SDK, which bypasses these rules.
+    function userProfileFields() {
+      return ['uid', 'email', 'name', 'created_at', 'profile_completed', 'onboarded_at',
+              'company_name', 'startup_stage', 'industry', 'governorate', 'goals',
+              'tour_completed', 'tour_completed_at', 'updatedAt',
+              'displayName', 'companyName', 'role', 'phone', 'website', 'bio', 'stage'];
+    }
+
     match /users/{userId} {
       allow read:   if isOwner(userId);
-      allow create: if isOwner(userId) && incoming().keys().hasAll(['email']);
-      allow update: if isOwner(userId);
+      allow create: if isOwner(userId)
+                    && incoming().keys().hasOnly(['uid', 'email', 'name', 'created_at', 'profile_completed']);
+      allow update: if isOwner(userId)
+                    && incoming().diff(existing()).affectedKeys().hasOnly(userProfileFields());
       allow delete: if false; // Deletions handled server-side only
 
       // Strongly-typed task subcollection (server-issued IDs only).
