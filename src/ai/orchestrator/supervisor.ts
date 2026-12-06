@@ -104,7 +104,33 @@ async function withCouncil(opts: {
       .catch(() => undefined);
   }
 
-  if (!COUNCIL_ENABLED) return opts.fallback || opts.draft || '';
+  // اللجنة مغلقة: الجواب يأتي من نداء واحد مباشر بدور الوكيل نفسه، لا من نص
+  // اعتذار. النداء يمر بالبوابة فيكتب سطر تكلفته مثل أي نداء آخر، فلا يعود
+  // الجواب الوحيد في الدور هو النداء الوحيد بلا سطر.
+  if (!COUNCIL_ENABLED) {
+    if (opts.draft && opts.fallbackIsAnswer) return opts.draft;
+    try {
+      const { result } = await safeGenerateText(
+        {
+          model: MODELS.LITE,
+          system: enrichedRole,
+          prompt: opts.userMessage,
+          maxRetries: 0,
+        },
+        {
+          agent: `${opts.agentName}:direct`,
+          userId: opts.userId,
+          timeoutMs: DIRECT_ATTEMPT_TIMEOUT_MS,
+          budgetMs: DIRECT_CALL_BUDGET_MS,
+        },
+      );
+      const text = typeof result.text === 'string' ? result.text.trim() : '';
+      if (text) return text;
+    } catch {
+      /* يسقط إلى الاحتياطي أدناه */
+    }
+    return opts.draft || opts.fallback || '';
+  }
   const { markdown, result, error } = await runCouncilSafe({
     agentName: opts.agentName,
     agentDisplayNameAr: opts.agentDisplayNameAr,

@@ -191,6 +191,19 @@ export async function POST(req: NextRequest) {
       period: reservation.period,
       store: reservation.store,
     });
+    if (reservation.degraded) {
+      // سطر منفصل قابل للعدّ: العدّاد تعذّر، والدور مُنح بلا زيادة. استعلام واحد
+      // على msg = turn_budget_degraded يقول كم دوراً مُنح بهذه الطريقة.
+      log.error({
+        msg: 'turn_budget_degraded',
+        userId,
+        plan: plan.planId,
+        turns,
+        limit: reservation.limit,
+        period: reservation.period,
+        reason: 'store_unavailable_after_retry',
+      });
+    }
     if (!reservation.allowed) {
       return new Response(
         JSON.stringify({

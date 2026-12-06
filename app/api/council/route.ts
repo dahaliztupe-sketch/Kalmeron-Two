@@ -93,6 +93,17 @@ export async function POST(req: NextRequest) {
       period: reservation.period,
       store: reservation.store,
     });
+    if (reservation.degraded) {
+      logger.error({
+        msg: 'turn_budget_degraded',
+        userId,
+        plan: plan.planId,
+        turns,
+        limit: reservation.limit,
+        period: reservation.period,
+        reason: 'store_unavailable_after_retry',
+      });
+    }
     if (!reservation.allowed) {
       return NextResponse.json(
         {
