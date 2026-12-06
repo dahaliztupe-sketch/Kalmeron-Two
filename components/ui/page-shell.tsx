@@ -30,7 +30,7 @@ export function PageShell({
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`border rounded-lg p-4 bg-white dark:bg-gray-900 ${className}`}>
+    <div className={`border rounded-lg p-4 bg-[rgb(var(--card))] text-[rgb(var(--card-foreground))] ${className}`}>
       {children}
     </div>
   );
