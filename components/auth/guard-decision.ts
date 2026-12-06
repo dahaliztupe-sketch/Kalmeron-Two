@@ -32,11 +32,16 @@ export function decideGuardAction(input: GuardInput): GuardAction {
   // لا قرار قبل أن تنتهي قراءة المستند: dbUser === null هنا لا يعني "جديد".
   if (input.dbUserLoading) return "wait";
 
-  // كتابة onboarding للتوّ: لا ترجع بالشخص إلى الشاشة التي جاء منها.
-  if (input.justOnboarded && (!input.dbUserPresent || !input.profileCompleted)) return "render";
+  // ملف معروف ومكتمل: نرسمه حتى لو فشلت قراءة أحدث — البيانات التي بين أيدينا صحيحة.
+  if (input.dbUserPresent && input.profileCompleted) return "render";
 
-  // فشل قراءة ≠ ملف ناقص. اعرض خطأ وإعادة محاولة بدل قذف المستخدم إلى onboarding.
-  if (input.profileFetchFailed && !input.dbUserPresent) return "profile-error";
+  // كتابة onboarding للتوّ: لا ترجع بالشخص إلى الشاشة التي جاء منها.
+  if (input.justOnboarded) return "render";
+
+  // فشل قراءة ≠ ملف ناقص. خطأ في مكانه مع إعادة محاولة، ولا تنقّل إلى صفحة
+  // أخرى — لا onboarding ولا login — لأن التنقّل يخفي السبب ويبدّل الصفحة
+  // تحت المستخدم.
+  if (input.profileFetchFailed) return "profile-error";
 
   if (!input.dbUserPresent || !input.profileCompleted) return "onboarding";
   return "render";

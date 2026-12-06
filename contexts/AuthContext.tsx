@@ -15,6 +15,13 @@ import {
 } from "firebase/auth";
 import { auth, googleProvider, db, isFirebaseConfigured } from "@/src/lib/firebase";
 import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
+import { withTimeout } from "@/src/lib/firestore/save-with-retry";
+import {
+  AUTH_PROFILE_READ_TIMEOUT_MS,
+  profileReadErrorCode,
+  recordProfileReadEvent,
+  shouldRetryProfileRead,
+} from "@/src/lib/auth/profile-read";
 import { reportClientError } from "@/src/lib/report-client-error";
 import { toast } from "sonner";
 
@@ -193,9 +200,13 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
 
   const fetchOrCreateDBUser = async (currentUser: User, attempt = 1): Promise<void> => {
     setDbUserLoading(true);
+    const startedAt = Date.now();
     try {
       const userRef = doc(db, "users", currentUser.uid);
-      const userSnap = await getDoc(userRef);
+      // قراءة غير محدودة بزمن = دوّار لا ينتهي حين لا يصل الجواب. السقف هنا
+      // يجعل الفشل مرئياً بدل أن يبقى معلّقاً.
+      const userSnap = await withTimeout(getDoc(userRef), AUTH_PROFILE_READ_TIMEOUT_MS);
+      recordProfileReadEvent({ type: "read_ok", attempt, ms: Date.now() - startedAt });
       if (!userSnap.exists()) {
         const newUser: DBUser = {
           uid: currentUser.uid,
@@ -205,6 +216,7 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
           profile_completed: false,
         };
         await setDoc(userRef, newUser);
+        setDbUserError(false);
         if (optimisticUidRef.current !== currentUser.uid) setDbUser(newUser);
       } else {
         // If we have an optimistic state for this uid AND the server still
@@ -225,14 +237,25 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
     } catch (error) {
-      console.error("Error setting up user doc:", error);
+      const code = profileReadErrorCode(error);
+      const ms = Date.now() - startedAt;
+      recordProfileReadEvent({ type: "read_failed", attempt, code, ms });
+      console.error("[profile-read] failed", { code, attempt, ms });
       // Swallowing this is how a broken Firestore client stayed invisible.
-      reportClientError(error, "auth:fetchOrCreateDBUser");
-      // قراءة فاشلة ليست ملفاً ناقصاً. نحاول مرة أخرى بهدوء (معظم الفشل لحظي:
-      // تجديد رمز، أو تعارض مباشرة بعد كتابة)، وإن فشلت الثانية نُعلن الخطأ
-      // صراحةً بدل أن يفسّره AuthGuard كـ"مستخدم جديد" ويقذفه إلى onboarding.
-      if (attempt < 2) {
-        await new Promise((resolve) => setTimeout(resolve, 1_200));
+      // الرمز والزمن والمحاولة تصل إلى سجل الخادم عبر /api/log-error، فنعرف
+      // بعدها هل السبب رمز دخول لم يُجدَّد أم نقل متقطع.
+      reportClientError(error, "auth:fetchOrCreateDBUser", { code, attempt, ms });
+      // قراءة فاشلة ليست ملفاً ناقصاً. المحاولة الثانية مسموحة فقط لأكواد
+      // "لم نصل إلى جواب"، ومعها تجديد صريح لرمز الدخول: القراءة قد تُرفض
+      // قبل أن يُجدَّد الرمز على جلسة مُستعادة. بعد الثانية نُعلن الخطأ.
+      if (shouldRetryProfileRead(code, attempt)) {
+        try {
+          await currentUser.getIdToken(true);
+          recordProfileReadEvent({ type: "token_refresh", attempt });
+        } catch {
+          /* a failed refresh still gets the retry below */
+        }
+        await new Promise((resolve) => setTimeout(resolve, 400));
         await fetchOrCreateDBUser(currentUser, attempt + 1);
         return;
       }
@@ -293,6 +316,7 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
       // Firestore doc setup runs in parallel and is tracked separately by
       // `dbUserLoading` — routing components should wait on BOTH before
       // making profile-based decisions.
+      recordProfileReadEvent({ type: "auth_state", signedIn: Boolean(currentUser) });
       setUser(currentUser);
       setLoading(false);
       // Mirror the auth state into a non-HTTP-only marker cookie so the
@@ -454,15 +478,19 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
     if (!FIREBASE_READY) return;
     if (!user) return;
     setDbUserLoading(true);
+    const startedAt = Date.now();
     try {
       const userRef = doc(db, "users", user.uid);
-      const snap = await getDoc(userRef);
+      const snap = await withTimeout(getDoc(userRef), AUTH_PROFILE_READ_TIMEOUT_MS);
+      recordProfileReadEvent({ type: "read_ok", attempt: 1, ms: Date.now() - startedAt, source: "refresh" });
       if (snap.exists()) {
         setDbUser(snap.data() as DBUser);
         setDbUserError(false);
       }
     } catch (error) {
-      reportClientError(error, "auth:refreshDBUser");
+      const code = profileReadErrorCode(error);
+      recordProfileReadEvent({ type: "read_failed", attempt: 1, code, ms: Date.now() - startedAt, source: "refresh" });
+      reportClientError(error, "auth:refreshDBUser", { code });
       setDbUserError(true);
     } finally {
       setDbUserLoading(false);
