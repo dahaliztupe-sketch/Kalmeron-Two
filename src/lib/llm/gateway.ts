@@ -455,6 +455,8 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
   let result: GenerateTextResult<TOOLS, never, never> | undefined;
   let lastErr: unknown;
   let attemptsUsed = 0;
+  // يُسجَّل الفشل مرة واحدة فقط: إما في catch وإما بعد الحلقة، لا الاثنان.
+  let failureLogged = false;
   for (let attempt = 0; attempt < 2; attempt++) {
     const attemptTimeout = attemptBudgetMs({
       budgetMs: ctx.budgetMs,
@@ -507,6 +509,7 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
           budgetMs: ctx.budgetMs,
           err,
         });
+        failureLogged = true;
         // لا fallback متاح: لا نرمي فوراً، لأن رفض المزوّد يستحق محاولة أخيرة
         // واحدة بعد انتظار قصير (انظر ما بعد الحلقة). غير الرفض يُرمى كما هو.
         break;
@@ -536,7 +539,7 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
                   typeof generateText
                 >[0],
               ) as unknown as Promise<GenerateTextResult<TOOLS, never, never>>,
-            { retries: 1 },
+            { retries: 0 },
           ),
           retryTimeout,
           `${ctx.agent}:generateText:refusal-retry`,
@@ -549,7 +552,7 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
   }
 
   if (!result) {
-    logger.warn({
+    if (!failureLogged) logger.warn({
       msg: 'llm_call_failed',
       kind: 'text',
       agent: ctx.agent,
