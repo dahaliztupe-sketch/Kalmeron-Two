@@ -37,9 +37,11 @@ export function formatCostFromUsd(
   opts: { fractionDigits?: number } = {},
 ): CostView {
   const fractionDigits = opts.fractionDigits ?? 2;
-  const safe = Number.isFinite(usd) ? usd : 0;
   const currency = costCurrency();
-  const amount = EGP_PER_USD === null ? safe : safe * EGP_PER_USD;
+  if (!Number.isFinite(usd)) {
+    return { text: "—", currency, currencyName: CURRENCY_LABEL_AR[currency] };
+  }
+  const amount = EGP_PER_USD === null ? usd : usd * EGP_PER_USD;
   return {
     text: formatCurrency(amount, { currency, locale: "ar", fractionDigits }),
     currency,

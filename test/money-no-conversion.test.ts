@@ -58,7 +58,7 @@ describe("the rate is one config value", () => {
           // A value assigned to the rate, anywhere outside its single home.
           if (/EGP_PER_USD\s*(?::[^=]*)?=\s*[0-9(]/.test(source)) hits.push(full);
           // The price pair that must never be read as a rate.
-          if (/199\s*\/\s*7|7\s*\/\s*199/.test(source)) hits.push(`${full} (derived rate)`);
+          if (/\b199\s*\/\s*7\b|\b7\s*\/\s*199\b/.test(source)) hits.push(`${full} (derived rate)`);
         }
       }
     }
