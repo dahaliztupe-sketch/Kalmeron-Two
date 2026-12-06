@@ -73,13 +73,13 @@ export function AIAdoptionScore({ metrics = {} }: AIAdoptionScoreProps) {
             <div className={`text-3xl font-black bg-gradient-to-r ${color} bg-clip-text text-transparent`}>
               {score}%
             </div>
-            <div className="text-xs text-white/40 mt-0.5">{level}</div>
+            <div className="text-xs text-white/70 mt-0.5">{level}</div>
           </div>
           <div className={cn(
             "flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-semibold",
             score >= 60 ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
               : score >= 30 ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
-              : "border-white/10 bg-white/5 text-white/40"
+              : "border-white/10 bg-white/5 text-white/70"
           )}>
             <TrendingUp className="w-3 h-3" />
             {score >= 60 ? "ممتاز" : score >= 30 ? "بحاجة تطوير" : "ابدأ الآن"}
@@ -97,7 +97,7 @@ export function AIAdoptionScore({ metrics = {} }: AIAdoptionScoreProps) {
         {/* Tips */}
         {tips.length > 0 && (
           <div className="space-y-2">
-            <p className="text-[11px] text-white/30 font-medium uppercase tracking-wide">خطوات لتحسين مؤشرك</p>
+            <p className="text-[11px] text-white/70 font-medium uppercase tracking-wide">خطوات لتحسين مؤشرك</p>
             {tips.slice(0, 2).map((tip, i) => (
               <div key={i} className="flex items-start gap-2 text-xs text-white/50">
                 <Zap className="w-3 h-3 text-violet-400 mt-0.5 shrink-0" />

@@ -11,7 +11,6 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/src/lib/utils";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { Sidebar } from "./Sidebar";
-import { Footer } from "./Footer";
 import { CreditsIndicator } from "./CreditsIndicator";
 import { MobileBottomNav } from "./MobileBottomNav";
 import { BrandLogo } from "@/components/brand/BrandLogo";
@@ -253,7 +252,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {children}
             </motion.div>
           </AnimatePresence>
-          <Footer />
         </div>
       </main>
 
