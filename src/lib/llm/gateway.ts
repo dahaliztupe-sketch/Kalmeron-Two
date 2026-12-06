@@ -64,6 +64,81 @@ function fallbackModelFor(modelId: string, err: unknown): { model: ReturnType<ty
   return null;
 }
 
+/**
+ * وصف خطأ المزوّد كما وصل: نوعه ورسالته، وحالة HTTP وجسم الرد إن وُجد.
+ * نستخدمه في سطر `llm_call_failed` حتى يُقرأ سبب الفشل من السجل لا من التخمين.
+ */
+function describeProviderError(err: unknown): {
+  error: string;
+  providerStatus?: number;
+  providerBody?: string;
+  providerCause?: string;
+} {
+  if (!(err instanceof Error)) return { error: String(err) };
+  const e = err as Error & {
+    statusCode?: number;
+    status?: number;
+    responseBody?: string;
+    data?: unknown;
+    cause?: unknown;
+  };
+  const status =
+    typeof e.statusCode === 'number'
+      ? e.statusCode
+      : typeof e.status === 'number'
+        ? e.status
+        : undefined;
+  let body = typeof e.responseBody === 'string' ? e.responseBody : undefined;
+  if (!body && e.data !== undefined) {
+    try {
+      body = JSON.stringify(e.data);
+    } catch {
+      body = undefined;
+    }
+  }
+  const cause =
+    e.cause instanceof Error
+      ? `${e.cause.name}: ${e.cause.message}`
+      : typeof e.cause === 'string'
+        ? e.cause
+        : undefined;
+  return {
+    error: `${e.name}: ${e.message}`,
+    providerStatus: status,
+    providerBody: body?.slice(0, 600),
+    providerCause: cause,
+  };
+}
+
+/**
+ * كل فشل في نداء النموذج يترك سطراً واحداً، حتى لو فشل من المحاولة الأولى
+ * بلا نموذج بديل: كان المسار يرمي الخطأ مباشرة قبل السطر، فنداء المجلس الذي
+ * يُقتل عند سقفه يظهر كدور صامت بلا أثر (وهذا ما حجب السبب منذ المرحلة 6).
+ */
+function logGatewayFailure(opts: {
+  kind: 'text' | 'object';
+  agent: string;
+  model: string;
+  startedAt: number;
+  attempts: number;
+  /** السقف الفعلي للمحاولة (الأصغر بين سقف المحاولة والميزانية المتبقية). */
+  timeoutMs?: number;
+  budgetMs?: number;
+  err: unknown;
+}): void {
+  logger.warn({
+    msg: 'llm_call_failed',
+    kind: opts.kind,
+    agent: opts.agent,
+    model: opts.model,
+    durationMs: Date.now() - opts.startedAt,
+    attempts: opts.attempts,
+    timeoutMs: opts.timeoutMs,
+    budgetMs: opts.budgetMs,
+    ...describeProviderError(opts.err),
+  });
+}
+
 export interface GatewayContext {
   agent: string;
   userId?: string;
@@ -353,7 +428,17 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
       perAttemptMs: ctx.timeoutMs,
     });
     if (attemptTimeout === null) {
-      throw lastErr ?? new LlmBudgetExceededError(ctx.agent, ctx.budgetMs ?? 0);
+      const exhausted = lastErr ?? new LlmBudgetExceededError(ctx.agent, ctx.budgetMs ?? 0);
+      logGatewayFailure({
+        kind: 'text',
+        agent: ctx.agent,
+        model: modelId,
+        startedAt: t0,
+        attempts: attempt,
+        budgetMs: ctx.budgetMs,
+        err: exhausted,
+      });
+      throw exhausted;
     }
     const attemptCtx = { ...ctx, timeoutMs: attemptTimeout };
     try {
@@ -371,7 +456,19 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
     } catch (err) {
       lastErr = err;
       const fb = fallbackModelFor(modelId, err);
-      if (!fb) throw err;
+      if (!fb) {
+        logGatewayFailure({
+          kind: 'text',
+          agent: ctx.agent,
+          model: modelId,
+          startedAt: t0,
+          attempts: attempt + 1,
+          timeoutMs: attemptTimeout,
+          budgetMs: ctx.budgetMs,
+          err,
+        });
+        throw err;
+      }
       // fallback model selected — continuing
       currentArgs = { ...currentArgs, model: fb.model } as typeof args;
       modelId = fb.modelId;
@@ -485,7 +582,17 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
       perAttemptMs: ctx.timeoutMs,
     });
     if (attemptTimeout === null) {
-      throw lastErr ?? new LlmBudgetExceededError(ctx.agent, ctx.budgetMs ?? 0);
+      const exhausted = lastErr ?? new LlmBudgetExceededError(ctx.agent, ctx.budgetMs ?? 0);
+      logGatewayFailure({
+        kind: 'object',
+        agent: ctx.agent,
+        model: modelId,
+        startedAt: t0,
+        attempts: attempt,
+        budgetMs: ctx.budgetMs,
+        err: exhausted,
+      });
+      throw exhausted;
     }
     const attemptCtx = { ...ctx, timeoutMs: attemptTimeout };
     try {
@@ -500,7 +607,19 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
     } catch (err) {
       lastErr = err;
       const fb = fallbackModelFor(modelId, err);
-      if (!fb) throw err;
+      if (!fb) {
+        logGatewayFailure({
+          kind: 'object',
+          agent: ctx.agent,
+          model: modelId,
+          startedAt: t0,
+          attempts: attempt + 1,
+          timeoutMs: attemptTimeout,
+          budgetMs: ctx.budgetMs,
+          err,
+        });
+        throw err;
+      }
       // fallback model selected — continuing
       currentArgs = { ...currentArgs, model: fb.model } as typeof args;
       modelId = fb.modelId;
