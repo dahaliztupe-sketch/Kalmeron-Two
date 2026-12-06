@@ -10,6 +10,7 @@ import { analyzeCompany } from '@/src/agents/success-museum/agent';
 import { cfoAgentAction } from '@/src/ai/agents/cfo-agent/agent';
 import { legalGuideAction } from '@/src/ai/agents/legal-guide/agent';
 import { safeGenerateText, PromptInjectionBlockedError } from '@/src/lib/llm/gateway';
+import { classifyTurnRoute, routingOverrideFromEnv } from '@/src/ai/orchestrator/routing';
 import { rateLimitAgent } from '@/src/lib/security/rate-limit';
 import { runCouncilSafe } from '@/src/ai/panel';
 import { judgeDraft, judgeOverall, REFLEXION_ENABLED } from '@/src/ai/panel/judge';
@@ -50,6 +51,10 @@ import { hiringAdvisorAction } from '@/src/ai/agents/hiring-advisor/agent';
  * يمكن تعطيله عبر متغير البيئة KALMERON_COUNCIL=off للاختبارات.
  */
 const COUNCIL_ENABLED = process.env.KALMERON_COUNCIL !== 'off';
+
+/** سقف الاستدعاء الواحد في المسار المباشر، وميزانيته الكلية — داخل مهلة المسار. */
+const DIRECT_ATTEMPT_TIMEOUT_MS = 15_000;
+const DIRECT_CALL_BUDGET_MS = 18_000;
 
 /** مساعد لتشغيل المجلس مع fallback إلى مخرج الوكيل الأصلي عند الفشل. */
 async function withCouncil(opts: {
@@ -1031,9 +1036,61 @@ async function adminNode(state: typeof SupervisorState.State) {
   };
 }
 
+/**
+ * جواب مباشر: استدعاء واحد على نموذج سريع، بسقف زمني داخل ميزانية المسار.
+ * لا مجلس، ولا خطوة توجيه. الفشل يرمي AgentFailureError فيسترد المسار الرصيد.
+ */
+async function answerDirect(opts: {
+  agentRoleAr: string;
+  userMessage: string;
+  userId?: string;
+}): Promise<string> {
+  const { result } = await safeGenerateText(
+    {
+      model: MODELS.LITE,
+      system: opts.agentRoleAr,
+      prompt: opts.userMessage,
+      maxRetries: 0,
+    },
+    {
+      agent: 'general-chat:direct',
+      userId: opts.userId,
+      timeoutMs: DIRECT_ATTEMPT_TIMEOUT_MS,
+      budgetMs: DIRECT_CALL_BUDGET_MS,
+    },
+  );
+  const text = typeof result.text === 'string' ? result.text.trim() : '';
+  if (!text) throw new AgentFailureError('general-chat', 'direct_empty_answer');
+  return text;
+}
+
 async function generalChatNode(state: typeof SupervisorState.State) {
   const lastMessage = state.messages[state.messages.length - 1]?.content as string;
+  const decision = classifyTurnRoute({
+    message: lastMessage,
+    hasUiContext: Boolean(state.uiContext),
+    override: routingOverrideFromEnv(),
+  });
+  console.info(
+    JSON.stringify({
+      event: 'turn_route',
+      agent: 'general-chat',
+      route: decision.route,
+      signal: decision.signal,
+      reason: decision.reason,
+      length: (lastMessage || '').length,
+    }),
+  );
   try {
+    if (decision.route === 'direct') {
+      const direct = await answerDirect({
+        agentRoleAr:
+          'المستشار الاستراتيجي العام لرواد الأعمال المصريين. أجب بإجابة مباشرة قصيرة بالعربية الفصحى المعاصرة، دون مقدمات.',
+        userMessage: lastMessage,
+        userId: state.userId,
+      });
+      return { messages: [new AIMessage(direct)] };
+    }
     const text = await withCouncil({
       agentName: 'general-chat',
       site: 'supervisor:general_chat_node',
