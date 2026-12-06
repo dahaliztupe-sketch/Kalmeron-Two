@@ -188,6 +188,7 @@ function MockAuthProvider({ children }: { children: React.ReactNode }) {
     loading: false,
     dbUserLoading: false,
     dbUserError: false,
+    signedOutPending: false,
     signInWithGoogle: async () => {},
     signInWithRedirectFlow: async () => {},
     signOut: async () => {},
