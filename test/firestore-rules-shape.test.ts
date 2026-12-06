@@ -82,6 +82,34 @@ describe('firestore rules shape', () => {
     expect(block('feedbacks/{docId}')).toMatch(/isIncomingOwner\(\)/);
   });
 
+  it('lets the owner edit only profile fields on their own user document', () => {
+    // firestore.rules used to allow `allow update: if isOwner(userId)` on
+    // /users/{userId}, so any signed-in user could set users.plan from the
+    // browser. app/api/user/credits/route.ts reads users.plan to pick which
+    // plan's limits to report, so that was a free upgrade.
+    const users = block('users/{userId}');
+    expect(users).toMatch(/allow update: if isOwner\(userId\) && onlyProfileFields\(\)/);
+    expect(users, 'owner update must not be unguarded').not.toMatch(
+      /allow update: if isOwner\(userId\);/
+    );
+
+    const fn = /function onlyProfileFields\(\)[\s\S]*?hasOnly\(\[([\s\S]*?)\]\)/.exec(RULES);
+    expect(fn, 'onlyProfileFields() allowlist not found').not.toBeNull();
+    const allowed = new Set((fn?.[1] ?? '').match(/'[^']+'/g)?.map((q) => q.slice(1, -1)));
+
+    // Server-owned: never client-writable.
+    for (const field of ['plan', 'credits', 'credit_balance', 'subscription', 'trial_ends_at']) {
+      expect(allowed.has(field), `${field} must not be client-writable`).toBe(false);
+    }
+    // Fields the client writes today, from the code paths named above.
+    for (const field of [
+      'name', 'email', 'profile_completed', 'company_name', 'goals',
+      'tour_completed', 'displayName', 'role', 'phone', 'bio', 'stage', 'updatedAt',
+    ]) {
+      expect(allowed.has(field), `${field} must stay client-writable`).toBe(true);
+    }
+  });
+
   it('never grants a client write unconditionally', () => {
     const unconditionalWrites = RULES.split('\n')
       .map((line, i) => ({ line, n: i + 1 }))

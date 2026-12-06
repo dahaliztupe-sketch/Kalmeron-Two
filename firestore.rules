@@ -50,10 +50,35 @@ service cloud.firestore {
     // (see app/market-lab, app/(dashboard)/chat, ideas/analyze,
     //  brand-voice, etc.). Owner-only access for everything below.
     // ============================================================
+    // Fields the signed-in owner may change on their own profile document.
+    // Everything else on this document is server-owned. In particular `plan`:
+    // app/api/user/credits/route.ts reads users.plan to choose which plan's
+    // limits to report, so an unrestricted owner update let any signed-in user
+    // grant themselves a paid plan from the browser console.
+    //
+    // The list is the exact set the client writes today, checked against the
+    // code rather than guessed:
+    //   contexts/AuthContext.tsx create: uid, email, name, created_at, profile_completed
+    //   components/onboarding/OnboardingForm.tsx: name, company_name,
+    //     startup_stage, industry, governorate, goals, profile_completed, onboarded_at
+    //   components/dashboard/FirstTimeTour.tsx: tour_completed, tour_completed_at
+    //   app/(dashboard)/profile/page.tsx: displayName, companyName, role, phone,
+    //     website, bio, industry, stage, email, updatedAt
+    function onlyProfileFields() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'uid', 'email', 'name', 'created_at', 'profile_completed', 'onboarded_at',
+        'company_name', 'startup_stage', 'industry', 'governorate', 'goals',
+        'tour_completed', 'tour_completed_at',
+        'displayName', 'companyName', 'role', 'phone', 'website', 'bio', 'stage',
+        'updatedAt'
+      ]);
+    }
+
     match /users/{userId} {
       allow read:   if isOwner(userId);
       allow create: if isOwner(userId) && incoming().keys().hasAll(['email']);
-      allow update: if isOwner(userId);
+      // Owner may edit their profile, nothing else on this document.
+      allow update: if isOwner(userId) && onlyProfileFields();
       allow delete: if false; // Deletions handled server-side only
 
       // Strongly-typed task subcollection (server-issued IDs only).
