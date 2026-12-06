@@ -58,11 +58,10 @@ export async function requirePlatformAdmin(
   return { uid, email };
 }
 
-// ─── Public aliases ────────────────────────────────────────────────
-// These aliases expose the same admin guard under names that audit
-// tooling and contributors expect (`requireAuth`, `withAuth`,
-// `getAuthenticatedUser`). They run the full Firebase ID-token
-// verification + platform-admin role check.
-export const requireAuth = requirePlatformAdmin;
-export const withAuth = requirePlatformAdmin;
-export const getAuthenticatedUser = requirePlatformAdmin;
+// لا مرادفات عامة هنا.
+//
+// كان هذا الملف يصدّر `requireAuth` و`withAuth` و`getAuthenticatedUser`
+// كمرادفات لحارس المدير. الاسم العام يقول "مستخدم مسجّل" والوظيفة تطلب
+// مدير منصة، فربط أحدهم مسار محادثة للمستخدم بهذا الحارس ومرّ الخطأ بصمت.
+// الاسم الوحيد الآن هو `requirePlatformAdmin`، ويقول ما يفعله بالضبط.
+// حارس المستخدم العادي مكانه آخر: تحقّق من رمز Firebase فقط، بلا دور.

@@ -16,7 +16,7 @@
 import { geminiModel } from '@/src/lib/model-ids';
 import { NextRequest, NextResponse } from 'next/server';
 import { streamText, convertToModelMessages, type UIMessage } from 'ai';
-import { requireAuth } from '@/src/lib/security/require-admin';
+import { adminAuth } from '@/src/lib/firebase-admin';
 import { pickProvider } from '@/src/lib/llm/providers';
 import { getModelInstance } from '@/src/lib/llm/adapters';
 import { logger } from '@/src/lib/logger';
@@ -24,8 +24,28 @@ import { logger } from '@/src/lib/logger';
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
+/**
+ * مسار محادثة للمستخدم، لا للإدارة.
+ *
+ * كان يستعمل حارس المدير (`requireAuth` من require-admin) فصار أي مستخدم
+ * مسجّل يُرفض بـ403 ويظن أن المنتج معطّل. المطلوب هنا شيء واحد: رمز Firebase
+ * صالح. لا دور ولا قائمة سماح.
+ */
+async function verifyUser(req: NextRequest): Promise<{ uid: string } | Response> {
+  const header = req.headers.get('Authorization');
+  if (!header?.startsWith('Bearer ')) {
+    return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  }
+  try {
+    const decoded = await adminAuth.verifyIdToken(header.slice(7).trim());
+    return { uid: decoded.uid };
+  } catch {
+    return NextResponse.json({ error: 'invalid_token' }, { status: 401 });
+  }
+}
+
 export async function POST(req: NextRequest) {
-  const auth = await requireAuth(req);
+  const auth = await verifyUser(req);
   if (auth instanceof Response) return auth;
 
   let body: { messages?: UIMessage[]; system?: string };
