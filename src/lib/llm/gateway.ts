@@ -29,6 +29,7 @@ import { costFieldsFor } from '@/src/lib/llm/cost-line';
 import { recordTurnCostLine } from '@/src/lib/llm/turn-cost';
 import { isProModelId, proDailyAllowance, reserveModelCall } from '@/src/lib/llm/quota-ledger';
 import { withRefusalRetry } from '@/src/lib/llm/refusal-retry';
+import { providerRefusal } from '@/src/lib/llm/provider-refusal';
 import { ProjectCapacityError, takeProjectRequest } from '@/src/lib/llm/project-budget';
 import type { z } from 'zod';
 import { sanitizeInput, validatePromptIntegrity } from '@/src/lib/security/prompt-guard';
@@ -482,12 +483,9 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
         // recursive overload inference (see SafeGenerateObjectArgs note).
         () =>
           raceWithCeiling(
-            // رفض المزوّد (429/حصة) يُعاد مرة واحدة بعد انتظار قصير قبل أي fallback.
-            withRefusalRetry(() =>
-              generateText(
-                withDefaultTimeout(currentArgs, attemptCtx) as Parameters<typeof generateText>[0],
-              ) as unknown as Promise<GenerateTextResult<TOOLS, never, never>>,
-            ),
+            generateText(
+              withDefaultTimeout(currentArgs, attemptCtx) as Parameters<typeof generateText>[0],
+            ) as unknown as Promise<GenerateTextResult<TOOLS, never, never>>,
             attemptTimeout,
             `${ctx.agent}:generateText`,
           ),
@@ -509,13 +507,47 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
           budgetMs: ctx.budgetMs,
           err,
         });
-        throw err;
+        // لا fallback متاح: لا نرمي فوراً، لأن رفض المزوّد يستحق محاولة أخيرة
+        // واحدة بعد انتظار قصير (انظر ما بعد الحلقة). غير الرفض يُرمى كما هو.
+        break;
       }
       // fallback model selected — continuing
       currentArgs = { ...currentArgs, model: fb.model } as typeof args;
       modelId = fb.modelId;
     }
   }
+  // بعد استنفاد السلسلة (الأساسي ثم fallback واحد) يبقى رفض المزوّد وحده:
+  // محاولة أخيرة واحدة بعد انتظار قصير، لأن الرفض على نداء واحد قد يزول.
+  // أي خطأ آخر لا يُعاد، حتى لا يُخفى عيب حقيقي وراء التكرار.
+  if (!result && lastErr && providerRefusal(lastErr)) {
+    const retryTimeout = attemptBudgetMs({
+      budgetMs: ctx.budgetMs,
+      startedAt: t0,
+      now: Date.now(),
+      perAttemptMs: ctx.timeoutMs,
+    });
+    if (retryTimeout !== null) {
+      try {
+        result = await raceWithCeiling(
+          withRefusalRetry(
+            () =>
+              generateText(
+                withDefaultTimeout(currentArgs, { ...ctx, timeoutMs: retryTimeout }) as Parameters<
+                  typeof generateText
+                >[0],
+              ) as unknown as Promise<GenerateTextResult<TOOLS, never, never>>,
+            { retries: 1 },
+          ),
+          retryTimeout,
+          `${ctx.agent}:generateText:refusal-retry`,
+        );
+        attemptsUsed += 1;
+      } catch (retryErr) {
+        lastErr = retryErr;
+      }
+    }
+  }
+
   if (!result) {
     logger.warn({
       msg: 'llm_call_failed',

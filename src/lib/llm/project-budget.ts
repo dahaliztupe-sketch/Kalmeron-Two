@@ -78,25 +78,22 @@ export async function takeProjectRequest(opts: {
   const day = utcDay(now);
   const cap = opts.cap ?? projectDailyCap();
   const resetsAt = nextUtcMidnight(now);
-  const store = opts.store ?? (await firestoreStore());
+  const injected = opts.store;
+  const store = injected ?? (await firestoreStore());
 
   if (!store) {
     return { allowed: true, used: 0, cap, resetsAt, store: 'none' };
   }
+  // مخزن مُحقَن = اختبارات أو استدعاء مباشر؛ المخزن الحقيقي هو Firestore.
+  const label: ProjectBudget['store'] = injected ? 'memory' : 'firestore';
 
   try {
     const used = await withDeadline(store.read(day), LEDGER_TIMEOUT_MS);
     if (used >= cap) {
-      return { allowed: false, used, cap, resetsAt, store: store === memoryProjectStore ? 'memory' : 'firestore' };
+      return { allowed: false, used, cap, resetsAt, store: label };
     }
     await withDeadline(store.increment(day), LEDGER_TIMEOUT_MS);
-    return {
-      allowed: true,
-      used: used + 1,
-      cap,
-      resetsAt,
-      store: store === memoryProjectStore ? 'memory' : 'firestore',
-    };
+    return { allowed: true, used: used + 1, cap, resetsAt, store: label };
   } catch {
     // تعذّر العدّ: نسمح بالنداء بدل تعطيل المنتج، ونعلن أن المخزن غاب.
     return { allowed: true, used: 0, cap, resetsAt, store: 'none' };

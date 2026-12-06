@@ -108,7 +108,7 @@ describe('capacity messages', () => {
       minute: '2-digit',
       hour12: false,
     }).format(reset);
-    expect(pacific.startsWith('00:00')).toBe(true);
+    expect(pacific.startsWith('00:00') || pacific.startsWith('24:00')).toBe(true);
     expect(reset.getTime()).toBeGreaterThan(DAY_ONE.getTime());
     expect(providerCapacityMessage(DAY_ONE)).toContain('مزوّد النموذج');
   });
