@@ -2,7 +2,12 @@
  * سطر التكلفة: كل نداء يكتب رموزه وتكلفته، أو يقول إنها غير متاحة — بلا تقدير
  * صامت من طول النص. ومجموع الدور = مجموع سطوره وحدها.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+
+const { info } = vi.hoisted(() => ({ info: vi.fn() }));
+vi.mock('@/src/lib/logger', () => ({
+  logger: { info: (...a: unknown[]) => info(...a), warn: vi.fn(), error: vi.fn() },
+}));
 import { readFileSync } from 'node:fs';
 import { costFieldsFor, sumCostUsd } from '@/src/lib/llm/cost-line';
 
@@ -50,5 +55,32 @@ describe('حقول التكلفة', () => {
       expect(src).not.toMatch(/outputLength\s*\/\s*4/);
       expect(src).not.toMatch(/length\s*\/\s*4/);
     }
+  });
+});
+
+/**
+ * النداءات المحمية (withModelCeiling) كانت تكتب "unspecified" فلا سعر لها.
+ * الآن تأخذ معرّف النموذج من نتيجة المزوّد فتساويها ببقية السطور.
+ */
+describe('guarded calls carry a real model id and a real cost', () => {
+  it('takes the model id from the provider result when the call site passes none', async () => {
+    const { withModelCeiling } = await import('@/src/lib/llm/guarded');
+
+    await withModelCeiling(
+      async () => ({
+        text: 'جواب',
+        usage: { inputTokens: 1000, outputTokens: 500, totalTokens: 1500 },
+        response: { modelId: 'gemini-3.8-flash' },
+      }),
+      { agent: 'content-creator', timeoutMs: 5000 },
+    );
+
+    const line = info.mock.calls
+      .map((c: unknown[]) => c[0] as Record<string, unknown>)
+      .find((l: Record<string, unknown>) => l?.msg === 'llm_call');
+    expect(line).toBeTruthy();
+    expect(line?.model).toBe('gemini-3.8-flash');
+    expect(line?.costSource).toBe('provider');
+    expect(typeof line?.costUsd).toBe('number');
   });
 });
