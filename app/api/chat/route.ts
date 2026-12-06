@@ -223,10 +223,15 @@ export async function POST(req: NextRequest) {
   // Fires while the orchestrator is silent. Without it a hung model call leaves
   // the SSE connection open until the platform kills it, the browser shows its
   // own timeout, and the charge stays on the wallet.
+  // `start()` receives the controller, but the deadline fires from outside it,
+  // so keep a reference here. `start` runs synchronously when the stream is
+  // constructed, well before the timer can fire.
+  let streamController: ReadableStreamDefaultController | null = null;
+
   const deadlineTimer = setTimeout(() => {
     void settleRefund('deadline');
     try {
-      controller.enqueue(
+      streamController?.enqueue(
         encoder.encode(
           sseEncode('error', {
             message:
@@ -234,7 +239,7 @@ export async function POST(req: NextRequest) {
           }),
         ),
       );
-      controller.close();
+      streamController?.close();
     } catch {
       /* already closed */
     }
@@ -247,6 +252,7 @@ export async function POST(req: NextRequest) {
       await settleRefund('client_abort');
     },
     async start(controller) {
+      streamController = controller;
       const send = (event: string, data: unknown) => {
         try {
           controller.enqueue(encoder.encode(sseEncode(event, data)));
