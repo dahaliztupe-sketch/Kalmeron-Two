@@ -24,6 +24,8 @@ import {
   type ModelMessage,
 } from 'ai';
 import { logger } from '@/src/lib/logger';
+import { readUsage, tokenCostUsd } from '@/src/lib/llm/pricing';
+import { isProModelId, proDailyAllowance, reserveModelCall } from '@/src/lib/llm/quota-ledger';
 import type { z } from 'zod';
 import { sanitizeInput, validatePromptIntegrity } from '@/src/lib/security/prompt-guard';
 import { redactPII } from '@/src/lib/compliance/pii-redactor';
@@ -55,10 +57,13 @@ function isCapacityError(err: unknown): boolean {
  */
 function fallbackModelFor(modelId: string, err: unknown): { model: ReturnType<typeof google>; modelId: string } | null {
   if (!isCapacityError(err)) return null;
-  if (modelId.includes('pro')) {
-    return { model: google(MODEL_IDS.FLASH), modelId: MODEL_IDS.FLASH };
+  if (isProModelId(modelId)) {
+    const next = MODEL_IDS.FLASH;
+    // لا معنى للرجوع إلى نفس النموذج: LITE وFLASH قد يكونان نفس المعرّف،
+    // والرجوع إليهما يستهلك محاولة كاملة بلا أي تغيير في النتيجة.
+    return next === modelId ? null : { model: google(next), modelId: next };
   }
-  if (modelId === MODEL_IDS.FLASH) {
+  if (modelId === MODEL_IDS.FLASH && MODEL_IDS.LITE !== modelId) {
     return { model: google(MODEL_IDS.LITE), modelId: MODEL_IDS.LITE };
   }
   return null;
@@ -417,10 +422,27 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
   const t0 = Date.now();
   let modelId = extractModelId(args.model);
   let currentArgs = applyPromptOverride(args, promptToSend);
+  // حجز مسبق للنداء على النموذج المكلف: مستخدم واحد لا يستهلك يوم الجميع.
+  const reservation = await reserveModelCall({ userId, modelId, lighterModelId: MODEL_IDS.FLASH });
+  if (reservation.downgraded) {
+    const requested = modelId;
+    modelId = reservation.modelId;
+    currentArgs = { ...currentArgs, model: google(modelId) } as typeof args;
+    logger.info({
+      msg: 'llm_downgraded',
+      kind: 'text',
+      agent: ctx.agent,
+      from: requested,
+      to: modelId,
+      usedBefore: reservation.usedBefore,
+      allowance: proDailyAllowance(),
+      userId,
+    });
+  }
   let result: GenerateTextResult<TOOLS, never, never> | undefined;
   let lastErr: unknown;
   let attemptsUsed = 0;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     const attemptTimeout = attemptBudgetMs({
       budgetMs: ctx.budgetMs,
       startedAt: t0,
@@ -493,6 +515,12 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
     throw lastErr;
   }
   const durationMs = Date.now() - t0;
+  const outLen = typeof result.text === 'string' ? result.text.length : 0;
+  // عدّ الرموز من المزوّد نفسه، والتكلفة من جدول الأسعار المنشور. التقدير
+  // بالحروف يبقى فقط للنماذج غير المسعّرة حتى لا يختفي رقم التكلفة.
+  const usage = readUsage(result);
+  const pricedCost = usage ? tokenCostUsd(modelId, usage.inputTokens, usage.outputTokens) : null;
+  const cost = pricedCost ?? approxCostUsd(modelId, rawPrompt.length, outLen);
   logger.info({
     msg: 'llm_call',
     kind: 'text',
@@ -500,12 +528,15 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
     model: modelId,
     durationMs,
     attempts: attemptsUsed,
-    outputLength: typeof result.text === 'string' ? result.text.length : 0,
+    outputLength: outLen,
+    inputTokens: usage?.inputTokens,
+    outputTokens: usage?.outputTokens,
+    totalTokens: usage?.totalTokens,
+    costUsd: cost,
+    costSource: pricedCost === null ? 'estimated' : 'provider',
     userId,
   });
 
-  const outLen = typeof result.text === 'string' ? result.text.length : 0;
-  const cost = approxCostUsd(modelId, rawPrompt.length, outLen);
   COST_BY_USER.set(userId, (COST_BY_USER.get(userId) || 0) + cost);
   COST_BY_AGENT.set(ctx.agent, (COST_BY_AGENT.get(ctx.agent) || 0) + cost);
   bumpModelCost(modelId, rawPrompt.length, outLen, cost);
@@ -514,8 +545,8 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
     ts: Date.now(), agent: ctx.agent, userId, promptHash,
     outputLength: outLen, piiHits, injectionBlocked: false, durationMs,
     model: modelId,
-    inputTokens: Math.ceil(rawPrompt.length / 4),
-    outputTokens: Math.ceil(outLen / 4),
+    inputTokens: usage?.inputTokens ?? Math.ceil(rawPrompt.length / 4),
+    outputTokens: usage?.outputTokens ?? Math.ceil(outLen / 4),
     costUsd: cost,
   });
 
@@ -576,10 +607,26 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
   const t0 = Date.now();
   let modelId = extractModelId(args.model);
   let currentArgs = applyPromptOverride(args, promptToSend);
+  const reservation = await reserveModelCall({ userId, modelId, lighterModelId: MODEL_IDS.FLASH });
+  if (reservation.downgraded) {
+    const requested = modelId;
+    modelId = reservation.modelId;
+    currentArgs = { ...currentArgs, model: google(modelId) } as typeof args;
+    logger.info({
+      msg: 'llm_downgraded',
+      kind: 'object',
+      agent: ctx.agent,
+      from: requested,
+      to: modelId,
+      usedBefore: reservation.usedBefore,
+      allowance: proDailyAllowance(),
+      userId,
+    });
+  }
   let result: GenerateObjectResult<z.infer<SCHEMA>> | undefined;
   let lastErr: unknown;
   let attemptsUsed = 0;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     const attemptTimeout = attemptBudgetMs({
       budgetMs: ctx.budgetMs,
       startedAt: t0,
@@ -648,6 +695,10 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
     throw lastErr;
   }
   const durationMs = Date.now() - t0;
+  const outLen = JSON.stringify(result.object ?? {}).length;
+  const usage = readUsage(result);
+  const pricedCost = usage ? tokenCostUsd(modelId, usage.inputTokens, usage.outputTokens) : null;
+  const cost = pricedCost ?? approxCostUsd(modelId, rawPrompt.length, outLen);
   logger.info({
     msg: 'llm_call',
     kind: 'object',
@@ -655,11 +706,15 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
     model: modelId,
     durationMs,
     attempts: attemptsUsed,
+    outputLength: outLen,
+    inputTokens: usage?.inputTokens,
+    outputTokens: usage?.outputTokens,
+    totalTokens: usage?.totalTokens,
+    costUsd: cost,
+    costSource: pricedCost === null ? 'estimated' : 'provider',
     userId,
   });
 
-  const outLen = JSON.stringify(result.object ?? {}).length;
-  const cost = approxCostUsd(modelId, rawPrompt.length, outLen);
   COST_BY_USER.set(userId, (COST_BY_USER.get(userId) || 0) + cost);
   COST_BY_AGENT.set(ctx.agent, (COST_BY_AGENT.get(ctx.agent) || 0) + cost);
   bumpModelCost(modelId, rawPrompt.length, outLen, cost);
@@ -668,8 +723,8 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
     ts: Date.now(), agent: ctx.agent, userId, promptHash,
     outputLength: outLen, piiHits, injectionBlocked: false, durationMs,
     model: modelId,
-    inputTokens: Math.ceil(rawPrompt.length / 4),
-    outputTokens: Math.ceil(outLen / 4),
+    inputTokens: usage?.inputTokens ?? Math.ceil(rawPrompt.length / 4),
+    outputTokens: usage?.outputTokens ?? Math.ceil(outLen / 4),
     costUsd: cost,
   });
 
