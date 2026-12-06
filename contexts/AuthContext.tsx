@@ -15,6 +15,7 @@ import {
 } from "firebase/auth";
 import { auth, googleProvider, db, isFirebaseConfigured } from "@/src/lib/firebase";
 import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
+import { reportClientError } from "@/src/lib/report-client-error";
 import { toast } from "sonner";
 
 // Resolved once at module-load. When false (mock-auth or missing
@@ -214,6 +215,8 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (error) {
       console.error("Error setting up user doc:", error);
+      // Swallowing this is how a broken Firestore client stayed invisible.
+      reportClientError(error, "auth:fetchOrCreateDBUser");
     } finally {
       setDbUserLoading(false);
     }
@@ -346,6 +349,7 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
     } catch (error: any) {
       console.error("Error signing in with Google:", error);
       const code = error?.code || "";
+      reportClientError(error, "auth:signInWithGoogle", { code });
       // The popup can close without ever handing the credential back:
       // `auth/popup-closed-by-user` fires even when the user did pick an
       // account, if the popup cannot reach the opener. Returning silently in
