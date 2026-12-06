@@ -73,12 +73,10 @@ export default function ProfilePage() {
   }, []);
 
   useEffect(() => {
-    // لا نعود مبكراً بصمت: بلا جلسة نعلن خطأً مرئياً، وإلا بقي الدوّار إلى الأبد.
-    if (!user?.uid || !db) {
-      setLoading(false);
-      setLoadError("session");
-      return;
-    }
+    // بلا جلسة أو بلا مقبض Firestore: لا قراءة. الحالة المرئية يحسمها
+    // resolveProfileLoadState أثناء الرسم (error-session)، فلا نضبط حالة هنا
+    // ونترك `loading` كما هو — لأن الدوّار لا يُعرض إلا عند وجود جلسة.
+    if (!user?.uid || !db) return;
     let mounted = true;
     async function loadProfile() {
       setLoading(true);
