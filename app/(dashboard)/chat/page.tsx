@@ -40,6 +40,7 @@ import { ThoughtChain, type Phase } from "@/components/chat/ThoughtChain";
 import { VoiceInputButton } from "@/components/chat/VoiceInputButton";
 import { ChatSkeleton } from "@/components/ui/PageSkeleton";
 import { CreditExhaustedBanner } from "@/components/billing/CreditExhaustedBanner";
+import { TurnCounter } from "@/components/billing/TurnCounter";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { reportClientError } from "@/src/lib/report-client-error";
 
@@ -1322,6 +1323,20 @@ const CHAT_IDLE_TIMEOUT_MS = 55_000;
       }
       if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
 
+      // السقف الشهري ليس خطأ: الرسالة العربية تُعرض في فقاعة الرد كما هي،
+      // بلا رصاصة خطأ حمراء ولا شاشة تعطّل.
+      if (res.headers.get("content-type")?.includes("application/json")) {
+        const capped = await res.clone().json().catch(() => null);
+        if (capped?.code === "turn_budget_exhausted" && typeof capped.message === "string") {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId ? { ...m, content: capped.message, thinking: false } : m
+            )
+          );
+          return;
+        }
+      }
+
       // A 200 that is not an SSE stream (an error object, a proxy page, an
       // empty body) used to be read as a stream that never ended: the bubble
       // spun forever on credits already spent. Say what came back instead.
@@ -1960,6 +1975,7 @@ const CHAT_IDLE_TIMEOUT_MS = 55_000;
                   exit={{ opacity: 0 }}
                   className="px-2 pb-2"
                 >
+                  <TurnCounter />
                   <CreditExhaustedBanner
                     remainingBalance={chatCreditBalance}
                     onRetry={() => setChatCreditExhausted(false)}

@@ -103,7 +103,7 @@ describe('llm_call line carries the provider tokens and the cost', () => {
     expect(line.costUsd).toBeCloseTo(0.002625, 6);
   });
 
-  it('falls back to the estimate and says so when the provider sends no usage', async () => {
+  it('says the cost is unavailable when the provider sends no usage, and never estimates it', async () => {
     generateText.mockResolvedValueOnce({ text: 'جواب' });
 
     await safeGenerateText(
@@ -112,7 +112,10 @@ describe('llm_call line carries the provider tokens and the cost', () => {
     );
 
     const line = info.mock.calls.find((c) => (c[0] as { msg?: string })?.msg === 'llm_call')?.[0] as Record<string, unknown>;
-    expect(line.costSource).toBe('estimated');
-    expect(typeof line.costUsd).toBe('number');
+    expect(line.costSource).toBe('unavailable');
+    // لا تخمين من طول النص: السطر يقول إن التكلفة غير متاحة بدل أن يخترع رقماً.
+    expect(line.costUsd).toBeUndefined();
+    expect(line.inputTokens).toBeUndefined();
+    expect(line.outputTokens).toBeUndefined();
   });
 });

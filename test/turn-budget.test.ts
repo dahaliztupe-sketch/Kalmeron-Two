@@ -1,0 +1,110 @@
+/**
+ * رصيد الأسئلة الشهري: العدّاد، النفاد، وتجدّد الشهر.
+ * الأرقام هنا من الإعدادات، لا أرقام حيّة مخترعة.
+ */
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import {
+  councilEnabled,
+  councilTurnCost,
+  memoryTurnStore,
+  monthlyTurnBudget,
+  readTurnBalance,
+  reserveTurns,
+  turnBudgetMessage,
+  turnPeriod,
+} from '@/src/lib/llm/turn-budget';
+import { PLANS } from '@/src/lib/billing/plans';
+
+const LIMIT = 10;
+
+describe('رصيد الأسئلة الشهري', () => {
+  it('دور عادي واحد يزيد عدّاد الشهر بمقدار واحد فقط', async () => {
+    const userId = `test-plain-${process.pid}-${Math.random().toString(36).slice(2)}`;
+    const now = new Date('2026-12-06T19:00:00.000Z');
+
+    const first = await reserveTurns({ userId, turns: 1, limit: LIMIT, store: memoryTurnStore, now });
+    expect(first.allowed).toBe(true);
+    expect(first.used).toBe(0);
+
+    const second = await reserveTurns({ userId, turns: 1, limit: LIMIT, store: memoryTurnStore, now });
+    expect(second.allowed).toBe(true);
+    expect(second.used).toBe(1);
+    expect(second.remaining).toBe(LIMIT - 2);
+
+    // المخزن نفسه يقول ٢، والقراءة للعرض تقول ٢.
+    expect(await memoryTurnStore.read(userId, turnPeriod(now).key)).toBe(2);
+    const balance = await readTurnBalance({ userId, limit: LIMIT, store: memoryTurnStore, now });
+    expect(balance.used).toBe(2);
+    expect(balance.remaining).toBe(LIMIT - 2);
+  });
+
+  it('عند السقف يعيد الرسالة العربية ولا يرمي خطأ خادم', async () => {
+    const userId = `test-cap-${process.pid}-${Math.random().toString(36).slice(2)}`;
+    const now = new Date('2026-12-06T19:00:00.000Z');
+    const cap = 2;
+
+    await reserveTurns({ userId, turns: 1, limit: cap, store: memoryTurnStore, now });
+    const second = await reserveTurns({ userId, turns: 1, limit: cap, store: memoryTurnStore, now });
+    expect(second.allowed).toBe(true);
+
+    // لا يرمي: يعيد قراراً.
+    const blocked = await reserveTurns({ userId, turns: 1, limit: cap, store: memoryTurnStore, now });
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.remaining).toBe(0);
+    expect(blocked.used).toBe(cap);
+
+    const message = turnBudgetMessage(blocked);
+    expect(message).toContain('انتهى رصيد الأسئلة');
+    expect(message).toContain('يتجدّد في');
+    expect(message).toContain('لم يُفقد أي شيء');
+    expect(message).toContain(String(cap));
+
+    // مسار المحادثة يردّ 200 بالرسالة (الواجهة تعرضها كما هي) — لا 500.
+    const route = readFileSync('app/api/chat/route.ts', 'utf8');
+    const at = route.indexOf("code: 'turn_budget_exhausted'");
+    expect(at).toBeGreaterThan(-1);
+    const block = route.slice(at, at + 700);
+    expect(block).toContain('status: 200');
+    expect(block).not.toContain('status: 500');
+    expect(block).toContain('message: turnBudgetMessage(reservation)');
+  });
+
+  it('العدّاد يتجدّد على حدّ الشهر: شهر جديد = صفر', async () => {
+    const userId = `test-period-${process.pid}-${Math.random().toString(36).slice(2)}`;
+    const december = new Date('2026-12-31T23:59:00.000Z');
+    const january = new Date('2027-01-01T00:00:30.000Z');
+
+    expect(turnPeriod(december).key).toBe('2026-12');
+    expect(turnPeriod(january).key).toBe('2027-01');
+    expect(turnPeriod(december).resetsAt).toBe('2027-01-01T00:00:00.000Z');
+
+    await reserveTurns({ userId, turns: 1, limit: LIMIT, store: memoryTurnStore, now: december });
+    await reserveTurns({ userId, turns: 1, limit: LIMIT, store: memoryTurnStore, now: december });
+    expect(await memoryTurnStore.read(userId, '2026-12')).toBe(2);
+
+    const fresh = await reserveTurns({ userId, turns: 1, limit: LIMIT, store: memoryTurnStore, now: january });
+    expect(fresh.allowed).toBe(true);
+    expect(fresh.used).toBe(0);
+    expect(fresh.period).toBe('2027-01');
+    expect(fresh.remaining).toBe(LIMIT - 1);
+  });
+
+  it('القيم من الإعدادات: الرصيد مشتق من أرصدة الخطط، واللجنة مغلقة افتراضياً', () => {
+    const expectedFree = Math.floor(Number(PLANS.free.monthlyCredits) / 5);
+    expect(monthlyTurnBudget('free', {})).toBe(expectedFree);
+
+    // تجاوز صريح من الإعدادات يتقدّم على الافتراضي.
+    expect(monthlyTurnBudget('free', { KALMERON_MONTHLY_TURNS_FREE: '42' })).toBe(42);
+    // سعر الدور قابل للتغيير من الإعدادات أيضاً.
+    expect(
+      monthlyTurnBudget('free', { KALMERON_CREDITS_PER_TURN: '10' }),
+    ).toBe(Math.floor(Number(PLANS.free.monthlyCredits) / 10));
+
+    expect(councilTurnCost({})).toBe(3);
+    expect(councilTurnCost({ KALMERON_COUNCIL_TURN_COST: '5' })).toBe(5);
+    expect(councilEnabled({})).toBe(false);
+    expect(councilEnabled({ KALMERON_COUNCIL_ENABLED: '0' })).toBe(false);
+    expect(councilEnabled({ KALMERON_COUNCIL_ENABLED: '1' })).toBe(true);
+  });
+});

@@ -9,7 +9,8 @@
  */
 import { logger } from '@/src/lib/logger';
 import { raceWithCeiling } from './attempt-budget';
-import { readUsage, tokenCostUsd } from './pricing';
+import { readUsage } from './pricing';
+import { costFieldsFor } from './cost-line';
 
 /** مهلة افتراضية داخل مهلة مسار المحادثة (50 ثانية). */
 export const DEFAULT_GUARDED_TIMEOUT_MS = 20_000;
@@ -39,8 +40,7 @@ export async function withModelCeiling<T>(
     const result = await raceWithCeiling(call(signal), timeoutMs, `${opts.agent}:${kind}`);
     // عدّ الرموز موجود في نتيجة المزوّد؛ نُسجّله هنا أيضاً حتى يكون لكل نداء
     // رقم تكلفة حقيقي، لا تقدير بحروف.
-    const usage = readUsage(result);
-    const pricedCost = usage ? tokenCostUsd(opts.model ?? '', usage.inputTokens, usage.outputTokens) : null;
+    const cost = costFieldsFor(opts.model ?? '', readUsage(result));
     logger.info({
       msg: 'llm_call',
       kind,
@@ -48,11 +48,7 @@ export async function withModelCeiling<T>(
       model: opts.model ?? 'unspecified',
       durationMs: Date.now() - startedAt,
       attempts: 1,
-      inputTokens: usage?.inputTokens,
-      outputTokens: usage?.outputTokens,
-      totalTokens: usage?.totalTokens,
-      costUsd: pricedCost ?? undefined,
-      costSource: pricedCost === null ? 'unpriced' : 'provider',
+      ...cost,
       userId: opts.userId || 'guest',
       guarded: true,
     });
