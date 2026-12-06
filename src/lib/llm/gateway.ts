@@ -11,6 +11,7 @@
  * التوقيع مع إضافة حقل `ctx` (agent / userId / softCostBudgetUsd).
  */
 
+import { attemptBudgetMs, LlmBudgetExceededError } from '@/src/lib/llm/attempt-budget';
 import {
   generateText,
   generateObject,
@@ -78,6 +79,14 @@ export interface GatewayContext {
    * open indefinitely (LLM04 — Model DoS / runaway cost protection).
    */
   timeoutMs?: number;
+  /**
+   * Total wall-clock budget in ms for every attempt of this call. Each
+   * attempt's timeout is clamped to the budget that is left, and once the
+   * budget is gone the call fails instead of starting another attempt.
+   * This is what stops a 60s per-attempt ceiling from outliving a 50s
+   * server deadline and leaving the user with silence.
+   */
+  budgetMs?: number;
 }
 
 /**
@@ -337,13 +346,23 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
   let lastErr: unknown;
   let attemptsUsed = 0;
   for (let attempt = 0; attempt < 3; attempt++) {
+    const attemptTimeout = attemptBudgetMs({
+      budgetMs: ctx.budgetMs,
+      startedAt: t0,
+      now: Date.now(),
+      perAttemptMs: ctx.timeoutMs,
+    });
+    if (attemptTimeout === null) {
+      throw lastErr ?? new LlmBudgetExceededError(ctx.agent, ctx.budgetMs ?? 0);
+    }
+    const attemptCtx = { ...ctx, timeoutMs: attemptTimeout };
     try {
       result = await instrumentAgent<GenerateTextResult<TOOLS, never, never>>(
         attempt === 0 ? ctx.agent : `${ctx.agent}:fallback`,
         // Cast to the non-generic Parameters shape to avoid the AI SDK's
         // recursive overload inference (see SafeGenerateObjectArgs note).
         () => generateText(
-          withDefaultTimeout(currentArgs, ctx) as Parameters<typeof generateText>[0],
+          withDefaultTimeout(currentArgs, attemptCtx) as Parameters<typeof generateText>[0],
         ) as unknown as Promise<GenerateTextResult<TOOLS, never, never>>,
         { model: modelId, input: { hash: promptHash }, toolsUsed: [] },
       );
@@ -447,12 +466,22 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
   let lastErr: unknown;
   let attemptsUsed = 0;
   for (let attempt = 0; attempt < 3; attempt++) {
+    const attemptTimeout = attemptBudgetMs({
+      budgetMs: ctx.budgetMs,
+      startedAt: t0,
+      now: Date.now(),
+      perAttemptMs: ctx.timeoutMs,
+    });
+    if (attemptTimeout === null) {
+      throw lastErr ?? new LlmBudgetExceededError(ctx.agent, ctx.budgetMs ?? 0);
+    }
+    const attemptCtx = { ...ctx, timeoutMs: attemptTimeout };
     try {
       // Cast to `Parameters<typeof generateObject>[0]` (non-generic) to bypass
       // the AI SDK's recursive overload inference. The runtime payload is the
       // same; we re-narrow the result type via the function's return contract.
       result = (await generateObject(
-        withDefaultTimeout(currentArgs, ctx) as Parameters<typeof generateObject>[0],
+        withDefaultTimeout(currentArgs, attemptCtx) as Parameters<typeof generateObject>[0],
       )) as unknown as GenerateObjectResult<z.infer<SCHEMA>>;
       attemptsUsed = attempt + 1;
       break;

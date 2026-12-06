@@ -269,22 +269,42 @@ export async function POST(req: NextRequest) {
   // العقد التي تعاملت مع الدور، بالترتيب — للتحقق من المسار الفعلي.
   const nodePath: string[] = [];
 
+  // Logged once per request, by whichever ending happens first. The deadline
+  // path used to leave no timing line at all, which is exactly the path that
+  // needs one.
+  let timingLogged = false;
+  const logTiming = (endedBy: string) => {
+    if (timingLogged) return;
+    timingLogged = true;
+    log.info({
+      msg: 'chat_timing',
+      marks: timing,
+      totalMs: Date.now() - t0,
+      charged: userId !== 'guest-system',
+      kept: settlement.isSettled(),
+      terminal: sentTerminal,
+      nodes: nodePath,
+      endedBy,
+    });
+  };
+
   const deadlineTimer = setTimeout(() => {
     // The refund is awaited before the stream closes: a fire-and-forget refund
     // can be lost when the invocation ends, and then the charge stands.
     void (async () => {
       await settleRefund('deadline');
       sentTerminal = true;
+      logTiming('deadline');
       try {
-      streamController?.enqueue(
-        encoder.encode(
-          sseEncode('error', {
-            message:
-              'استغرق الرد وقتاً أطول من الحد المسموح. لم يُخصم أي رصيد لهذه المحاولة، جرّب سؤالاً أقصر.',
-          }),
-        ),
-      );
-      streamController?.close();
+        streamController?.enqueue(
+          encoder.encode(
+            sseEncode('error', {
+              message:
+                'استغرق الرد وقتاً أطول من الحد المسموح. لم يُخصم أي رصيد لهذه المحاولة، جرّب سؤالاً أقصر.',
+            }),
+          ),
+        );
+        streamController?.close();
       } catch {
         /* already closed */
       }
@@ -499,15 +519,7 @@ export async function POST(req: NextRequest) {
         await settleRefund('stream_error');
       } finally {
         mark('end');
-        log.info({
-          msg: 'chat_timing',
-          marks: timing,
-          totalMs: Date.now() - t0,
-          charged: userId !== 'guest-system',
-          kept: settlement.isSettled(),
-          terminal: sentTerminal,
-          nodes: nodePath,
-        });
+        logTiming('finally');
         clearTimeout(deadlineTimer);
         // Last line of defence: if this request never reached a terminal event,
         // say so and give the credits back instead of closing silently.

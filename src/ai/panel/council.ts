@@ -94,7 +94,11 @@ ${roster}
  * تشغيل المجلس على رسالة مستخدم. يُرجع المخرج المنظم + Markdown جاهز للعرض.
  */
 export async function runCouncil(input: CouncilInput): Promise<CouncilResult> {
-  const t0 = Date.now();
+  /** Ceiling for one council attempt, and for all attempts of one council call. */
+const COUNCIL_ATTEMPT_TIMEOUT_MS = 12_000;
+const COUNCIL_CALL_BUDGET_MS = 28_000;
+
+const t0 = Date.now();
   const mode = input.mode ?? 'deep';
 
   // Fast mode: skip the router (saves ~ 600-1200ms + 1 LITE call) and run the
@@ -145,6 +149,11 @@ export async function runCouncil(input: CouncilInput): Promise<CouncilResult> {
       userId: input.userId,
       softCostBudgetUsd:
         input.softCostBudgetUsd ?? (mode === 'fast' ? 0.02 : 0.05),
+      // Both ceilings stay well inside the route's 50s deadline, so a council
+      // that cannot answer fails with a real error instead of leaving the turn
+      // silent until the deadline refunds it.
+      timeoutMs: COUNCIL_ATTEMPT_TIMEOUT_MS,
+      budgetMs: COUNCIL_CALL_BUDGET_MS,
     },
   );
 
