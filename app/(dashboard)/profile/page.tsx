@@ -11,7 +11,12 @@ import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/contexts/AuthContext";
 import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/src/lib/firebase";
-import { saveWithRetry } from "@/src/lib/firestore/save-with-retry";
+import { saveWithRetry, withTimeout } from "@/src/lib/firestore/save-with-retry";
+import {
+  PROFILE_READ_TIMEOUT_MS,
+  resolveProfileLoadState,
+  type ProfileLoadError,
+} from "./profile-load-state";
 import { toast } from "sonner";
 import Link from "next/link";
 import Image from "next/image";
@@ -46,6 +51,10 @@ export default function ProfilePage() {
   const { user } = useAuth();
   const [profile, setProfile] = useState<ProfileData>(DEFAULT_PROFILE);
   const [loading, setLoading] = useState(true);
+  // خطأ تحميل الملف: "session" = لا جلسة أو لا مقبض Firestore، "read" = القراءة
+  // فشلت أو تجاوزت السقف الزمني. كلاهما ينتهي بشاشة مرئية مع إعادة محاولة.
+  const [loadError, setLoadError] = useState<ProfileLoadError>("");
+  const [reloadKey, setReloadKey] = useState(0);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   // Set when a save has been pending for a while, so the user is told the write
@@ -64,12 +73,20 @@ export default function ProfilePage() {
   }, []);
 
   useEffect(() => {
-    if (!user?.uid || !db) return;
+    // لا نعود مبكراً بصمت: بلا جلسة نعلن خطأً مرئياً، وإلا بقي الدوّار إلى الأبد.
+    if (!user?.uid || !db) {
+      setLoading(false);
+      setLoadError("session");
+      return;
+    }
     let mounted = true;
     async function loadProfile() {
       setLoading(true);
+      setLoadError("");
       try {
-        const snap = await getDoc(doc(db!, "users", user!.uid));
+        // قراءة محدودة بزمن: قراءة Firestore قد تبقى معلّقة بلا خطأ،
+        // فلا نجعل الانتظار هو النهاية.
+        const snap = await withTimeout(getDoc(doc(db!, "users", user!.uid)), PROFILE_READ_TIMEOUT_MS);
         if (!mounted) return;
         if (snap.exists()) {
           const d = snap.data() as Partial<ProfileData>;
@@ -87,14 +104,17 @@ export default function ProfilePage() {
           setProfile(p => ({ ...p, displayName: user!.displayName || "" }));
         }
       } catch {
-        if (mounted) setError("تعذّر تحميل الملف الشخصي");
+        if (mounted) setLoadError("read");
       } finally {
         if (mounted) setLoading(false);
       }
     }
     void loadProfile();
     return () => { mounted = false; };
-  }, [user]);
+  }, [user, reloadKey]);
+
+  const hasSession = Boolean(user?.uid && db);
+  const loadState = resolveProfileLoadState({ loading, hasSession, error: loadError });
 
   const handleSave = useCallback(async () => {
     if (!user?.uid || !db || saving) return;
@@ -177,14 +197,36 @@ export default function ProfilePage() {
             </Link>
           </motion.div>
 
-          {loading && (
+          {loadState === "loading" && (
             <div className="flex items-center justify-center py-12 text-slate-500 gap-2">
               <RefreshCw size={18} className="animate-spin" />
               <span>جاري تحميل بياناتك...</span>
             </div>
           )}
 
-          {!loading && (
+          {(loadState === "error-session" || loadState === "error-read") && (
+            <div className="bg-slate-800/40 border border-rose-500/30 rounded-2xl p-6 text-center space-y-3">
+              <AlertCircle size={22} className="text-rose-400 mx-auto" />
+              <h2 className="text-slate-200 font-semibold">
+                {loadState === "error-session" ? "تعذّر فتح ملفك الشخصي" : "تعذّر تحميل بياناتك"}
+              </h2>
+              <p className="text-slate-400 text-sm leading-relaxed">
+                {loadState === "error-session"
+                  ? "جلستك لم تكتمل بعد. أعد المحاولة، وإن تكرر الأمر سجّل الخروج ثم الدخول من جديد."
+                  : "استغرق التحميل وقتاً أطول من المتوقع ولم يصل. لم يُفقد أي شيء من بياناتك. أعد المحاولة."}
+              </p>
+              <button
+                type="button"
+                onClick={() => setReloadKey((k) => k + 1)}
+                className="inline-flex items-center gap-2 rounded-xl bg-cyan-500/90 px-4 py-2 text-sm font-semibold text-black"
+              >
+                <RefreshCw size={16} />
+                إعادة المحاولة
+              </button>
+            </div>
+          )}
+
+          {loadState === "ready" && (
             <>
               <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}
                 className="bg-slate-800/40 border border-slate-700/50 rounded-2xl p-6">
