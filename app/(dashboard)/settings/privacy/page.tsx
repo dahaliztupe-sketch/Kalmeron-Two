@@ -5,6 +5,7 @@ import { apiFetch, apiJson } from "@/src/lib/api-client";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import MemoryPanel from "./memory-panel";
 
 type ConsentType = "tos" | "privacy" | "marketing_email" | "whatsapp_outreach" | "data_export" | "ai_training_optout";
 
@@ -180,6 +181,9 @@ export default function PrivacyPage() {
           >
             {exporting ? "جارٍ التصدير..." : "تصدير بياناتي"}
           </button>
+        </Card>
+        <Card>
+          <MemoryPanel />
         </Card>
         <Card className="border-red-300">
           <h2 className="font-semibold mb-2 text-rose-700">حذف الحساب</h2>
