@@ -57,9 +57,12 @@ function isCapacityError(err: unknown): boolean {
 function fallbackModelFor(modelId: string, err: unknown): { model: ReturnType<typeof google>; modelId: string } | null {
   if (!isCapacityError(err)) return null;
   if (modelId.includes('pro')) {
-    return { model: google(MODEL_IDS.FLASH), modelId: MODEL_IDS.FLASH };
+    const next = MODEL_IDS.FLASH;
+    // لا معنى للرجوع إلى نفس النموذج: LITE وFLASH قد يكونان نفس المعرّف،
+    // والرجوع إليهما يستهلك محاولة كاملة بلا أي تغيير في النتيجة.
+    return next === modelId ? null : { model: google(next), modelId: next };
   }
-  if (modelId === MODEL_IDS.FLASH) {
+  if (modelId === MODEL_IDS.FLASH && MODEL_IDS.LITE !== modelId) {
     return { model: google(MODEL_IDS.LITE), modelId: MODEL_IDS.LITE };
   }
   return null;
@@ -421,7 +424,7 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
   let result: GenerateTextResult<TOOLS, never, never> | undefined;
   let lastErr: unknown;
   let attemptsUsed = 0;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     const attemptTimeout = attemptBudgetMs({
       budgetMs: ctx.budgetMs,
       startedAt: t0,
@@ -589,7 +592,7 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
   let result: GenerateObjectResult<z.infer<SCHEMA>> | undefined;
   let lastErr: unknown;
   let attemptsUsed = 0;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     const attemptTimeout = attemptBudgetMs({
       budgetMs: ctx.budgetMs,
       startedAt: t0,
