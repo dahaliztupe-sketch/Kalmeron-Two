@@ -6,7 +6,7 @@ import { HumanMessage } from '@langchain/core/messages';
 import { CreditManager } from '@/src/lib/billing/credit-manager';
 import { trackAgentUsage } from '@/src/lib/billing/usage-tracker';
 import { adminAuth } from '@/src/lib/firebase-admin';
-import { rateLimit, rateLimitAgent, rateLimitResponse } from '@/src/lib/security/rate-limit';
+import { rateLimitAgent, rateLimitPrincipal, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import { createRequestLogger } from '@/src/lib/logger';
 import { redactPII } from '@/src/lib/compliance/pii-redactor';
 import { generateFollowUpSuggestions } from '@/src/ai/suggestions/follow-ups';
@@ -134,9 +134,15 @@ export async function POST(req: NextRequest) {
 
   mark('auth');
 
-  // Rate-limit AFTER auth — keyed by IP for both guests and authenticated
-  // users (the per-user agent limiter below adds a second tier).
-  const rl = rateLimit(req, { limit: 20, windowMs: 60_000 });
+  // Rate-limit AFTER auth. Signed-in traffic is keyed by user id so one office
+  // or carrier NAT cannot spend another person's budget; guests fall back to an
+  // IP limit as a coarse backstop. (The per-user agent limiter below is a
+  // second, finer tier.)
+  const rl = await rateLimitPrincipal(req, {
+    limit: 20,
+    windowMs: 60_000,
+    userId: userId && userId !== 'guest' ? userId : undefined,
+  });
   if (!rl.success) return rateLimitResponse();
 
   const userScopedRl = rateLimitAgent(userId, 'chat', { limit: 30, windowMs: 60_000 });

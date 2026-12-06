@@ -10,7 +10,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/src/lib/firebase-admin';
-import { rateLimit } from '@/src/lib/security/rate-limit';
+import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 
 export const runtime = 'nodejs';
 export const revalidate = 300; // 5 minutes
@@ -59,7 +59,7 @@ export async function GET(req: NextRequest) {
   // Per-IP rate limit — public endpoint, but 60/min is generous for honest
   // visitors and crushes simple scrapers.
   const rl = rateLimit(req, { limit: 60, windowMs: 60_000 });
-  if (!rl.success) return new NextResponse('Too Many Requests', { status: 429 });
+  if (!rl.success) return rateLimitResponse();
 
   const [usersCount, ideasCount, plansCount] = await Promise.all([
     safeCount('users'),
