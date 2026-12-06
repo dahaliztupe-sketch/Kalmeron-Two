@@ -1,4 +1,5 @@
 import { generateText } from 'ai';
+import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { CSO_SYSTEM_PROMPT } from './prompt';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
@@ -21,7 +22,7 @@ export async function csoAgentAction(input: CSOInput): Promise<string> {
         ? `${CSO_SYSTEM_PROMPT}\n\n${learnedAddon}`
         : CSO_SYSTEM_PROMPT;
 
-      const { text } = await generateText({
+      const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
         model: MODELS.PRO,
         system: systemPrompt,
         prompt: `القطاع: ${input.industry || 'غير محدد'}
@@ -36,7 +37,7 @@ export async function csoAgentAction(input: CSOInput): Promise<string> {
 3. التحديات والمخاطر الاستراتيجية
 4. الخيارات الاستراتيجية مع المقايضات
 5. التوصية الاستراتيجية المُفضَّلة وخارطة التنفيذ`,
-      });
+      }), { agent: 'cso', timeoutMs: 20_000 });
 
       return text;
     },

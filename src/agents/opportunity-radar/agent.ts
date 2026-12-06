@@ -1,4 +1,5 @@
 import { generateObject, generateText } from 'ai';
+import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { OPPORTUNITY_RADAR_SYSTEM_PROMPT } from './prompt';
 import { z } from 'zod';
@@ -103,12 +104,12 @@ ${latestUpdates}
 - إذا لم تجد فرصاً كافية في النتائج، أعد قائمة أقصر بدلاً من تلفيق فرص غير موجودة.
 `;
 
-      const { object } = await generateObject({
+      const { object } = await withModelCeiling((abortSignal) => generateObject({ abortSignal,
         model: MODELS.FLASH,
         system: OPPORTUNITY_RADAR_SYSTEM_PROMPT,
         prompt: prompt,
         schema: z.array(OpportunitySchema),
-      });
+      }), { agent: 'opportunity-radar', timeoutMs: 20_000 });
 
       return object;
     }, { model: 'gemini-flash', input: { userIndustry, userStage, userGovernorate }, toolsUsed: ['rag.search', 'web.search'] });
@@ -145,11 +146,11 @@ ${evidence}
 - في النهاية، اذكر المصادر المستخدمة كقائمة روابط.
 `;
 
-  const result = await generateText({
+  const result = await withModelCeiling((abortSignal) => generateText({ abortSignal,
     model: MODELS.FLASH,
     system: OPPORTUNITY_RADAR_SYSTEM_PROMPT,
     prompt: prompt,
-  });
+  }), { agent: 'opportunity-radar', timeoutMs: 20_000 });
 
   return result.text;
 }

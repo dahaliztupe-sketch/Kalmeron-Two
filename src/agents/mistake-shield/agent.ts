@@ -1,4 +1,5 @@
 import { generateText } from 'ai';
+import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { MISTAKE_SHIELD_SYSTEM_PROMPT } from './prompt';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
@@ -30,11 +31,11 @@ ${marketKnowledge}
 بناءً على هذه المعلومات، ولد تحذيراً استباقياً يمنع الكارثة قبل وقوعها.
 `;
 
-    const result = await generateText({
+    const result = await withModelCeiling((abortSignal) => generateText({ abortSignal,
       model: MODELS.FLASH,
       system: MISTAKE_SHIELD_SYSTEM_PROMPT,
       prompt: prompt,
-    });
+    }), { agent: 'mistake-shield', timeoutMs: 20_000 });
 
     return result.text;
   }, { model: 'gemini-flash', input: { userStage, recentActivity }, toolsUsed: ['rag.search'] });
@@ -46,11 +47,11 @@ export async function getMistakeDetails(mistakeId: string) {
 استخدم أحدث البيانات (2026) حول التحديات القانونية والمالية في مصر.
 `;
 
-  const result = await generateText({
+  const result = await withModelCeiling((abortSignal) => generateText({ abortSignal,
     model: MODELS.FLASH,
     system: MISTAKE_SHIELD_SYSTEM_PROMPT,
     prompt: prompt,
-  });
+  }), { agent: 'mistake-shield', timeoutMs: 20_000 });
 
   return result.text;
 }

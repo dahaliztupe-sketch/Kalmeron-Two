@@ -1,4 +1,5 @@
 import { generateObject, streamText, type ModelMessage } from 'ai';
+import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { PLAN_BUILDER_SYSTEM_PROMPT } from './prompt';
 import { z } from 'zod';
@@ -58,12 +59,12 @@ ${benchmarks}
 }
 
 export async function generateStructuredPlan(projectInfo: string): Promise<BusinessPlan> {
-  const { object } = await generateObject({
+  const { object } = await withModelCeiling((abortSignal) => generateObject({ abortSignal,
     model: MODELS.PRO,
     system: PLAN_BUILDER_SYSTEM_PROMPT,
     prompt: `قم بإنشاء خطة عمل منظمة لهذا المشروع: ${projectInfo}`,
     schema: BusinessPlanSchema,
-  });
+  }), { agent: 'plan-builder', timeoutMs: 20_000 });
 
   return object;
 }

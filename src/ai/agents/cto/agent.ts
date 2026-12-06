@@ -1,4 +1,5 @@
 import { generateText, stepCountIs } from 'ai';
+import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { safeMcpTools } from '@/src/lib/mcp/ai-sdk';
 import { mcpToolNote } from '@/src/lib/mcp/tool-note';
 import { MODELS } from '@/src/lib/gemini';
@@ -33,7 +34,7 @@ export async function ctoAgentAction(input: CTOInput): Promise<string> {
       const { tools } = await safeMcpTools('cto_agent');
       const toolNote = mcpToolNote(tools);
 
-      const { text } = await generateText({
+      const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
         model: MODELS.FLASH,
         system: `${systemPrompt}${toolNote}`,
         prompt: `Stack الحالي: ${input.currentTechStack || 'غير محدد'}
@@ -49,7 +50,7 @@ export async function ctoAgentAction(input: CTOInput): Promise<string> {
 4. خارطة تقنية للتنفيذ
 5. مؤشرات النجاح التقني`,
         ...(Object.keys(tools).length ? { tools, stopWhen: stepCountIs(3) } : {}),
-      });
+      }), { agent: 'cto', timeoutMs: 20_000 });
 
       return text;
     },

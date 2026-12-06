@@ -3,6 +3,7 @@
  * Department: التقنية والمنتج | Reports to: CTO
  */
 import { generateText } from 'ai';
+import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
@@ -30,7 +31,7 @@ export async function productManagerAction(input: {
       'define-metrics': 'حدّد North Star Metric وKPIs وTracking Events',
     };
 
-    const { text } = await generateText({
+    const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
       model: MODELS.PRO,
       system: systemPrompt,
       prompt: `${taskMap[input.task]}
@@ -39,7 +40,7 @@ export async function productManagerAction(input: {
 آراء المستخدمين: ${input.userFeedback || 'غير متاح'}
 الأهداف التجارية: ${input.businessGoals || 'غير محددة'}
 الإطار الزمني: ${input.timeframe || '3 أشهر'}`,
-    });
+    }), { agent: 'product-manager', timeoutMs: 20_000 });
 
     return { output: text, agentId: 'product-manager', task: input.task };
   }, { model: 'gemini-pro', input, toolsUsed: ['product.manage'] });
