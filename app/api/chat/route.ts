@@ -151,6 +151,7 @@ export async function POST(req: NextRequest) {
   // and its refund is a no-op.
   let settlement: Settlement = {
     isSettled: () => true,
+    outcome: () => 'kept',
     keep: () => {},
     refund: async () => false,
   };
