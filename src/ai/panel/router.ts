@@ -62,7 +62,14 @@ export async function routePanel(
         prompt,
         schema: PanelRouteSchema,
       },
-      { agent: `${agentName}:panel-router`, userId, softCostBudgetUsd: 0.005 },
+      {
+      agent: `${agentName}:panel-router`,
+      userId,
+      softCostBudgetUsd: 0.005,
+      // Routing must never be the thing that hangs a turn.
+      timeoutMs: 8_000,
+      budgetMs: 10_000,
+    },
     );
 
     const route = result.object;
