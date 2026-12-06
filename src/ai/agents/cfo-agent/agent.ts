@@ -1,4 +1,5 @@
 import { generateText } from 'ai';
+import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { CFO_SYSTEM_PROMPT } from './prompt';
 import * as tools from './tools';
@@ -73,11 +74,11 @@ export async function cfoAgentAction(task: string, parameters: Record<string, un
         ? `${CFO_SYSTEM_PROMPT}\n\n${learnedAddon}`
         : CFO_SYSTEM_PROMPT;
 
-      const { text } = await generateText({
+      const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
         model: MODELS.PRO,
         system: systemPrompt,
         prompt: `النتيجة التقنية هي: ${JSON.stringify(result)}. قم بشرحها وإعطاء رؤية استراتيجية للمستخدم.`,
-      });
+      }), { agent: 'cfo-agent', timeoutMs: 20_000 });
 
       return text;
     },
@@ -92,11 +93,11 @@ export async function cfoQueryAction(query: string, context?: string): Promise<s
     async () => {
       const learnedAddon = getCurrentLearnedSkillsAddon();
       const systemPrompt = learnedAddon ? `${CFO_SYSTEM_PROMPT}\n\n${learnedAddon}` : CFO_SYSTEM_PROMPT;
-      const { text } = await generateText({
+      const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
         model: MODELS.PRO,
         system: systemPrompt,
         prompt: context ? `السياق: ${context}\n\nالسؤال: ${query}` : query,
-      });
+      }), { agent: 'cfo-agent', timeoutMs: 20_000 });
       return text;
     },
     { model: 'gemini-pro', input: { query }, toolsUsed: ['cfo.query'] }

@@ -1,4 +1,5 @@
 import { generateText } from 'ai';
+import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { CEO_SYSTEM_PROMPT } from './prompt';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
@@ -49,7 +50,7 @@ export async function ceoAgentAction(input: CEOInput): Promise<CEOOutput> {
 ${EXECUTIVE_ROSTER}
 `;
 
-      const { text } = await generateText({
+      const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
         model: MODELS.PRO,
         system: systemPrompt + executiveContext,
         prompt: `${urgencyNote}
@@ -65,7 +66,7 @@ ${EXECUTIVE_ROSTER}
   "riskFlags": ["مخاطر إن وجدت"],
   "executiveSummary": "ملخص تنفيذي موجز لا يتجاوز 3 أسطر"
 }`,
-      });
+      }), { agent: 'ceo', timeoutMs: 20_000 });
 
       try {
         const jsonMatch = text.match(/\{[\s\S]*\}/);

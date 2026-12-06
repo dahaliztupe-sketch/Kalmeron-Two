@@ -1,4 +1,5 @@
 import { generateText } from 'ai';
+import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { CMO_SYSTEM_PROMPT } from './prompt';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
@@ -25,7 +26,7 @@ export async function cmoAgentAction(input: CMOInput): Promise<string> {
         ? `${CMO_SYSTEM_PROMPT}\n\n${learnedAddon}`
         : CMO_SYSTEM_PROMPT;
 
-      const { text } = await generateText({
+      const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
         model: MODELS.FLASH,
         system: systemPrompt,
         prompt: `القطاع: ${input.industry || 'غير محدد'}
@@ -40,7 +41,7 @@ export async function cmoAgentAction(input: CMOInput): Promise<string> {
 3. الرسالة التسويقية الجوهرية (Core Message)
 4. مؤشرات قياس النجاح (KPIs)
 5. خارطة طريق لأول 90 يوماً`,
-      });
+      }), { agent: 'cmo', timeoutMs: 20_000 });
 
       return text;
     },

@@ -1,4 +1,5 @@
 import { generateText } from 'ai';
+import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { COO_SYSTEM_PROMPT } from './prompt';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
@@ -29,7 +30,7 @@ export async function cooAgentAction(input: COOInput): Promise<string> {
         ? `\nالمؤشرات الحالية: ${JSON.stringify(input.currentMetrics)}`
         : '';
 
-      const { text } = await generateText({
+      const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
         model: MODELS.FLASH,
         system: systemPrompt,
         prompt: `${metricsContext}
@@ -42,7 +43,7 @@ export async function cooAgentAction(input: COOInput): Promise<string> {
 2. الخطوات التصحيحية (من يفعل ماذا بحلول متى)
 3. مؤشرات قياس النجاح (KPIs)
 4. مخاطر التنفيذ وكيفية تخفيفها`,
-      });
+      }), { agent: 'coo', timeoutMs: 20_000 });
 
       return text;
     },

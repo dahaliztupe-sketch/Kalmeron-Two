@@ -1,4 +1,5 @@
 import { generateText } from 'ai';
+import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { CLO_SYSTEM_PROMPT } from './prompt';
 import { inferComplianceTask, buildCompliancePrompt, type ComplianceTaskId } from './compliance';
@@ -29,7 +30,7 @@ export async function cloAgentAction(input: CLOInput): Promise<string> {
         ? buildCompliancePrompt({ task, message: input.message, companyType: input.companyType, jurisdiction: input.jurisdiction })
         : null;
 
-      const { text } = await generateText({
+      const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
         model: MODELS.FLASH,
         system: systemPrompt,
         prompt:
@@ -45,7 +46,7 @@ export async function cloAgentAction(input: CLOInput): Promise<string> {
 3. الخيارات المتاحة مرتبة حسب الأمان
 4. الخطوات التالية الموصى بها
 5. تنبيه: هذا التحليل استرشادي ويحتاج لمراجعة محامٍ مرخص`,
-      });
+      }), { agent: 'clo', timeoutMs: 20_000 });
 
       return text;
     },
