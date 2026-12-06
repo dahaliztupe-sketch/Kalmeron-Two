@@ -1,28 +1,57 @@
 /**
- * المال في المنتج بعملة واحدة: الجنيه المصري.
+ * المال في المنتج: لا تحويل بين عملتين.
  *
- * التكلفة الداخلية تُحسب بالدولار (المزوّدون يسعّرون بالدولار)، لكن ما يراه
- * المستخدم مالاً يجب أن يكون بعملة سوقه. هذا الملف هو المكان الوحيد الذي
- * يعرف سعر التحويل، حتى لا يخترع كل سطح سعره الخاص.
+ * أسعار الخطط تُعرض كما هي مضبوطة في كل عملة، ولا تُحوَّل من عملة إلى أخرى.
+ * وتكاليف الاستخدام يفوترها المزوّد بالدولار، فتُعرض بالدولار مع تسمية العملة
+ * حتى يوجد سعر صرف من المستخدم. وسعرٌ مشتق من زوج أسعار الخطتين ليس سعر صرف:
+ * قد يكون السعر المحلي تسعيراً مقصوداً لا تحويلاً، فينتج رقماً خاطئاً بنسبة
+ * كبيرة على كل أرقام المال في المنتج. رقم خاطئ بالجنيه أسوأ من رقم صحيح
+ * بالدولار مسمّى.
  *
- * السعر مأخوذ من زوج السعر المعلن في خطة Starter (199 ج.م مقابل 7 دولار).
- * إن تغيّر التسعير يجب تغييره هنا مرة واحدة. لا يُستخدم هذا السعر في أي
- * حساب يُخصم من المستخدم: الخصم بالرصيد (رسائل)، لا بالمال.
+ * `EGP_PER_USD` هو الإعداد الوحيد: عندما يعطي المستخدم سعراً، يُكتب هنا ويظهر
+ * المال بالجنيه في كل الشاشات من تلقاء نفسه. تركه null يعني: اعرض ما يفوتره
+ * المزوّد وسمِّ عملته.
  */
-import { formatCurrency } from "@/src/lib/format/currency";
+import { formatCurrency, CURRENCY_LABEL_AR, type CurrencyCode } from "@/src/lib/format/currency";
 
-export const EGP_PER_USD = 199 / 7;
+/** سعر الصرف الذي يعطيه المستخدم. لا قيمة مشتقة، ولا قيمة افتراضية. */
+export const EGP_PER_USD: number | null = null;
 
-export function usdToEgp(usd: number): number {
-  if (!Number.isFinite(usd)) return 0;
-  return usd * EGP_PER_USD;
+export interface CostView {
+  text: string;
+  currency: CurrencyCode;
+  /** اسم العملة بالعربية، لِتُكتب بجانب الرقم عندما يقف وحده. */
+  currencyName: string;
 }
 
-/** تكلفة بالدولار تُعرض للمستخدم بالجنيه، بصيغة واحدة في كل الشاشات. */
-export function formatEgpFromUsd(usd: number, opts: { fractionDigits?: number } = {}): string {
-  return formatCurrency(usdToEgp(usd), {
-    currency: "EGP",
-    locale: "ar",
-    fractionDigits: opts.fractionDigits ?? 2,
-  });
+function costCurrency(): CurrencyCode {
+  return EGP_PER_USD === null ? "USD" : "EGP";
+}
+
+/**
+ * تكلفة مسجّلة بالدولار (كما يفوترها المزوّد) → ما يُعرض للمستخدم.
+ * بلا سعر صرف: الرقم كما هو بالدولار، والعملة مسمّاة.
+ */
+export function formatCostFromUsd(
+  usd: number,
+  opts: { fractionDigits?: number } = {},
+): CostView {
+  const fractionDigits = opts.fractionDigits ?? 2;
+  const safe = Number.isFinite(usd) ? usd : 0;
+  const currency = costCurrency();
+  const amount = EGP_PER_USD === null ? safe : safe * EGP_PER_USD;
+  return {
+    text: formatCurrency(amount, { currency, locale: "ar", fractionDigits }),
+    currency,
+    currencyName: CURRENCY_LABEL_AR[currency],
+  };
+}
+
+export function formatCostTextFromUsd(usd: number, opts: { fractionDigits?: number } = {}): string {
+  return formatCostFromUsd(usd, opts).text;
+}
+
+/** اسم عملة التكلفة الحالية، لِتُكتب في عنوان العمود أو أسفل الرقم. */
+export function costCurrencyName(): string {
+  return CURRENCY_LABEL_AR[costCurrency()];
 }

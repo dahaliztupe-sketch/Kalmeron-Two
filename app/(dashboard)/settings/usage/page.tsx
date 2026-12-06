@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { useAuth } from "@/contexts/AuthContext";
 import { creditView, formatCreditPair, formatCredits } from "@/src/lib/billing/wallet-credits";
-import { formatEgpFromUsd } from "@/src/lib/billing/money";
+import { costCurrencyName, formatCostTextFromUsd } from "@/src/lib/billing/money";
 import { AppShell } from "@/components/layout/AppShell";
 import { Coins, TrendingUp, Calendar, RefreshCw, Bot, Loader2, AlertCircle } from "lucide-react";
 
@@ -133,8 +133,9 @@ export default function UsagePage() {
   // الرصيد من المحفظة وحدها. لا اشتقاق من التكلفة: الرصيد رسائل، والتكلفة مال.
   const view = creditView(wallet);
 
-  // التكلفة تبقى مالاً، وتُعرض بالجنيه مثل بقية أرقام المال في المنتج.
-  const creditChart = chartData.map((d) => ({ ...d, egp: Math.round(d.cost * 100) / 100 }));
+  // التكلفة تبقى مالاً: تُعرض بالعملة التي يفوتر بها المزوّد، ومسمّاة.
+  // الرصيد (رسائل) لا يُشتق من التكلفة، والتكلفة لا تُشتق من الرصيد.
+  const costChart = chartData.map((d) => ({ ...d, costUsd: Math.round(d.cost * 100) / 100 }));
 
   return (
     <AppShell>
@@ -211,11 +212,11 @@ export default function UsagePage() {
             <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-5">
               <h2 className="text-sm font-bold text-white mb-4 flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-emerald-400" />
-                تكلفة الاستخدام — آخر 30 يوم (بالجنيه)
+                تكلفة الاستخدام — آخر 30 يوم ({costCurrencyName()})
               </h2>
-              {creditChart.length > 0 ? (
+              {costChart.length > 0 ? (
                 <ResponsiveContainer width="100%" height={200}>
-                  <AreaChart data={creditChart} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                  <AreaChart data={costChart} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
                     <defs>
                       <linearGradient id="creditsGrad" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor="#7c3aed" stopOpacity={0.25} />
@@ -237,12 +238,12 @@ export default function UsagePage() {
                     />
                     <Tooltip
                       contentStyle={TOOLTIP_STYLE}
-                      formatter={(v) => [typeof v === "number" ? formatEgpFromUsd(v) : v, "التكلفة"]}
+                      formatter={(v) => [typeof v === "number" ? formatCostTextFromUsd(v) : v, "التكلفة"]}
                       labelFormatter={(label) => `يوم: ${label}`}
                     />
                     <Area
                       type="monotone"
-                      dataKey="egp"
+                      dataKey="costUsd"
                       stroke="#7c3aed"
                       strokeWidth={2}
                       fill="url(#creditsGrad)"
@@ -270,9 +271,8 @@ export default function UsagePage() {
                     <thead>
                       <tr className="border-b border-white/[0.06]">
                         <th className="text-right text-xs text-neutral-400 font-medium py-2 pr-0">المساعد</th>
-                        <th className="text-left text-xs text-neutral-400 font-medium py-2">التكلفة</th>
+                        <th className="text-left text-xs text-neutral-400 font-medium py-2">الرسائل</th>
                         <th className="text-left text-xs text-neutral-400 font-medium py-2">عدد الطلبات</th>
-                        <th className="text-left text-xs text-neutral-400 font-medium py-2">متوسط لكل طلب</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -280,13 +280,10 @@ export default function UsagePage() {
                         <tr key={row.agent} className="border-b border-white/[0.04] hover:bg-white/[0.02] transition-colors">
                           <td className="py-2.5 pr-0 text-white font-medium">{row.agent}</td>
                           <td className="py-2.5 text-left text-violet-300 tabular-nums font-bold">
-                            {formatEgpFromUsd(row.credits / 1000)}
+                            {formatCredits(row.credits)}
                           </td>
                           <td className="py-2.5 text-left text-neutral-400 tabular-nums">
                             {row.count.toLocaleString("ar-EG-u-nu-latn")}
-                          </td>
-                          <td className="py-2.5 text-left text-neutral-400 tabular-nums text-xs">
-                            {row.count > 0 ? formatEgpFromUsd(row.credits / 1000 / row.count) : "—"}
                           </td>
                         </tr>
                       ))}
@@ -295,7 +292,7 @@ export default function UsagePage() {
                 </div>
               ) : (
                 <div className="flex items-center justify-center h-24 text-neutral-400 text-sm">
-                  لا توجد تكاليف مسجّلة بعد
+                  لا توجد رسائل مسجّلة بعد
                 </div>
               )}
             </div>
