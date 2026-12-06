@@ -141,6 +141,14 @@ describe('رصيد الأسئلة الشهري', () => {
       monthlyTurnBudget('free', { KALMERON_CREDITS_PER_TURN: '10' }),
     ).toBe(Math.floor(Number(PLANS.free.monthlyCredits) / 10));
 
+    // السقوف المعلنة للخطط المدفوعة، والخطة المجانية كما كانت (مشتقة).
+    expect(monthlyTurnBudget('starter', {})).toBe(246);
+    expect(monthlyTurnBudget('pro', {})).toBe(493);
+    expect(monthlyTurnBudget('founder', {})).toBe(1235);
+    expect(monthlyTurnBudget('free', {})).toBe(600);
+    // الإعدادات تسبق السقف المعلن.
+    expect(monthlyTurnBudget('pro', { KALMERON_MONTHLY_TURNS_PRO: '9' })).toBe(9);
+
     expect(councilTurnCost({})).toBe(3);
     expect(councilTurnCost({ KALMERON_COUNCIL_TURN_COST: '5' })).toBe(5);
     expect(councilEnabled({})).toBe(false);

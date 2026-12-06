@@ -40,9 +40,21 @@ function envNumber(env: Record<string, string | undefined>, name: string): numbe
 }
 
 /**
- * رصيد الأدوار الشهري لخطة. الإعدادات تسبق الافتراضي:
+ * سقف الأدوار الشهري المعلن للخطط المدفوعة، قرار صاحب المنتج:
+ * 246 للمبتدئ (199 ج.م)، 493 للمحترف (399 ج.م)، 1235 للمؤسس (999 ج.م).
+ * هذه أرقام سقف لا أسعار ولا أرصدة: أسعار الخطط وأرصدتها لم تُلمس.
+ * الخطة المجانية ليست في القرار، فتبقى مشتقة كما كانت (3000 ÷ 5 = 600).
+ */
+export const MONTHLY_TURN_DEFAULTS: Partial<Record<PlanId, number>> = {
+  starter: 246,
+  pro: 493,
+  founder: 1235,
+};
+
+/**
+ * رصيد الأدوار الشهري لخطة. الإعدادات تسبق كل شيء:
  * `KALMERON_MONTHLY_TURNS_FREE` / `_STARTER` / `_PRO` / `_FOUNDER`.
- * الافتراضي = رصيد الشهر بالأرصدة ÷ سعر الدور، فلا يتغيّر سلوك اليوم.
+ * ثم السقف المعلن أعلاه، ثم الاشتقاق من الأرصدة كما كان.
  */
 export function monthlyTurnBudget(
   planId: PlanId,
@@ -50,6 +62,8 @@ export function monthlyTurnBudget(
 ): number {
   const override = envNumber(env, `KALMERON_MONTHLY_TURNS_${planId.toUpperCase()}`);
   if (override !== null) return override;
+  const declared = MONTHLY_TURN_DEFAULTS[planId];
+  if (typeof declared === 'number') return declared;
   const creditsPerTurn =
     envNumber(env, 'KALMERON_CREDITS_PER_TURN') ?? DEFAULT_CREDITS_PER_TURN;
   const plan = PLANS[planId] ?? PLANS.free;
