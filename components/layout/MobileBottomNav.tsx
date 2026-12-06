@@ -67,7 +67,7 @@ export function MobileBottomNav({ onOpenMenu }: { onOpenMenu: () => void }) {
                       <span className="absolute -inset-1 rounded-2xl bg-indigo-500/20 blur-xl" />
                       <Icon className="w-5 h-5 text-white relative z-10" />
                     </div>
-                    <span className="block text-center text-[10px] mt-1.5 font-semibold text-white/55">
+                    <span className="block text-center text-[10px] mt-1.5 font-semibold text-white/75">
                       {it.label}
                     </span>
                   </div>
@@ -82,14 +82,14 @@ export function MobileBottomNav({ onOpenMenu }: { onOpenMenu: () => void }) {
                       <Icon
                         className={cn(
                           "w-[18px] h-[18px] transition-colors duration-200",
-                          active ? "text-brand-cyan" : "text-white/28"
+                          active ? "text-brand-cyan" : "text-white/65"
                         )}
                       />
                     </div>
                     <span
                       className={cn(
                         "text-[10px] font-semibold transition-colors duration-200",
-                        active ? "text-white/80" : "text-white/25"
+                        active ? "text-white" : "text-white/70"
                       )}
                     >
                       {it.label}

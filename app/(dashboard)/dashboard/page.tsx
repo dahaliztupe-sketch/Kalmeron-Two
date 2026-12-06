@@ -569,7 +569,7 @@ export default function DashboardPage() {
                       })()
                   }
                 />
-                <p className="text-[10px] text-text-secondary/60 mt-2">{t("consumptionFootnote")}</p>
+                <p className="text-[10px] text-text-secondary/85 mt-2">{t("consumptionFootnote")}</p>
                 </ErrorBoundary>
               </motion.div>
 
@@ -642,8 +642,8 @@ export default function DashboardPage() {
                     <Link key={href} href={href} className={`group relative overflow-hidden rounded-2xl border bg-gradient-to-br ${color} p-4 hover:scale-[1.02] transition-all`}>
                       <div className="text-2xl mb-2">{icon}</div>
                       <div className="text-xs font-bold text-white mb-0.5">{label}</div>
-                      <div className="text-[10px] text-white/40 leading-tight">{desc}</div>
-                      <div className="absolute top-2 left-2 text-[9px] text-white/30 border border-white/10 rounded-full px-1.5 py-0.5 font-medium">جديد</div>
+                      <div className="text-[10px] text-white/70 leading-tight">{desc}</div>
+                      <div className="absolute top-2 left-2 text-[9px] text-white/70 border border-white/10 rounded-full px-1.5 py-0.5 font-medium">جديد</div>
                     </Link>
                   ))}
                 </div>
