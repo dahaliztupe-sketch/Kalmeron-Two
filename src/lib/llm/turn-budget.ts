@@ -128,6 +128,11 @@ async function firestoreTurnStore(): Promise<TurnStore | null> {
 
 export interface TurnReservation {
   allowed: boolean;
+  /**
+   * true حين تعذّر العدّاد بعد محاولة إعادة: سُمح بالدور (فشل مفتوح) لكن الرقم
+   * لم يُزد. يُسجَّل سطراً منفصلاً قابلاً للعدّ بدل أن يمرّ صامتاً.
+   */
+  degraded?: boolean;
   /** عدد الأدوار المستخدمة قبل هذا الطلب. */
   used: number;
   limit: number;
@@ -164,8 +169,8 @@ export async function reserveTurns(opts: {
     return { allowed: true, used: 0, limit, remaining: limit, period: period.key, resetsAt: period.resetsAt, store: 'none' };
   }
 
-  try {
-    const used = await withDeadline(store.read(opts.userId, period.key), STORE_TIMEOUT_MS);
+  const attempt = async (s: TurnStore): Promise<TurnReservation> => {
+    const used = await withDeadline(s.read(opts.userId, period.key), STORE_TIMEOUT_MS);
     if (limit <= 0) {
       return { allowed: false, used, limit, remaining: 0, period: period.key, resetsAt: period.resetsAt, store: storeKind };
     }
@@ -180,7 +185,7 @@ export async function reserveTurns(opts: {
         store: storeKind,
       };
     }
-    await withDeadline(store.increment(opts.userId, period.key, turns), STORE_TIMEOUT_MS);
+    await withDeadline(s.increment(opts.userId, period.key, turns), STORE_TIMEOUT_MS);
     return {
       allowed: true,
       used,
@@ -190,8 +195,29 @@ export async function reserveTurns(opts: {
       resetsAt: period.resetsAt,
       store: storeKind,
     };
+  };
+
+  try {
+    return await attempt(store);
   } catch {
-    return { allowed: true, used: 0, limit, remaining: limit, period: period.key, resetsAt: period.resetsAt, store: 'none' };
+    // محاولة واحدة أخرى بمخزن جديد: بداية باردة تعذّر فيها الوصول إلى Firestore
+    // كانت تمنح دوراً بلا عدّ. الآن نعيد المحاولة قبل أن نستسلم.
+    try {
+      const retryStore = opts.store ?? (await firestoreTurnStore());
+      if (retryStore) return await attempt(retryStore);
+    } catch {
+      /* الاستسلام بعد المحاولتين */
+    }
+    return {
+      allowed: true,
+      used: 0,
+      limit,
+      remaining: limit,
+      period: period.key,
+      resetsAt: period.resetsAt,
+      store: 'none',
+      degraded: true,
+    };
   }
 }
 

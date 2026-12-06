@@ -16,10 +16,11 @@ vi.mock('@/src/lib/gemini', () => ({
 }));
 
 const generateText = vi.fn();
+const streamText = vi.fn();
 vi.mock('ai', () => ({
   generateText: (...a: unknown[]) => generateText(...a),
   generateObject: vi.fn(),
-  streamText: vi.fn(),
+  streamText: (...a: unknown[]) => streamText(...a),
 }));
 
 vi.mock('@/src/lib/observability/agent-instrumentation', () => ({
@@ -35,7 +36,7 @@ vi.mock('@/src/lib/compliance/pii-redactor', () => ({
   redactPII: (s: string) => ({ redacted: s, hits: [] }),
 }));
 
-const { safeGenerateText } = await import('@/src/lib/llm/gateway');
+const { safeGenerateText, safeStreamText } = await import('@/src/lib/llm/gateway');
 
 /**
  * Cost used to be characters/4. The provider returns real token counts, and
@@ -117,5 +118,58 @@ describe('llm_call line carries the provider tokens and the cost', () => {
     expect(line.costUsd).toBeUndefined();
     expect(line.inputTokens).toBeUndefined();
     expect(line.outputTokens).toBeUndefined();
+  });
+});
+
+/**
+ * التدفّق كان بلا سطر تكلفة، فمجموع الدور لم يكن مجموع سطوره. الآن يُكتب سطر
+ * واحد عند نهاية التدفّق من عدّ المزوّد، أو يقول صراحةً إن الرقم غير متاح.
+ */
+describe('the streamed answer writes its own llm_call line', () => {
+  beforeEach(() => {
+    info.mockClear();
+    streamText.mockReset();
+  });
+
+  const callStream = async () => {
+    await safeStreamText(
+      { model: { modelId: 'gemini-3.8-flash' }, system: 's', prompt: 'p' } as never,
+      { agent: 'general-chat:direct', userId: 'u1' },
+    );
+    // السطر يُكتب في microtask بعد أن يُحلّ وعد الرموز.
+    await new Promise((r) => setTimeout(r, 0));
+  };
+
+  it('writes the provider tokens and the cost when the stream reports usage', async () => {
+    streamText.mockReturnValueOnce({
+      usage: Promise.resolve({ inputTokens: 800, outputTokens: 400, totalTokens: 1200 }),
+    });
+    await callStream();
+
+    const line = info.mock.calls.find(
+      (c) => (c[0] as { msg?: string })?.msg === 'llm_call',
+    )?.[0] as Record<string, unknown>;
+    expect(line).toBeTruthy();
+    expect(line.kind).toBe('stream');
+    expect(line.inputTokens).toBe(800);
+    expect(line.outputTokens).toBe(400);
+    expect(line.totalTokens).toBe(1200);
+    expect(line.costSource).toBe('provider');
+    // 800/1e6 * 0.75 + 400/1e6 * 3.75
+    expect(line.costUsd).toBeCloseTo(0.0021, 6);
+  });
+
+  it('still writes the line when the stream cannot report usage, and names the missing option', async () => {
+    streamText.mockReturnValueOnce({});
+    await callStream();
+
+    const line = info.mock.calls.find(
+      (c) => (c[0] as { msg?: string })?.msg === 'llm_call',
+    )?.[0] as Record<string, unknown>;
+    expect(line).toBeTruthy();
+    expect(line.kind).toBe('stream');
+    expect(line.costSource).toBe('unavailable');
+    expect(line.costUsd).toBeUndefined();
+    expect(line.costUnavailableReason).toBe('stream_result_has_no_usage_promise');
   });
 });
