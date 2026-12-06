@@ -44,7 +44,7 @@ export async function financialModelingAction(input: {
 
     const { result } = await safeGenerateText(
       {
-        model: MODELS.PRO,
+        model: MODELS.FLASH,
         system: systemPrompt,
         prompt: `اطلب بناء نموذج: ${modelDescriptions[input.modelType]}
 أفق التوقع: ${input.horizon || 3} سنوات

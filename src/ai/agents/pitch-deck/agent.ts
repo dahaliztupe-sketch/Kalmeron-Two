@@ -31,7 +31,7 @@ export async function pitchDeckAction(input: {
     const systemPrompt = learnedAddon ? `${SYSTEM_PROMPT}\n\n${learnedAddon}` : SYSTEM_PROMPT;
 
     const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
-      model: MODELS.PRO,
+      model: MODELS.FLASH,
       system: systemPrompt,
       prompt: `اصنع عرض استثماري ${input.format === 'outline' ? 'مخططًا' : input.format === 'slide-by-slide' ? 'شريحة بشريحة' : 'شاملاً'} للشركة:
 ${JSON.stringify(input.business, null, 2)}

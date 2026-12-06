@@ -32,7 +32,7 @@ export async function productManagerAction(input: {
     };
 
     const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
-      model: MODELS.PRO,
+      model: MODELS.FLASH,
       system: systemPrompt,
       prompt: `${taskMap[input.task]}
 المنتج: ${input.productContext}

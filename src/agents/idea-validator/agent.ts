@@ -18,7 +18,7 @@ export async function validateIdea(ideaDesc: string): Promise<string> {
       : IDEA_VALIDATOR_SYSTEM_PROMPT;
 
     const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
-      model: MODELS.PRO,
+      model: MODELS.FLASH,
       system: systemWithContext,
       prompt: `تقييم الفكرة التالية بالكامل وفق الإطار المحدد:\n\n${ideaDesc}`,
     }), { agent: 'idea-validator', timeoutMs: 20_000 });

@@ -75,7 +75,7 @@ export async function cfoAgentAction(task: string, parameters: Record<string, un
         : CFO_SYSTEM_PROMPT;
 
       const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
-        model: MODELS.PRO,
+        model: MODELS.FLASH,
         system: systemPrompt,
         prompt: `النتيجة التقنية هي: ${JSON.stringify(result)}. قم بشرحها وإعطاء رؤية استراتيجية للمستخدم.`,
       }), { agent: 'cfo-agent', timeoutMs: 20_000 });
@@ -94,7 +94,7 @@ export async function cfoQueryAction(query: string, context?: string): Promise<s
       const learnedAddon = getCurrentLearnedSkillsAddon();
       const systemPrompt = learnedAddon ? `${CFO_SYSTEM_PROMPT}\n\n${learnedAddon}` : CFO_SYSTEM_PROMPT;
       const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
-        model: MODELS.PRO,
+        model: MODELS.FLASH,
         system: systemPrompt,
         prompt: context ? `السياق: ${context}\n\nالسؤال: ${query}` : query,
       }), { agent: 'cfo-agent', timeoutMs: 20_000 });

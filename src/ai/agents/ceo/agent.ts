@@ -51,7 +51,7 @@ ${EXECUTIVE_ROSTER}
 `;
 
       const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
-        model: MODELS.PRO,
+        model: MODELS.FLASH,
         system: systemPrompt + executiveContext,
         prompt: `${urgencyNote}
 السياق: ${input.context || 'غير محدد'}
