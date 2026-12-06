@@ -189,6 +189,21 @@ export function isExplicitSelfStatement(message: string): boolean {
   return EXPLICIT.test(text);
 }
 
+/**
+ * شكل الحقول التي يجوز استخراجها من كلام المستخدم عن نفسه.
+ */
+const ExtractSchema = z.object({
+  industry: z.string().optional(),
+  stage: z.enum(['idea', 'mvp', 'launched', 'growth', 'scale', 'unknown']).optional(),
+  location: z.string().optional(),
+  teamSize: z.number().int().optional(),
+  monthlyRevenueEgp: z.number().optional(),
+  goals: z.array(z.string()).max(3).default([]),
+  painPoints: z.array(z.string()).max(3).default([]),
+  preferences: z.array(z.string()).max(3).default([]),
+  notes: z.array(z.string()).max(3).default([]),
+});
+
 export async function extractProfilePatchLLM(message: string): Promise<Partial<FounderProfile> | null> {
   // Heuristic skip: if the message has no first-person personal statements,
   // skip the LLM call to save tokens.
