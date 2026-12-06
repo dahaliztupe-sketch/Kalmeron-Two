@@ -71,6 +71,14 @@ export const maxDuration = 60;
 const SERVER_DEADLINE_MS = 50_000;
 
 export async function POST(req: NextRequest) {
+  // Per-request timing. One summary line at the end of every request, so any
+  // claim about how fast chat is can point at a number in the runtime log
+  // instead of an inference from the outside.
+  const t0 = Date.now();
+  const timing: Record<string, number> = {};
+  const mark = (name: string) => {
+    if (timing[name] === undefined) timing[name] = Date.now() - t0;
+  };
   const requestId = req.headers.get('X-Request-ID') || crypto.randomUUID();
   const log = createRequestLogger(requestId);
 
@@ -119,6 +127,8 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  mark('auth');
+
   // Rate-limit AFTER auth — keyed by IP for both guests and authenticated
   // users (the per-user agent limiter below adds a second tier).
   const rl = rateLimit(req, { limit: 20, windowMs: 60_000 });
@@ -128,6 +138,8 @@ export async function POST(req: NextRequest) {
   if (!userScopedRl.allowed) {
     return rateLimitResponse();
   }
+
+  mark('rate_limit');
 
   // Settled exactly once per request: kept on success, refunded on any other
   // ending. Declared here because the stream closure below is what settles it.
@@ -168,6 +180,8 @@ export async function POST(req: NextRequest) {
       }
     });
   }
+
+  mark('credits');
 
   const lastMessage = messages?.[messages.length - 1];
   const rawContent = lastMessage?.content || '';
@@ -212,12 +226,16 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  mark('context');
+
   // P0-3: قَيِّد لحظة "أوّل رسالة" لِقياس TTFV-cold (signup → first_message).
   if (userId !== 'guest-system') {
     void markTtfvStage({ userId, stage: 'first_message' }).catch((e) => {
       log.warn({ msg: 'ttfv_first_message_failed', err: (e as Error)?.message });
     });
   }
+
+  mark('stream_open');
 
   const encoder = new TextEncoder();
 
@@ -270,6 +288,7 @@ export async function POST(req: NextRequest) {
 
       // مرحلة افتتاحية فورية
       send('phase', { id: 'router', label: PHASE_MAP.router });
+      mark('first_phase');
 
       // استخرج الرسالة الأخيرة كمهمّة لسياق التعلّم الذاتيّ
       const learningTask = (messages[messages.length - 1]?.content as string) || '';
@@ -328,6 +347,7 @@ export async function POST(req: NextRequest) {
                   : '';
             if (piece) {
               const wasFirst = finalText.length === 0;
+              if (wasFirst) mark('first_delta');
               finalText += piece;
               send('delta', { text: piece });
               // P0-3: أول chunk فعلي للمستخدم = "first_value" (TTFV-warm).
@@ -381,6 +401,8 @@ export async function POST(req: NextRequest) {
           });
         }
 
+        mark('graph_end');
+
         // أرسل اقتراحات متابعة (best-effort، لا تُفشل الرد إذا فشلت)
         try {
           if (finalText && finalText.length > 30) {
@@ -408,6 +430,7 @@ export async function POST(req: NextRequest) {
           });
         }
         send('done', { intent: finalIntent, length: finalText.length, citations: citations.length });
+        mark('done');
         settleKeep();
       } catch (error: unknown) {
         const details = toErrorDetails(error);
@@ -429,6 +452,15 @@ export async function POST(req: NextRequest) {
         // The model failed, so the attempt is free.
         await settleRefund('stream_error');
       } finally {
+        mark('end');
+        log.info({
+          msg: 'chat_timing',
+          marks: timing,
+          totalMs: Date.now() - t0,
+          charged: userId !== 'guest-system',
+          kept: settlement.isSettled(),
+          terminal: sentTerminal,
+        });
         clearTimeout(deadlineTimer);
         // Last line of defence: if this request never reached a terminal event,
         // say so and give the credits back instead of closing silently.

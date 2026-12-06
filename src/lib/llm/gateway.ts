@@ -22,6 +22,7 @@ import {
   type LanguageModel,
   type ModelMessage,
 } from 'ai';
+import { logger } from '@/src/lib/logger';
 import type { z } from 'zod';
 import { sanitizeInput, validatePromptIntegrity } from '@/src/lib/security/prompt-guard';
 import { redactPII } from '@/src/lib/compliance/pii-redactor';
@@ -334,6 +335,7 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
   let currentArgs = applyPromptOverride(args, promptToSend);
   let result: GenerateTextResult<TOOLS, never, never> | undefined;
   let lastErr: unknown;
+  let attemptsUsed = 0;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       result = await instrumentAgent<GenerateTextResult<TOOLS, never, never>>(
@@ -345,6 +347,7 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
         ) as unknown as Promise<GenerateTextResult<TOOLS, never, never>>,
         { model: modelId, input: { hash: promptHash }, toolsUsed: [] },
       );
+      attemptsUsed = attempt + 1;
       break;
     } catch (err) {
       lastErr = err;
@@ -357,6 +360,16 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
   }
   if (!result) throw lastErr;
   const durationMs = Date.now() - t0;
+  logger.info({
+    msg: 'llm_call',
+    kind: 'text',
+    agent: ctx.agent,
+    model: modelId,
+    durationMs,
+    attempts: attemptsUsed,
+    outputLength: typeof result.text === 'string' ? result.text.length : 0,
+    userId,
+  });
 
   const outLen = typeof result.text === 'string' ? result.text.length : 0;
   const cost = approxCostUsd(modelId, rawPrompt.length, outLen);
@@ -432,6 +445,7 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
   let currentArgs = applyPromptOverride(args, promptToSend);
   let result: GenerateObjectResult<z.infer<SCHEMA>> | undefined;
   let lastErr: unknown;
+  let attemptsUsed = 0;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       // Cast to `Parameters<typeof generateObject>[0]` (non-generic) to bypass
@@ -440,6 +454,7 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
       result = (await generateObject(
         withDefaultTimeout(currentArgs, ctx) as Parameters<typeof generateObject>[0],
       )) as unknown as GenerateObjectResult<z.infer<SCHEMA>>;
+      attemptsUsed = attempt + 1;
       break;
     } catch (err) {
       lastErr = err;
@@ -452,6 +467,15 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
   }
   if (!result) throw lastErr;
   const durationMs = Date.now() - t0;
+  logger.info({
+    msg: 'llm_call',
+    kind: 'object',
+    agent: ctx.agent,
+    model: modelId,
+    durationMs,
+    attempts: attemptsUsed,
+    userId,
+  });
 
   const outLen = JSON.stringify(result.object ?? {}).length;
   const cost = approxCostUsd(modelId, rawPrompt.length, outLen);
