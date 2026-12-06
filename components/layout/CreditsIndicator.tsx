@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Coins } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/src/lib/utils";
+import { creditView, formatCredits, formatCreditPair } from "@/src/lib/billing/wallet-credits";
 
 type CreditsResp = {
   plan: string;
@@ -55,15 +56,17 @@ export function CreditsIndicator() {
 
   if (!user) return null;
 
-  const unlimited = !!data?.unlimited;
-  const total = data?.total ?? null;
-  const low = !unlimited && total !== null && total < 50;
+  // الرقم المعروض هو الرصيد اليومي المتبقي نفسه الذي تعرضه شاشة الاستخدام،
+  // لا مجموع (يومي + شهري) كان يجعل كل سطح يقول رقماً مختلفاً.
+  const view = creditView(data);
+  const unlimited = view.unlimited;
+  const low = !unlimited && data !== null && view.remainingToday < 50;
   const planName = data?.planName || "—";
 
   return (
     <Link
       href="/pricing"
-      title={`خطتك: ${planName}`}
+      title={`خطتك: ${planName} — الرصيد اليومي: ${formatCreditPair(view.usedToday, view.limitToday)} رسالة`}
       className={cn(
         "hidden sm:flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold transition-all",
         low
@@ -73,7 +76,7 @@ export function CreditsIndicator() {
     >
       <Coins className="h-3.5 w-3.5" />
       <span className="tabular-nums">
-        {unlimited ? "∞" : loading && total === null ? "—" : total ?? "—"}
+        {unlimited ? "∞" : loading && data === null ? "—" : formatCredits(view.remainingToday)}
       </span>
       <span className="text-[10px] font-semibold uppercase tracking-widest opacity-70">
         {planName}
