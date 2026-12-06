@@ -328,6 +328,10 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     return () => unsubscribe();
+    // الاشتراك يُوصَّل مرة واحدة عمداً: fetchOrCreateDBUser تُعاد صناعتها كل
+    // render لكنها لا تقرأ إلا setters و refs مستقرة، وإضافتها للاعتماديات
+    // تعيد توصيل مستمع المصادقة عند كل تغيير حالة.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const signInWithGoogle = async (remember: boolean = true) => {
