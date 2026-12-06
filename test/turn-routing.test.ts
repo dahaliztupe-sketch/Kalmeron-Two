@@ -61,9 +61,9 @@ describe('classifyTurnRoute', () => {
   });
 
   it('reads the override from the environment, defaulting to auto', () => {
-    expect(routingOverrideFromEnv({} as NodeJS.ProcessEnv)).toBe('auto');
-    expect(routingOverrideFromEnv({ KALMERON_ROUTING: 'council' } as NodeJS.ProcessEnv)).toBe('council');
-    expect(routingOverrideFromEnv({ KALMERON_ROUTING: 'DIRECT' } as NodeJS.ProcessEnv)).toBe('direct');
-    expect(routingOverrideFromEnv({ KALMERON_ROUTING: 'nonsense' } as NodeJS.ProcessEnv)).toBe('auto');
+    expect(routingOverrideFromEnv({} as unknown as NodeJS.ProcessEnv)).toBe('auto');
+    expect(routingOverrideFromEnv({ KALMERON_ROUTING: 'council' } as unknown as NodeJS.ProcessEnv)).toBe('council');
+    expect(routingOverrideFromEnv({ KALMERON_ROUTING: 'DIRECT' } as unknown as NodeJS.ProcessEnv)).toBe('direct');
+    expect(routingOverrideFromEnv({ KALMERON_ROUTING: 'nonsense' } as unknown as NodeJS.ProcessEnv)).toBe('auto');
   });
 });
