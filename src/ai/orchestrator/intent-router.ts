@@ -147,10 +147,9 @@ export function decideIntent(input: {
   let chosen = top;
   let reason: string;
 
-  if (tied.length > 1) {
-    chosen = [...tied].sort((a, b) => priorityOf(a.intent) - priorityOf(b.intent))[0];
-    reason = `ambiguous: ${tied.map((c) => `${c.intent}=${c.confidence.toFixed(2)}`).join(' vs ')} within ${AMBIGUITY_MARGIN}; priority rule picks the more specific ${chosen.intent}`;
-  } else if (top.confidence < MIN_CONFIDENCE) {
+  // أرضية الثقة أولاً: إذا كان أفضل مرشّح ضعيفاً في الأصل فالتقارب بين ضعيفين
+  // لا يعنينا — الافتراضي هو الدردشة العامة، لا اختيار الأكثر تخصصاً.
+  if (top.confidence < MIN_CONFIDENCE) {
     return {
       intent: 'GENERAL_CHAT',
       node: nodeForIntent('GENERAL_CHAT'),
@@ -158,6 +157,9 @@ export function decideIntent(input: {
       reason: `low confidence: best candidate ${top.intent}=${top.confidence.toFixed(2)} below ${MIN_CONFIDENCE}; defaulted to GENERAL_CHAT`,
       candidates: valid,
     };
+  } else if (tied.length > 1) {
+    chosen = [...tied].sort((a, b) => priorityOf(a.intent) - priorityOf(b.intent))[0];
+    reason = `ambiguous: ${tied.map((c) => `${c.intent}=${c.confidence.toFixed(2)}`).join(' vs ')} within ${AMBIGUITY_MARGIN}; priority rule picks the more specific ${chosen.intent}`;
   } else {
     reason = `clear winner: ${top.intent}=${top.confidence.toFixed(2)}${runnerUp ? `, next ${runnerUp.intent}=${runnerUp.confidence.toFixed(2)}` : ''}`;
   }
