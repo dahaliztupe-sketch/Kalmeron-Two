@@ -67,7 +67,9 @@ describe('fallback attempt count', () => {
       ),
     ).rejects.toThrow();
 
-    expect(generateText).toHaveBeenCalledTimes(1);
+    // محاولة أساسية واحدة، ثم محاولة أخيرة واحدة بعد انتظار قصير لأن الرفض
+    // (429) قد يزول. لا fallback لنموذج lite، فلا محاولة ثالثة.
+    expect(generateText).toHaveBeenCalledTimes(2);
   });
 
   it('takes exactly one fallback from the pro model', async () => {

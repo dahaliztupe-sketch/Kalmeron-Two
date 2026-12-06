@@ -28,6 +28,9 @@ import { readUsage, type TokenUsage } from '@/src/lib/llm/pricing';
 import { costFieldsFor } from '@/src/lib/llm/cost-line';
 import { recordTurnCostLine } from '@/src/lib/llm/turn-cost';
 import { isProModelId, proDailyAllowance, reserveModelCall } from '@/src/lib/llm/quota-ledger';
+import { withRefusalRetry } from '@/src/lib/llm/refusal-retry';
+import { providerRefusal } from '@/src/lib/llm/provider-refusal';
+import { ProjectCapacityError, takeProjectRequest } from '@/src/lib/llm/project-budget';
 import type { z } from 'zod';
 import { sanitizeInput, validatePromptIntegrity } from '@/src/lib/security/prompt-guard';
 import { redactPII } from '@/src/lib/compliance/pii-redactor';
@@ -427,6 +430,11 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
   const t0 = Date.now();
   let modelId = extractModelId(args.model);
   let currentArgs = applyPromptOverride(args, promptToSend);
+  // سقف المشروع اليومي: قبل حصة المستخدم، لأن السقف اليومي للمزوّد مشترك.
+  const projectBudget = await takeProjectRequest();
+  if (!projectBudget.allowed) {
+    throw new ProjectCapacityError(projectBudget.resetsAt, projectBudget.used, projectBudget.cap);
+  }
   // حجز مسبق للنداء على النموذج المكلف: مستخدم واحد لا يستهلك يوم الجميع.
   const reservation = await reserveModelCall({ userId, modelId, lighterModelId: MODEL_IDS.FLASH });
   if (reservation.downgraded) {
@@ -447,6 +455,8 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
   let result: GenerateTextResult<TOOLS, never, never> | undefined;
   let lastErr: unknown;
   let attemptsUsed = 0;
+  // يُسجَّل الفشل مرة واحدة فقط: إما في catch وإما بعد الحلقة، لا الاثنان.
+  let failureLogged = false;
   for (let attempt = 0; attempt < 2; attempt++) {
     const attemptTimeout = attemptBudgetMs({
       budgetMs: ctx.budgetMs,
@@ -499,15 +509,50 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
           budgetMs: ctx.budgetMs,
           err,
         });
-        throw err;
+        failureLogged = true;
+        // لا fallback متاح: لا نرمي فوراً، لأن رفض المزوّد يستحق محاولة أخيرة
+        // واحدة بعد انتظار قصير (انظر ما بعد الحلقة). غير الرفض يُرمى كما هو.
+        break;
       }
       // fallback model selected — continuing
       currentArgs = { ...currentArgs, model: fb.model } as typeof args;
       modelId = fb.modelId;
     }
   }
+  // بعد استنفاد السلسلة (الأساسي ثم fallback واحد) يبقى رفض المزوّد وحده:
+  // محاولة أخيرة واحدة بعد انتظار قصير، لأن الرفض على نداء واحد قد يزول.
+  // أي خطأ آخر لا يُعاد، حتى لا يُخفى عيب حقيقي وراء التكرار.
+  if (!result && lastErr && providerRefusal(lastErr)) {
+    const retryTimeout = attemptBudgetMs({
+      budgetMs: ctx.budgetMs,
+      startedAt: t0,
+      now: Date.now(),
+      perAttemptMs: ctx.timeoutMs,
+    });
+    if (retryTimeout !== null) {
+      try {
+        result = await raceWithCeiling(
+          withRefusalRetry(
+            () =>
+              generateText(
+                withDefaultTimeout(currentArgs, { ...ctx, timeoutMs: retryTimeout }) as Parameters<
+                  typeof generateText
+                >[0],
+              ) as unknown as Promise<GenerateTextResult<TOOLS, never, never>>,
+            { retries: 0 },
+          ),
+          retryTimeout,
+          `${ctx.agent}:generateText:refusal-retry`,
+        );
+        attemptsUsed += 1;
+      } catch (retryErr) {
+        lastErr = retryErr;
+      }
+    }
+  }
+
   if (!result) {
-    logger.warn({
+    if (!failureLogged) logger.warn({
       msg: 'llm_call_failed',
       kind: 'text',
       agent: ctx.agent,
@@ -609,6 +654,11 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
   const t0 = Date.now();
   let modelId = extractModelId(args.model);
   let currentArgs = applyPromptOverride(args, promptToSend);
+  // نفس سقف المشروع اليومي: توليد الكائنات نداء نموذج أيضاً.
+  const projectBudgetObject = await takeProjectRequest();
+  if (!projectBudgetObject.allowed) {
+    throw new ProjectCapacityError(projectBudgetObject.resetsAt, projectBudgetObject.used, projectBudgetObject.cap);
+  }
   const reservation = await reserveModelCall({ userId, modelId, lighterModelId: MODEL_IDS.FLASH });
   if (reservation.downgraded) {
     const requested = modelId;
