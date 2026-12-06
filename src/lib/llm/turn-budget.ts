@@ -100,7 +100,12 @@ export const memoryTurnStore: TurnStore = {
   },
 };
 
-/** سقف زمني للمخزن: العدّاد لا يبطئ الدور ولا يعلّقه. */
+/**
+ * سقف زمني للمخزن. المحاولة الأولى أطول: بداية باردة تعني تهيئة Firebase
+ * وفتح قناة gRPC، وهذا يتجاوز 400ms بسهولة، فكان العدّاد يسقط إلى الفشل
+ * المفتوح في أول دور بعد كل نشر. المحاولة الثانية قصيرة لأن الاتصال صار دافئاً.
+ */
+const STORE_COLD_TIMEOUT_MS = 1500;
 const STORE_TIMEOUT_MS = 400;
 
 function withDeadline<T>(p: Promise<T>, ms: number): Promise<T> {
@@ -154,6 +159,8 @@ export interface TurnReservation {
   period: string;
   resetsAt: string;
   store: 'firestore' | 'memory' | 'none';
+  /** سبب تعذّر العدّاد، للتشخيص في السطر المسجّل. */
+  degradedCause?: string;
 }
 
 /**
@@ -183,8 +190,8 @@ export async function reserveTurns(opts: {
     return { allowed: true, used: 0, limit, remaining: limit, period: period.key, resetsAt: period.resetsAt, store: 'none' };
   }
 
-  const attempt = async (s: TurnStore): Promise<TurnReservation> => {
-    const used = await withDeadline(s.read(opts.userId, period.key), STORE_TIMEOUT_MS);
+  const attempt = async (s: TurnStore, timeoutMs: number): Promise<TurnReservation> => {
+    const used = await withDeadline(s.read(opts.userId, period.key), timeoutMs);
     if (limit <= 0) {
       return { allowed: false, used, limit, remaining: 0, period: period.key, resetsAt: period.resetsAt, store: storeKind };
     }
@@ -199,7 +206,7 @@ export async function reserveTurns(opts: {
         store: storeKind,
       };
     }
-    await withDeadline(s.increment(opts.userId, period.key, turns), STORE_TIMEOUT_MS);
+    await withDeadline(s.increment(opts.userId, period.key, turns), timeoutMs);
     return {
       allowed: true,
       used,
@@ -211,28 +218,30 @@ export async function reserveTurns(opts: {
     };
   };
 
+  let cause = 'unknown';
   try {
-    return await attempt(store);
-  } catch {
-    // محاولة واحدة أخرى بمخزن جديد: بداية باردة تعذّر فيها الوصول إلى Firestore
-    // كانت تمنح دوراً بلا عدّ. الآن نعيد المحاولة قبل أن نستسلم.
-    try {
-      const retryStore = opts.store ?? (await firestoreTurnStore());
-      if (retryStore) return await attempt(retryStore);
-    } catch {
-      /* الاستسلام بعد المحاولتين */
-    }
-    return {
-      allowed: true,
-      used: 0,
-      limit,
-      remaining: limit,
-      period: period.key,
-      resetsAt: period.resetsAt,
-      store: 'none',
-      degraded: true,
-    };
+    return await attempt(store, STORE_COLD_TIMEOUT_MS);
+  } catch (e) {
+    cause = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
   }
+  // محاولة واحدة أخرى بمخزن جديد، بمهلة قصيرة لأن الاتصال صار دافئاً.
+  try {
+    const retryStore = opts.store ?? (await firestoreTurnStore());
+    if (retryStore) return await attempt(retryStore, STORE_TIMEOUT_MS);
+  } catch (e) {
+    cause = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+  }
+  return {
+    allowed: true,
+    used: 0,
+    limit,
+    remaining: limit,
+    period: period.key,
+    resetsAt: period.resetsAt,
+    store: 'none',
+    degraded: true,
+    degradedCause: cause,
+  };
 }
 
 /** الرصيد المتبقي بلا حجز — للعرض في الواجهة. */
@@ -242,18 +251,33 @@ export async function readTurnBalance(opts: {
   limit?: number;
   store?: TurnStore;
   now?: Date;
-}): Promise<{ used: number; limit: number; remaining: number; period: string; resetsAt: string }> {
+}): Promise<{
+  used: number;
+  limit: number;
+  remaining: number;
+  period: string;
+  resetsAt: string;
+  /** false حين تعذّر العدّاد: الرقم المعروض ليس الرصيد الحقيقي. */
+  available: boolean;
+}> {
   const period = turnPeriod(opts.now ?? new Date());
   const limit = opts.limit ?? monthlyTurnBudget(opts.planId ?? 'free');
   const store = opts.store ?? (await firestoreTurnStore());
   if (!store) {
-    return { used: 0, limit, remaining: limit, period: period.key, resetsAt: period.resetsAt };
+    return { used: 0, limit, remaining: limit, period: period.key, resetsAt: period.resetsAt, available: false };
   }
   try {
-    const used = await withDeadline(store.read(opts.userId, period.key), STORE_TIMEOUT_MS);
-    return { used, limit, remaining: Math.max(0, limit - used), period: period.key, resetsAt: period.resetsAt };
+    const used = await withDeadline(store.read(opts.userId, period.key), STORE_COLD_TIMEOUT_MS);
+    return {
+      used,
+      limit,
+      remaining: Math.max(0, limit - used),
+      period: period.key,
+      resetsAt: period.resetsAt,
+      available: true,
+    };
   } catch {
-    return { used: 0, limit, remaining: limit, period: period.key, resetsAt: period.resetsAt };
+    return { used: 0, limit, remaining: limit, period: period.key, resetsAt: period.resetsAt, available: false };
   }
 }
 
