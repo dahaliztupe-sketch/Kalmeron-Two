@@ -1,3 +1,4 @@
+import { AgentFailureError, classifyCouncilOutcome } from '@/src/ai/panel/outcome';
 import { StateGraph, Annotation, MemorySaver, END } from '@langchain/langgraph';
 import { BaseMessage, HumanMessage, AIMessage } from '@langchain/core/messages';
 import { MODELS } from '@/src/lib/gemini';
@@ -60,6 +61,8 @@ async function withCouncil(opts: {
   userId?: string;
   draft?: string;
   fallback: string;
+  /** true فقط عندما يكون fallback جواباً حقيقياً جاهزاً، لا اعتذاراً */
+  fallbackIsAnswer?: boolean;
 }): Promise<string> {
   // Phase C8 — inject founder-profile context into the agent role so the
   // council "remembers" prior sessions. Costs ~50-150 tokens but unlocks
@@ -90,11 +93,18 @@ async function withCouncil(opts: {
     userId: opts.userId,
     draft: opts.draft,
   });
-  if (!result) {
-     
-    // council failed — using fallback draft
-    return opts.draft || markdown || opts.fallback;
-  }
+  // العقد المالي: نص الاعتذار ليس جواباً. إن لم يوجد جواب حقيقي نرمي خطأ
+  // ليصل الدور إلى حدث `error` مع استرداد، لا إلى `done` مع خصم.
+  const outcome = classifyCouncilOutcome({
+    hasResult: Boolean(result),
+    markdown,
+    draft: opts.draft,
+    fallback: opts.fallback,
+    fallbackIsAnswer: opts.fallbackIsAnswer,
+    error,
+  });
+  if (outcome.kind === 'failure') throw new AgentFailureError(opts.agentName, outcome.reason);
+  if (outcome.source !== 'council') return outcome.text;
 
   // Phase B6 — Reflexion: opt-in single-pass refinement when judge says so.
   if (REFLEXION_ENABLED) {
@@ -405,6 +415,7 @@ ${analysis.keyTakeaways}`;
       userId: state.userId,
       draft: formatted,
       fallback: formatted,
+      fallbackIsAnswer: true,
     });
     return { messages: [new AIMessage(text)] };
   } catch (e) {
@@ -441,6 +452,7 @@ ${o['description']}
       userId: state.userId,
       draft: formatted,
       fallback: formatted,
+      fallbackIsAnswer: true,
     });
     return { messages: [new AIMessage(text)] };
   } catch (e) {
@@ -589,6 +601,7 @@ async function ceoAgentNode(state: typeof SupervisorState.State) {
       userId: state.userId,
       draft: formatted,
       fallback: formatted,
+      fallbackIsAnswer: true,
     });
     return { messages: [new AIMessage(text)] };
   } catch (e) {
