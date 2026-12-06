@@ -17,6 +17,8 @@ interface TurnBalance {
   period: string;
   resetsAt: string;
   plan?: string;
+  /** false حين تعذّر العدّاد: الرقم المعروض ليس الرصيد الحقيقي. */
+  available?: boolean;
 }
 
 export function TurnCounter() {
@@ -61,6 +63,15 @@ export function TurnCounter() {
   }, [load]);
 
   if (!balance || balance.limit <= 0) return null;
+
+  // العدّاد تعذّر: لا نعرض رصيداً كاملاً كأنه الحقيقة.
+  if (balance.available === false) {
+    return (
+      <p dir="rtl" className="px-1 text-[11px] text-muted-foreground">
+        تعذّر قراءة رصيد الأسئلة الآن · سيظهر عند تحديث الصفحة
+      </p>
+    );
+  }
 
   const resets = balance.resetsAt.slice(0, 10);
   const low = balance.remaining <= Math.max(1, Math.floor(balance.limit * 0.1));
