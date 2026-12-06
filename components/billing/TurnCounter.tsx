@@ -42,13 +42,19 @@ export function TurnCounter() {
   }, [user]);
 
   useEffect(() => {
-    void load();
-    const timer = setInterval(() => void load(), 60_000);
+    // القراءة الأولى بعد أول إطار، لا داخل جسم الأثر: تحديث الحالة من داخل
+    // الأثر مباشرةً يسبب إعادة رسم متسلسلة (قاعدة react-hooks).
+    const tick = () => {
+      void load();
+    };
+    const kickoff = setTimeout(tick, 0);
+    const timer = setInterval(tick, 60_000);
     const onVisible = () => {
-      if (document.visibilityState === "visible") void load();
+      if (document.visibilityState === "visible") tick();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
+      clearTimeout(kickoff);
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
