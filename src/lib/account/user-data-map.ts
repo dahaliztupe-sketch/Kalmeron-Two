@@ -30,6 +30,8 @@ export const USER_FIELD_COLLECTIONS = [
   'whatsapp_conversations',
   // Per-user counters, queued actions, support messages and behavioural events.
   'usage_daily',
+  // سطر تكلفة لكل دور: المجموع وعدد سطور النداء ومزيج النماذج والناتج.
+  'turn_costs',
   'action_requests',
   'support_tickets',
   'analytics_events',

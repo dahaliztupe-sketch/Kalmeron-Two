@@ -19,6 +19,7 @@ import { toErrorDetails } from '@/src/lib/errors/to-message';
 import { runWithLearningContext } from '@/src/lib/learning/context';
 import { createSettlement, type Settlement } from '@/src/lib/billing/settlement';
 import { isTerminalEvent } from '@/src/lib/chat/stream-outcome';
+import { startTurnCost, settleTurnCost } from '@/src/lib/llm/turn-cost';
 import { providerRefusal } from '@/src/lib/llm/provider-refusal';
 import { resolvePlanId } from '@/src/lib/billing/authoritative-plan';
 import {
@@ -190,14 +191,29 @@ export async function POST(req: NextRequest) {
     const refunded = await settlement.refund(reason);
     // لا جواب = لا دور. الإرجاع هنا يمنع أن يُحسب على المستخدم سؤال لم يُجب.
     await releaseReservedTurns(reason);
+    // تكلفة الدور تُكتب عند التسوية، مرة واحدة، في وثيقة تبقى بعد انتهاء الطلب.
+    // الناتج يُقرأ من التسوية نفسها لا يُفترض: الزائر لا يُخصم منه شيء، فدوره
+    // ليس "مُرجَعاً"، وإن فشلت كتابة الإرجاع يبقى 'open' لتُقرأ وتُسوّى بيد.
+    const outcome = settlement.outcome();
+    await settleTurnCost(requestId, {
+      outcome,
+      ...(outcome === 'kept' ? {} : { refundReason: reason }),
+    });
     return refunded;
   };
-  const settleKeep = () => settlement.keep();
+  const settleKeep = () => {
+    settlement.keep();
+    void settleTurnCost(requestId, { outcome: 'kept' });
+  };
+
+  // معرّف الخطة يُقرأ مرة واحدة ويُكتب في سجل تكلفة الدور عند التسوية.
+  let turnPlanId = 'guest';
 
   // رصيد الأسئلة الشهري: يُحجز قبل الإرسال لا بعده. النفاد ليس خطأ في الخادم —
   // الدور لم يبدأ، فلا شيء يضيع ولا خصم، والرسالة تقول ذلك وتقول متى يتجدّد.
   if (userId !== 'guest-system') {
     const plan = await resolvePlanId(userId);
+    turnPlanId = plan.planId;
     const turns = councilEnabled() ? councilTurnCost() : 1;
     const reservation = await reserveTurns({ userId, turns, planId: plan.planId });
     log.info({
@@ -282,6 +298,16 @@ export async function POST(req: NextRequest) {
   }
 
   mark('credits');
+
+  // سجل تكلفة الدور: يُفتح قبل أول نداء نموذج، ويُغلق عند التسوية بوثيقة واحدة
+  // فيها المجموع وعدد السطور ومزيج النماذج والناتج. سطور `llm_call` تبقى
+  // للتشخيص، ولا تُقرأ كحساب.
+  startTurnCost({
+    turnId: requestId,
+    userId,
+    planId: turnPlanId,
+    mode: councilEnabled() ? 'specialist' : 'plain',
+  });
 
   const lastMessage = messages?.[messages.length - 1];
   const rawContent = lastMessage?.content || '';
@@ -626,6 +652,8 @@ export async function POST(req: NextRequest) {
           });
           await settleRefund('no_done');
         }
+        // شبكة أخيرة: كل دور ينتهي بوثيقة، حتى لو لم تُستدعَ التسوية أعلاه.
+        await settleTurnCost(requestId, { outcome: settlement.outcome() });
         controller.close();
       }
     },

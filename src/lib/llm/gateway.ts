@@ -26,6 +26,7 @@ import {
 import { logger } from '@/src/lib/logger';
 import { readUsage, type TokenUsage } from '@/src/lib/llm/pricing';
 import { costFieldsFor } from '@/src/lib/llm/cost-line';
+import { recordTurnCostLine } from '@/src/lib/llm/turn-cost';
 import { isProModelId, proDailyAllowance, reserveModelCall } from '@/src/lib/llm/quota-ledger';
 import type { z } from 'zod';
 import { sanitizeInput, validatePromptIntegrity } from '@/src/lib/security/prompt-guard';
@@ -535,6 +536,7 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
     ...cost,
     userId,
   });
+  recordTurnCostLine({ agent: ctx.agent, userId, model: modelId, ...cost });
 
   const chargedUsd = cost.costUsd ?? 0;
   COST_BY_USER.set(userId, (COST_BY_USER.get(userId) || 0) + chargedUsd);
@@ -709,6 +711,7 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
     ...cost,
     userId,
   });
+  recordTurnCostLine({ agent: ctx.agent, userId, model: modelId, ...cost });
 
   const chargedUsd = cost.costUsd ?? 0;
   COST_BY_USER.set(userId, (COST_BY_USER.get(userId) || 0) + chargedUsd);
@@ -778,6 +781,7 @@ export async function safeStreamText<TOOLS extends ToolSet = ToolSet>(
       ...cost,
       userId,
     });
+    recordTurnCostLine({ agent: ctx.agent, userId, model: modelId, ...cost });
     const chargedUsd = cost.costUsd ?? 0;
     COST_BY_USER.set(userId, (COST_BY_USER.get(userId) || 0) + chargedUsd);
     COST_BY_AGENT.set(ctx.agent, (COST_BY_AGENT.get(ctx.agent) || 0) + chargedUsd);
@@ -799,6 +803,8 @@ export async function safeStreamText<TOOLS extends ToolSet = ToolSet>(
           costUnavailableReason: 'stream_usage_rejected',
           userId,
         });
+        // سطر بلا رموز من المزوّد: يُعدّ على الدور كسطر غير مسعّر، لا يُقدَّر.
+        recordTurnCostLine({ agent: ctx.agent, userId, model: modelId, costSource: 'unavailable' });
       },
     );
   } else {
@@ -814,6 +820,7 @@ export async function safeStreamText<TOOLS extends ToolSet = ToolSet>(
       costUnavailableReason: 'stream_result_has_no_usage_promise',
       userId,
     });
+    recordTurnCostLine({ agent: ctx.agent, userId, model: modelId, costSource: 'unavailable' });
   }
 
   return result;

@@ -11,6 +11,7 @@ import { logger } from '@/src/lib/logger';
 import { raceWithCeiling } from './attempt-budget';
 import { readUsage } from './pricing';
 import { costFieldsFor } from './cost-line';
+import { recordTurnCostLine } from './turn-cost';
 
 /** مهلة افتراضية داخل مهلة مسار المحادثة (50 ثانية). */
 export const DEFAULT_GUARDED_TIMEOUT_MS = 20_000;
@@ -54,6 +55,14 @@ export async function withModelCeiling<T>(
       ...cost,
       userId: opts.userId || 'guest',
       guarded: true,
+    });
+    // نفس السطر يُسجَّل على الدور: مجموع تكلفة الدور يُقرأ من وثيقة واحدة لا
+    // من سجل التشغيل.
+    recordTurnCostLine({
+      agent: opts.agent,
+      userId: opts.userId,
+      model: modelId || 'unspecified',
+      ...cost,
     });
     return result;
   } catch (err) {
