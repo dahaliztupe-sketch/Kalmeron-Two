@@ -63,6 +63,8 @@ async function withCouncil(opts: {
   fallback: string;
   /** true فقط عندما يكون fallback جواباً حقيقياً جاهزاً، لا اعتذاراً */
   fallbackIsAnswer?: boolean;
+  /** اسم موضع النداء، يُسجَّل مع council_call بدل قراءة الـ stack (المبني مُصغَّر). */
+  site?: string;
 }): Promise<string> {
   // Phase C8 — inject founder-profile context into the agent role so the
   // council "remembers" prior sessions. Costs ~50-150 tokens but unlocks
@@ -74,7 +76,9 @@ async function withCouncil(opts: {
     const frame = frames.find((l) => l.includes('/ai/orchestrator/supervisor.ts') || l.includes('/ai/organization/') || l.includes('/api/'));
     return (frame || '').trim().slice(0, 160);
   })();
-  console.info(JSON.stringify({ event: 'council_call', agent: opts.agentName, site: councilSite }));
+  console.info(
+    JSON.stringify({ event: 'council_call', agent: opts.agentName, site: opts.site || councilSite }),
+  );
 
   const profile = getFounderProfile(opts.userId);
   const profileBlock = renderProfileContext(profile);
@@ -1032,6 +1036,7 @@ async function generalChatNode(state: typeof SupervisorState.State) {
   try {
     const text = await withCouncil({
       agentName: 'general-chat',
+      site: 'supervisor:general_chat_node',
       agentDisplayNameAr: 'كلميرون',
       agentRoleAr:
         'المستشار الاستراتيجي العام لرواد الأعمال المصريين، يقدم نصائح قوية وموجهة للتطبيق العملي بالعربية الفصحى المعاصرة',
