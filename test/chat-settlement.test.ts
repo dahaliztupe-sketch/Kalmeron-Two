@@ -54,7 +54,7 @@ describe('chat credit settlement', () => {
 
   it('starts settled for a guest with nothing charged', async () => {
     // Guests get a no-op settlement whose refund never runs.
-    const s = { isSettled: () => true, keep: () => {}, refund: async () => false };
+    const s = { isSettled: () => true, keep: () => {}, refund: async (_reason: string) => false };
     expect(await s.refund('no_done')).toBe(false);
   });
 });
