@@ -15,6 +15,7 @@ import {
   parseValidatedPlan,
   planToMarkdown,
   CompactPlanSchema,
+  PLAN_JSON_SCHEMA,
   compactToPlan,
   extractJson,
 } from '@/src/lib/plan/validated-plan';
@@ -84,6 +85,8 @@ const COMPACT_JSON_SCHEMA = {
   },
   required: ['verdict', 'verdictReason', 'risks', 'toVerify', 'nextSteps'],
 };
+
+
 
 /**
  * Soft auth: same pattern as /api/council. Guests get a stricter rate
@@ -161,7 +164,7 @@ export async function POST(request: NextRequest) {
       unmet: progress.unmet,
     };
 
-    let guestFailReason = '';
+    let planFailReason = '';
     if (body.format === 'plan' && isGuest) {
       // Smaller shape first for guests: easier to satisfy, same honesty fields.
       let feedback = '';
@@ -232,7 +235,7 @@ export async function POST(request: NextRequest) {
           break;
         }
       }
-      guestFailReason = failReason;
+      planFailReason = failReason;
       logger.warn({ event: 'ideas_compact_plan_failed', fallback: 'prose', failReason }, 'ideas_compact_plan_failed');
     }
 
@@ -240,13 +243,21 @@ export async function POST(request: NextRequest) {
       // Up to 3 attempts: a signed-in run on a weak idea fell to prose after two bad answers.
       // Each retry carries the failure reason.
       let feedback = '';
+      // Same schema fallback as the guest path: if the API rejects the schema,
+      // retry without it rather than losing the call.
+      let useSchema = true;
       for (let attempt = 1; attempt <= 3; attempt++) {
         try {
-          const planResp = await ai.models.generateContent({
-            model,
-            contents: PLAN_PROMPT(ideaDesc, industry, startup_stage, grounding.ok, grounding.promptBlock) + feedback,
-            config: { responseMimeType: 'application/json' },
-          });
+          const planResp = await withTransientRetry(() =>
+            ai.models.generateContent({
+              model,
+              contents: PLAN_PROMPT(ideaDesc, industry, startup_stage, grounding.ok, grounding.promptBlock) + feedback,
+              config: {
+                responseMimeType: 'application/json',
+                ...(useSchema ? { responseJsonSchema: PLAN_JSON_SCHEMA } : {}),
+              },
+            }),
+          );
           const parsed = parseValidatedPlan(planResp.text || '');
           if (parsed.ok) {
             trackEventAsync({ event: 'plan_generated', userId: isGuest ? null : userId, properties: { guest: isGuest, path: 'full', grounded: grounding.ok } });
@@ -260,9 +271,21 @@ export async function POST(request: NextRequest) {
             });
           }
           logger.warn({ event: 'ideas_plan_parse_failed', attempt, reason: parsed.error }, 'ideas_plan_parse_failed');
+          // Carried into the degraded response. Before this, a signed-in run that
+          // fell to prose said nothing about why, which is exactly the case the
+          // founder hits.
+          planFailReason = `schema:${String(parsed.error).slice(0, 120)}`;
           feedback = `\n\nThe previous answer was not valid. Reason: ${String(parsed.error).slice(0, 200)}. Return only one valid JSON object that follows the required shape exactly, with double-quoted keys and no text outside it.`;
         } catch (err) {
           logger.warn({ err, event: 'ideas_plan_call_failed', attempt }, 'ideas_plan_call_failed');
+          const message = err instanceof Error ? err.message : String(err);
+          // A rejected schema is worth retrying without it; a model call that
+          // failed outright is not.
+          if (/schema|response_json_schema|invalid_argument/i.test(message) && useSchema) {
+            useSchema = false;
+            continue;
+          }
+          planFailReason = `call:${message.slice(0, 120)}`;
           break;
         }
       }
@@ -297,7 +320,7 @@ export async function POST(request: NextRequest) {
       sources: planSources,
       stageGate,
       // Diagnostic only, never rendered: which step of the structured path failed.
-      degradedReason: guestFailReason || undefined,
+      degradedReason: planFailReason || undefined,
     });
   } catch (error) {
     const { logger } = await import('@/src/lib/logger');
