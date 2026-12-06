@@ -46,10 +46,18 @@
   }) {
     const inbound = await receiveChannelMessage(args.channel, { text: args.text, raw: args.raw }, args.senderId);
     const userId = inbound.userId || `${args.channel}:${args.senderId}`;
-    const response = await receptionistRespond({ userId, message: args.text });
+    const response = await receptionistRespond({ userId, message: args.text, channel: args.channel });
     // أرسل الردّ مرة أخرى عبر نفس القناة (best-effort).
     sendChannelMessage(args.channel, { text: response.text }, args.senderId).catch(() => {});
     return response;
+  }
+
+  /** القناة كما تُحفظ في مصدر الذكرى. */
+  function memorySource(channel: Channel | undefined): 'web' | 'whatsapp' | 'telegram' | 'unknown' {
+    if (channel === 'whatsapp') return 'whatsapp';
+    if (channel === 'telegram') return 'telegram';
+    if (channel === 'web') return 'web';
+    return 'unknown';
   }
 
   export async function receptionistRespond(args: {
@@ -58,6 +66,8 @@
     uiContext?: Record<string, unknown>;
     segment?: unknown;
     threadId?: string;
+    /** القناة التي جاءت منها الرسالة: تُكتب كمصدر للذكرى، لا «غير معروف». */
+    channel?: Channel;
   }): Promise<ReceptionistResponse> {
     // 1. Pull shared-memory context
     const { contextSummary } = await getAgentContext(args.userId);
@@ -81,8 +91,9 @@
         prompt: `السياق:\n${contextSummary}\nالرسالة: ${args.message}`,
       });
       // Update shared memory in background
-      observe(args.userId, { userMessage: args.message, source: 'unknown' })
-        .then(facts => reflect(args.userId, facts, { saidText: args.message, source: 'unknown' }))
+      const source = memorySource(args.channel);
+      observe(args.userId, { userMessage: args.message, source })
+        .then(facts => reflect(args.userId, facts, { saidText: args.message, source }))
         .catch(()=>{});
       return { text, intent: 'DIRECT' };
     }
@@ -109,9 +120,12 @@
   ${JSON.stringify(results, null, 2).slice(0, 3000)}`,
     });
 
-    observe(args.userId, { userMessage: args.message, source: 'unknown' })
-      .then(facts => reflect(args.userId, facts, { saidText: args.message, source: 'unknown' }))
-      .catch(()=>{});
+    {
+      const source = memorySource(args.channel);
+      observe(args.userId, { userMessage: args.message, source })
+        .then(facts => reflect(args.userId, facts, { saidText: args.message, source }))
+        .catch(()=>{});
+    }
 
     return {
       text: summary.text,

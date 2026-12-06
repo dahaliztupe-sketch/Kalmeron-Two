@@ -28,6 +28,7 @@ const SOURCE_LABEL: Record<string, string> = {
 export default function MemoryPanel() {
   const [items, setItems] = useState<MemoryItem[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -67,6 +68,7 @@ export default function MemoryPanel() {
     try {
       await apiJson("/api/account/memory?all=1", { method: "DELETE" });
       setItems([]);
+      setConfirming(false);
       toast.success("تم حذف كل ما أتذكره عنك");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذّر الحذف");
@@ -115,13 +117,37 @@ export default function MemoryPanel() {
               </li>
             ))}
           </ul>
-          <button
-            onClick={removeAll}
-            disabled={busy !== null}
-            className="px-4 py-2 border border-rose-300 text-rose-700 rounded"
-          >
-            {busy === "all" ? "جارٍ الحذف..." : "احذف كل ما أتذكره عني"}
-          </button>
+          {!confirming ? (
+            <button
+              onClick={() => setConfirming(true)}
+              disabled={busy !== null}
+              className="px-4 py-2 border border-rose-300 text-rose-700 rounded"
+            >
+              احذف كل ما أتذكره عني
+            </button>
+          ) : (
+            <div className="border border-rose-300 rounded p-3">
+              <p className="text-sm text-rose-700 mb-2">
+                سيُحذف كل ما أتذكره عنك نهائياً، ولا يمكن التراجع. الحذف يشمل الكلمات التي قلتها وتواريخها.
+              </p>
+              <div className="flex gap-2">
+                <button
+                  onClick={removeAll}
+                  disabled={busy !== null}
+                  className="px-4 py-2 bg-rose-600 text-white rounded"
+                >
+                  {busy === "all" ? "جارٍ الحذف..." : "تأكيد الحذف"}
+                </button>
+                <button
+                  onClick={() => setConfirming(false)}
+                  disabled={busy !== null}
+                  className="px-4 py-2 border rounded"
+                >
+                  إلغاء
+                </button>
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>
