@@ -44,6 +44,7 @@ export async function routePanel(
   agentName: string,
   userMessage: string,
   uiContext?: unknown,
+  userId?: string,
 ): Promise<PanelRoute> {
   const prompt = `الوكيل المُستهدف: ${agentName}
 سياق الواجهة: ${JSON.stringify(uiContext || {})}
@@ -61,7 +62,7 @@ export async function routePanel(
         prompt,
         schema: PanelRouteSchema,
       },
-      { agent: `${agentName}:panel-router`, softCostBudgetUsd: 0.005 },
+      { agent: `${agentName}:panel-router`, userId, softCostBudgetUsd: 0.005 },
     );
 
     const route = result.object;

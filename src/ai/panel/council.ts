@@ -110,7 +110,7 @@ export async function runCouncil(input: CouncilInput): Promise<CouncilResult> {
     routeExperts = ['context-engineer', 'critical-analyst', 'quality-auditor', 'ethics-reviewer'];
     roster = FAST_MODE_ROSTER;
   } else {
-    const route = await routePanelHybrid(input.agentName, input.userMessage, input.uiContext);
+    const route = await routePanelHybrid(input.agentName, input.userMessage, input.uiContext, input.userId);
     routeDomain = route.domain;
     routeRationale = route.rationale;
     routeExperts = route.experts;
