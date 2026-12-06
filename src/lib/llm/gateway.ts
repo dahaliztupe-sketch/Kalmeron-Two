@@ -11,7 +11,7 @@
  * التوقيع مع إضافة حقل `ctx` (agent / userId / softCostBudgetUsd).
  */
 
-import { attemptBudgetMs, LlmBudgetExceededError } from '@/src/lib/llm/attempt-budget';
+import { attemptBudgetMs, LlmBudgetExceededError, raceWithCeiling } from '@/src/lib/llm/attempt-budget';
 import {
   generateText,
   generateObject,
@@ -361,9 +361,14 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
         attempt === 0 ? ctx.agent : `${ctx.agent}:fallback`,
         // Cast to the non-generic Parameters shape to avoid the AI SDK's
         // recursive overload inference (see SafeGenerateObjectArgs note).
-        () => generateText(
-          withDefaultTimeout(currentArgs, attemptCtx) as Parameters<typeof generateText>[0],
-        ) as unknown as Promise<GenerateTextResult<TOOLS, never, never>>,
+        () =>
+          raceWithCeiling(
+            generateText(
+              withDefaultTimeout(currentArgs, attemptCtx) as Parameters<typeof generateText>[0],
+            ) as unknown as Promise<GenerateTextResult<TOOLS, never, never>>,
+            attemptTimeout,
+            `${ctx.agent}:generateText`,
+          ),
         { model: modelId, input: { hash: promptHash }, toolsUsed: [] },
       );
       attemptsUsed = attempt + 1;
@@ -492,8 +497,12 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
       // Cast to `Parameters<typeof generateObject>[0]` (non-generic) to bypass
       // the AI SDK's recursive overload inference. The runtime payload is the
       // same; we re-narrow the result type via the function's return contract.
-      result = (await generateObject(
-        withDefaultTimeout(currentArgs, attemptCtx) as Parameters<typeof generateObject>[0],
+      result = (await raceWithCeiling(
+        generateObject(
+          withDefaultTimeout(currentArgs, attemptCtx) as Parameters<typeof generateObject>[0],
+        ) as unknown as Promise<GenerateObjectResult<z.infer<SCHEMA>>>,
+        attemptTimeout,
+        `${ctx.agent}:generateObject`,
       )) as unknown as GenerateObjectResult<z.infer<SCHEMA>>;
       attemptsUsed = attempt + 1;
       break;

@@ -8,6 +8,7 @@
  *
  * أي وكيل يلتفّ بهذه الدالة يبدأ فوراً بتغذية لوحة الحوكمة.
  */
+import { raceWithCeiling } from '@/src/lib/llm/attempt-budget';
 import { recordDriftSample } from './drift-detector';
 import { logAgentGeneration } from './langfuse';
 import { recordInvocation } from '@/src/ai/organization/compliance/monitor';
@@ -71,6 +72,13 @@ export async function withLearnedSkills(
   }
 }
 
+/**
+ * Ceiling for the Firestore-backed steps that run before an agent's model call.
+ * They are best-effort context: if they cannot answer in 2s the agent should run
+ * without them rather than hold the turn open.
+ */
+const PRE_MODEL_STEP_CEILING_MS = 2_000;
+
 export async function instrumentAgent<T>(
   agentName: string,
   exec: () => Promise<T>,
@@ -92,14 +100,22 @@ export async function instrumentAgent<T>(
   let agentMemoryAddon = '';
   if (learningEnabled && !preloadedSkills.length) {
     try {
-      [preloadedSkills, agentMemoryAddon] = await Promise.all([
-        loadRelevantSkills(effectiveWorkspaceId, agentName, effectiveTask, 5),
-        buildAgentContextAddon(effectiveWorkspaceId, agentName, 10),
-      ]);
+      [preloadedSkills, agentMemoryAddon] = await raceWithCeiling(
+        Promise.all([
+          loadRelevantSkills(effectiveWorkspaceId, agentName, effectiveTask, 5),
+          buildAgentContextAddon(effectiveWorkspaceId, agentName, 10),
+        ]),
+        PRE_MODEL_STEP_CEILING_MS,
+        `${agentName}:learning-context`,
+      );
     } catch { preloadedSkills = []; agentMemoryAddon = ''; }
   } else if (learningEnabled) {
     try {
-      agentMemoryAddon = await buildAgentContextAddon(effectiveWorkspaceId, agentName, 10);
+      agentMemoryAddon = await raceWithCeiling(
+        buildAgentContextAddon(effectiveWorkspaceId, agentName, 10),
+        PRE_MODEL_STEP_CEILING_MS,
+        `${agentName}:agent-memory`,
+      );
     } catch { agentMemoryAddon = ''; }
   }
 
