@@ -1092,6 +1092,10 @@ function ChatPageContent() {
   const [chatWaiting, setChatWaiting] = useState<string | null>(null);
   const [chatCreditExhausted, setChatCreditExhausted] = useState(false);
   const [chatCreditBalance, setChatCreditBalance] = useState<number | undefined>(undefined);
+/** Silence allowed mid-answer before the client gives up. Sits above the
+ * route's own 50s deadline so the server's clean error wins the race. */
+const CHAT_IDLE_TIMEOUT_MS = 55_000;
+
   const chatTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const councilAbortRef = useRef<AbortController | null>(null);
   const isTimeoutAbortRef = useRef(false);
@@ -1247,7 +1251,7 @@ function ChatPageContent() {
     const controller = new AbortController();
     abortRef.current = controller;
 
-    // 3s thinking indicator inside assistant bubble → 5s outer wait text → 15s updated text → 30s abort
+    // 3s thinking indicator inside assistant bubble → 5s outer wait text → 15s updated text.
     for (const t of chatTimersRef.current) clearTimeout(t);
     chatTimersRef.current = [];
     chatTimersRef.current.push(
@@ -1260,11 +1264,24 @@ function ChatPageContent() {
       }, 3000),
       setTimeout(() => setChatWaiting("المساعد يعمل على ردّك، يرجى الانتظار…"), 5000),
       setTimeout(() => setChatWaiting("يستغرق الأمر وقتاً أطول من المعتاد، يرجى الصبر…"), 15000),
-      setTimeout(() => {
+    );
+
+    // The abort is a *silence* timeout, not a stopwatch from send.
+    //
+    // It used to be a flat 30s from the moment the request left, which killed
+    // answers that were streaming fine and — because the route charges before
+    // the model runs — kept the charge for a reply the user never saw. The
+    // route now holds a 50s deadline of its own and refunds on failure, so the
+    // client only needs to give up when nothing at all arrives for a while.
+    // Every server event re-arms it.
+    let idleTimer: ReturnType<typeof setTimeout> | undefined;
+    const armIdleTimer = () => {
+      if (idleTimer) clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
         isTimeoutAbortRef.current = true;
         controller.abort();
-      }, 30000),
-    );
+      }, CHAT_IDLE_TIMEOUT_MS);
+    };
 
     try {
       const token = user ? await user.getIdToken().catch(() => null) : null;
@@ -1299,6 +1316,8 @@ function ChatPageContent() {
       }
       if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
 
+      // Headers mean the stream is open; from here the timer measures silence.
+      armIdleTimer();
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
@@ -1308,6 +1327,8 @@ function ChatPageContent() {
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const handleEvent = (event: string, data: any) => {
+        // Any event is proof the server is still working on this answer.
+        armIdleTimer();
         if (event === "phase") {
           collectedPhases = [...collectedPhases, { id: data.id, label: data.label }];
           setActivePhases(collectedPhases);
@@ -1391,6 +1412,7 @@ function ChatPageContent() {
         setMessages((prev) => prev.filter((m) => m.id !== assistantId));
       }
     } finally {
+      if (idleTimer) clearTimeout(idleTimer);
       for (const t of chatTimersRef.current) clearTimeout(t);
       chatTimersRef.current = [];
       setChatWaiting(null);
