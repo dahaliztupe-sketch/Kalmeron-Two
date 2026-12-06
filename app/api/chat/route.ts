@@ -266,6 +266,8 @@ export async function POST(req: NextRequest) {
   // client stops its thinking state on those and on nothing else, so a stream
   // that simply stops leaves the user staring at a spinner they paid for.
   let sentTerminal = false;
+  // العقد التي تعاملت مع الدور، بالترتيب — للتحقق من المسار الفعلي.
+  const nodePath: string[] = [];
 
   const deadlineTimer = setTimeout(() => {
     // The refund is awaited before the stream closes: a fire-and-forget refund
@@ -377,6 +379,10 @@ export async function POST(req: NextRequest) {
                 });
               }
             }
+          }
+
+          if (ev.event === 'on_chain_start' && typeof ev.name === 'string' && ev.name.endsWith('_node')) {
+            nodePath.push(ev.name);
           }
 
           // الحالة النهائية للجراف
@@ -500,6 +506,7 @@ export async function POST(req: NextRequest) {
           charged: userId !== 'guest-system',
           kept: settlement.isSettled(),
           terminal: sentTerminal,
+          nodes: nodePath,
         });
         clearTimeout(deadlineTimer);
         // Last line of defence: if this request never reached a terminal event,

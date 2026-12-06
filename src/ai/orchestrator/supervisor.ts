@@ -68,6 +68,14 @@ async function withCouncil(opts: {
   // council "remembers" prior sessions. Costs ~50-150 tokens but unlocks
   // continuity. Profile is captured in fire-and-forget below after the
   // user's message has been seen.
+  // أي موضع نادٍ استدعى المجلس — يُسجَّل مع كل نداء لمعرفة المسار الفعلي.
+  const councilSite = (() => {
+    const frames = (new Error().stack || '').split('\n').slice(1);
+    const frame = frames.find((l) => l.includes('/ai/orchestrator/supervisor.ts') || l.includes('/ai/organization/') || l.includes('/api/'));
+    return (frame || '').trim().slice(0, 160);
+  })();
+  console.info(JSON.stringify({ event: 'council_call', agent: opts.agentName, site: councilSite }));
+
   const profile = getFounderProfile(opts.userId);
   const profileBlock = renderProfileContext(profile);
   const enrichedRole = profileBlock ? `${opts.agentRoleAr}${profileBlock}` : opts.agentRoleAr;
