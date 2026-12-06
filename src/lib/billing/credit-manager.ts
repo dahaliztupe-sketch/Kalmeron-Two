@@ -23,6 +23,14 @@ async function recordDailyUsage(userId: string, costUsd: number, tokens: number)
   }
 }
 
+/** Which buckets a charge drew from, so a refund can reverse it exactly. */
+export interface ChargedBreakdown {
+  daily: number;
+  monthly: number;
+  rollover: number;
+  unlimited: boolean;
+}
+
 export interface CreditWallet {
   userId: string;
   plan: PlanId;
@@ -76,13 +84,67 @@ export class CreditManager {
     this.userId = userId;
   }
 
+  /**
+   * Put back exactly what consumeCredits took.
+   *
+   * The route charges before the model runs so an empty wallet is refused up
+   * front, which means every failure after that point (a model error, the
+   * server deadline, or the visitor closing the tab mid-stream) used to cost
+   * five credits for nothing. Callers pass the breakdown the charge returned so
+   * the refund lands in the same buckets it came from.
+   *
+   * Idempotency is the caller's job: settle once per request.
+   */
+  async refundCredits(charged: ChargedBreakdown, reason: string): Promise<void> {
+    if (charged.unlimited) return;
+    const amount = charged.daily + charged.monthly + charged.rollover;
+    if (amount <= 0) return;
+
+    const walletRef = adminDb.collection('user_credits').doc(this.userId);
+    await adminDb.runTransaction(async (transaction) => {
+      const walletDoc = await transaction.get(walletRef);
+      const wallet = walletDoc.data() as CreditWallet | undefined;
+      if (!wallet) return;
+
+      transaction.update(walletRef, {
+        dailyBalance: wallet.dailyBalance + charged.daily,
+        monthlyBalance: wallet.monthlyBalance + charged.monthly,
+        rolledOverCredits: (wallet.rolledOverCredits || 0) + charged.rollover,
+        // The credits were not really consumed, so the lifetime figure stays
+        // honest too rather than counting a refunded attempt as usage.
+        lifetimeConsumed: Math.max(0, (wallet.lifetimeConsumed || 0) - amount),
+        lastUpdated: Timestamp.now(),
+      });
+
+      const txRef = adminDb.collection('credit_transactions').doc();
+      transaction.set(txRef, {
+        userId: this.userId,
+        type: 'refund',
+        amount,
+        dailyRefunded: charged.daily,
+        monthlyRefunded: charged.monthly,
+        rolloverRefunded: charged.rollover,
+        reason,
+        plan: wallet.plan,
+        timestamp: Timestamp.now(),
+        remainingDaily: wallet.dailyBalance + charged.daily,
+        remainingMonthly: wallet.monthlyBalance + charged.monthly,
+      });
+    });
+  }
+
   async consumeCredits(
     amount: number,
     agentName: string,
     model: string,
     /** Optional actual token count for accurate reporting */
     tokens = 0,
-  ): Promise<{ success: boolean; message: string }> {
+  ): Promise<{
+    success: boolean;
+    message: string;
+    /** What the charge actually took, so a failure can be reversed exactly. */
+    charged?: ChargedBreakdown;
+  }> {
     const walletRef = adminDb.collection('user_credits').doc(this.userId);
     const planId = await getUserPlanId(this.userId);
 
@@ -134,7 +196,11 @@ export class CreditManager {
           plan: workingWallet.plan,
           timestamp: Timestamp.now(),
         });
-        return { success: true, message: 'تم خصم الأرصدة بنجاح (خطة غير محدودة)' };
+        return {
+          success: true,
+          message: 'تم خصم الأرصدة بنجاح (خطة غير محدودة)',
+          charged: { daily: 0, monthly: 0, rollover: 0, unlimited: true },
+        };
       }
 
       let remaining = amount;
@@ -218,7 +284,16 @@ export class CreditManager {
         remainingMonthly: updatedWallet.monthlyBalance,
       });
 
-      return { success: true, message: 'تم خصم الأرصدة بنجاح' };
+      return {
+        success: true,
+        message: 'تم خصم الأرصدة بنجاح',
+        charged: {
+          daily: dailyConsumed,
+          monthly: monthlyConsumed,
+          rollover: rolloverConsumed,
+          unlimited: false,
+        },
+      };
     });
 
     // Record daily usage outside the transaction (fire-and-forget, non-critical)

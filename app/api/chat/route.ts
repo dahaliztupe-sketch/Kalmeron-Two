@@ -54,6 +54,20 @@ interface ChatPayload {
   uiContext?: Record<string, unknown>;
 }
 
+/**
+ * The answer streams, but the platform still caps the invocation, and the
+ * default cap is far below what a slow model needs. /api/chat/stream already
+ * declares 60s; this route did not.
+ */
+export const maxDuration = 60;
+
+/**
+ * Deadline for the orchestrator, kept under `maxDuration` so the stream always
+ * gets to send its own error and close, instead of the platform killing the
+ * invocation mid-flight and leaving the browser with a dead connection.
+ */
+const SERVER_DEADLINE_MS = 50_000;
+
 export async function POST(req: NextRequest) {
   const requestId = req.headers.get('X-Request-ID') || crypto.randomUUID();
   const log = createRequestLogger(requestId);
@@ -113,6 +127,11 @@ export async function POST(req: NextRequest) {
     return rateLimitResponse();
   }
 
+  // Settled exactly once per request: kept on success, refunded on any other
+  // ending. Declared here because the stream closure below is what settles it.
+  let settleRefund: (reason: string) => Promise<void> = async () => {};
+  let settleKeep: () => void = () => {};
+
   if (userId !== 'guest-system') {
     const creditManager = new CreditManager(userId);
     const creditResult = await creditManager.consumeCredits(5, 'Supervisor', geminiModel('flash'));
@@ -126,6 +145,27 @@ export async function POST(req: NextRequest) {
         { status: 402, headers: { 'Content-Type': 'application/json' } }
       );
     }
+    // The charge is provisional. It is kept only if the stream finishes with a
+    // `done` event; every other ending (model error, deadline, visitor closing
+    // the tab) refunds it, because the user got nothing for it.
+    const charged = creditResult.charged;
+    let settled = false;
+    const keepCharge = () => {
+      settled = true;
+    };
+    const refundCharge = async (reason: string) => {
+      if (settled) return;
+      settled = true;
+      if (!charged) return;
+      try {
+        await creditManager.refundCredits(charged, reason);
+        log.info({ msg: 'credits_refunded', reason, userId });
+      } catch (e) {
+        log.warn({ msg: 'credits_refund_failed', reason, err: (e as Error)?.message });
+      }
+    };
+    settleRefund = refundCharge;
+    settleKeep = keepCharge;
   }
 
   const lastMessage = messages?.[messages.length - 1];
@@ -180,7 +220,32 @@ export async function POST(req: NextRequest) {
 
   const encoder = new TextEncoder();
 
+  // Fires while the orchestrator is silent. Without it a hung model call leaves
+  // the SSE connection open until the platform kills it, the browser shows its
+  // own timeout, and the charge stays on the wallet.
+  const deadlineTimer = setTimeout(() => {
+    void settleRefund('deadline');
+    try {
+      controller.enqueue(
+        encoder.encode(
+          sseEncode('error', {
+            message:
+              'استغرق الرد وقتاً أطول من الحد المسموح. لم يُخصم أي رصيد لهذه المحاولة، جرّب سؤالاً أقصر.',
+          }),
+        ),
+      );
+      controller.close();
+    } catch {
+      /* already closed */
+    }
+  }, SERVER_DEADLINE_MS);
+
   const stream = new ReadableStream({
+    async cancel() {
+      // The visitor closed the tab or aborted mid-answer: nothing was delivered.
+      clearTimeout(deadlineTimer);
+      await settleRefund('client_abort');
+    },
     async start(controller) {
       const send = (event: string, data: unknown) => {
         try {
@@ -330,6 +395,7 @@ export async function POST(req: NextRequest) {
           });
         }
         send('done', { intent: finalIntent, length: finalText.length, citations: citations.length });
+        settleKeep();
       } catch (error: unknown) {
         const details = toErrorDetails(error);
         log.error({ msg: 'Chat SSE error', error: details.message, stack: details.stack });
@@ -347,7 +413,10 @@ export async function POST(req: NextRequest) {
             'انتهت مهلة الاتصال بالنموذج قبل اكتمال الرد. حاول مرة أخرى بسؤال أقصر.';
         }
         send('error', { message: userMessage });
+        // The model failed, so the attempt is free.
+        await settleRefund('stream_error');
       } finally {
+        clearTimeout(deadlineTimer);
         controller.close();
       }
     },
