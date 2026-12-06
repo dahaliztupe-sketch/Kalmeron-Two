@@ -25,6 +25,7 @@ import {
 } from 'ai';
 import { logger } from '@/src/lib/logger';
 import { readUsage, tokenCostUsd } from '@/src/lib/llm/pricing';
+import { proDailyAllowance, reserveModelCall } from '@/src/lib/llm/quota-ledger';
 import type { z } from 'zod';
 import { sanitizeInput, validatePromptIntegrity } from '@/src/lib/security/prompt-guard';
 import { redactPII } from '@/src/lib/compliance/pii-redactor';
@@ -421,6 +422,23 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
   const t0 = Date.now();
   let modelId = extractModelId(args.model);
   let currentArgs = applyPromptOverride(args, promptToSend);
+  // حجز مسبق للنداء على النموذج المكلف: مستخدم واحد لا يستهلك يوم الجميع.
+  const reservation = await reserveModelCall({ userId, modelId, lighterModelId: MODEL_IDS.FLASH });
+  if (reservation.downgraded) {
+    const requested = modelId;
+    modelId = reservation.modelId;
+    currentArgs = { ...currentArgs, model: google(modelId) } as typeof args;
+    logger.info({
+      msg: 'llm_downgraded',
+      kind: 'text',
+      agent: ctx.agent,
+      from: requested,
+      to: modelId,
+      usedBefore: reservation.usedBefore,
+      allowance: proDailyAllowance(),
+      userId,
+    });
+  }
   let result: GenerateTextResult<TOOLS, never, never> | undefined;
   let lastErr: unknown;
   let attemptsUsed = 0;
@@ -589,6 +607,22 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
   const t0 = Date.now();
   let modelId = extractModelId(args.model);
   let currentArgs = applyPromptOverride(args, promptToSend);
+  const reservation = await reserveModelCall({ userId, modelId, lighterModelId: MODEL_IDS.FLASH });
+  if (reservation.downgraded) {
+    const requested = modelId;
+    modelId = reservation.modelId;
+    currentArgs = { ...currentArgs, model: google(modelId) } as typeof args;
+    logger.info({
+      msg: 'llm_downgraded',
+      kind: 'object',
+      agent: ctx.agent,
+      from: requested,
+      to: modelId,
+      usedBefore: reservation.usedBefore,
+      allowance: proDailyAllowance(),
+      userId,
+    });
+  }
   let result: GenerateObjectResult<z.infer<SCHEMA>> | undefined;
   let lastErr: unknown;
   let attemptsUsed = 0;
