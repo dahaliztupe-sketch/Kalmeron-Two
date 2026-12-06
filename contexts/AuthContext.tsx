@@ -13,12 +13,12 @@ import {
   browserSessionPersistence,
   signOut as firebaseSignOut,
 } from "firebase/auth";
-import { auth, googleProvider, db, isFirebaseConfigured } from "@/src/lib/firebase";
-import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
-import type { DocumentData, DocumentReference, DocumentSnapshot } from "firebase/firestore";
+import { auth, googleProvider, isFirebaseConfigured } from "@/src/lib/firebase";
 import { withTimeout } from "@/src/lib/firestore/save-with-retry";
 import {
   AUTH_PROFILE_READ_TIMEOUT_MS,
+  isAuthCode,
+  profileFetchErrorCode,
   profileReadErrorCode,
   recordProfileReadEvent,
   shouldRetryProfileRead,
@@ -198,38 +198,60 @@ function MockAuthProvider({ children }: { children: React.ReactNode }) {
   return <AuthContext.Provider value={mockCtx}>{children}</AuthContext.Provider>;
 }
 
-type ProfileDocRead =
-  | { ok: true; snap: DocumentSnapshot<DocumentData>; ms: number }
-  | { ok: false; error: unknown; code: string | null; ms: number };
+type ProfileFetch =
+  | { ok: true; profile: DBUser; created: boolean; ms: number }
+  | { ok: false; code: string | null; ms: number };
 
 /**
- * قراءة مستند المستخدم: محدودة بزمن، وكل فشل يُسجَّل برمزه ومدة القراءة.
- * خارج مكوّن React عمداً: دوال الوقت والتشخيص لا تُحسب عملاً أثناء الرسم.
+ * قراءة ملف المستخدم من الخادم (/api/me) بدل Firestore من المتصفح.
+ *
+ * السبب: قراءة Firestore من العميل لم تكن تعود أحياناً خلال 10 ثوان — خمسة من
+ * عشرة تحميلات لـ/profile انتهت بخطأ بسببها. الخادم يتحقق من الرمز ويقرأ
+ * المستند بمفاتيح الإدارة، والنتيجة تُخزَّن في السياق للجلسة.
  */
-async function readUserDoc(
-  userRef: DocumentReference<DocumentData>,
+async function fetchProfileFromServer(
+  currentUser: User,
   attempt: number,
   source: "initial" | "refresh",
-): Promise<ProfileDocRead> {
+): Promise<ProfileFetch> {
   const startedAt = Date.now();
+  const where = source === "refresh" ? "auth:refreshDBUser" : "auth:fetchOrCreateDBUser";
   try {
-    const snap = await withTimeout(getDoc(userRef), AUTH_PROFILE_READ_TIMEOUT_MS);
+    const token = await withTimeout(currentUser.getIdToken(), AUTH_PROFILE_READ_TIMEOUT_MS);
+    const res = await withTimeout(
+      fetch("/api/me", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
+      AUTH_PROFILE_READ_TIMEOUT_MS,
+    );
     const ms = Date.now() - startedAt;
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+      const code = profileFetchErrorCode(res.status, body?.error);
+      recordProfileReadEvent({ type: "read_failed", attempt, code, ms, source });
+      console.error("[profile-read] failed", { code, attempt, ms, source, status: res.status });
+      reportClientError(new Error(`profile-fetch ${res.status} ${code}`), where, {
+        code,
+        attempt,
+        ms,
+        status: res.status,
+      });
+      return { ok: false, code, ms };
+    }
+    const body = (await res.json()) as { profile?: DBUser; created?: boolean };
     recordProfileReadEvent({ type: "read_ok", attempt, ms, source });
-    return { ok: true, snap, ms };
+    return {
+      ok: true,
+      profile: (body.profile ?? {}) as DBUser,
+      created: Boolean(body.created),
+      ms,
+    };
   } catch (error) {
     const ms = Date.now() - startedAt;
-    const code = profileReadErrorCode(error);
+    // مهلة عندنا تُترجم إلى deadline-exceeded، وانقطاع الشبكة إلى unavailable.
+    const code = profileReadErrorCode(error) ?? "unavailable";
     recordProfileReadEvent({ type: "read_failed", attempt, code, ms, source });
     console.error("[profile-read] failed", { code, attempt, ms, source });
-    // الرمز والزمن والمحاولة تصل إلى سجل الخادم عبر /api/log-error، فنعرف بعدها
-    // هل السبب رمز دخول لم يُجدَّد أم نقل متقطع.
-    reportClientError(
-      error,
-      source === "refresh" ? "auth:refreshDBUser" : "auth:fetchOrCreateDBUser",
-      { code, attempt, ms },
-    );
-    return { ok: false, error, code, ms };
+    reportClientError(error, where, { code, attempt, ms });
+    return { ok: false, code, ms };
   }
 }
 
@@ -269,14 +291,11 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
   const fetchOrCreateDBUser = async (currentUser: User, attempt = 1): Promise<void> => {
     setDbUserLoading(true);
     try {
-      const userRef = doc(db, "users", currentUser.uid);
-      // قراءة غير محدودة بزمن = دوّار لا ينتهي حين لا يصل الجواب. السقف هنا
-      // يجعل الفشل مرئياً بدل أن يبقى معلّقاً.
-      const read = await readUserDoc(userRef, attempt, "initial");
+      const read = await fetchProfileFromServer(currentUser, attempt, "initial");
       if (!read.ok) {
         // قراءة فاشلة ليست ملفاً ناقصاً. المحاولة الثانية مسموحة فقط لأكواد
-        // "لم نصل إلى جواب"، ومعها تجديد صريح لرمز الدخول: القراءة قد تُرفض
-        // قبل أن يُجدَّد الرمز على جلسة مُستعادة. بعد الثانية نُعلن الخطأ.
+        // "لم نصل إلى جواب"، ومعها تجديد صريح لرمز الدخول: الرمز المنتهي يُرفض
+        // قبل أن يُجدَّد. بعد الثانية نُعلن الخطأ بدل أن نستمر في المحاولة.
         if (shouldRetryProfileRead(read.code, attempt)) {
           await refreshTokenForRetry(currentUser, attempt);
           await new Promise((resolve) => setTimeout(resolve, 400));
@@ -286,35 +305,20 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
         setDbUserError(true);
         return;
       }
-      const userSnap = read.snap;
-      if (!userSnap.exists()) {
-        const newUser: DBUser = {
-          uid: currentUser.uid,
-          email: currentUser.email || "",
-          name: currentUser.displayName || undefined,
-          created_at: serverTimestamp(),
-          profile_completed: false,
-        };
-        await setDoc(userRef, newUser);
-        setDbUserError(false);
-        if (optimisticUidRef.current !== currentUser.uid) setDbUser(newUser);
+      const serverData = read.profile;
+      // If we have an optimistic state for this uid AND the server still
+      // says profile_completed=false, prefer the optimistic value so the
+      // user is not bounced back to /onboarding while their write is
+      // in-flight. Once the server catches up, future fetches will agree.
+      if (
+        optimisticUidRef.current === currentUser.uid &&
+        serverData.profile_completed === false
+      ) {
+        // keep current optimistic dbUser
       } else {
-        // If we have an optimistic state for this uid AND the server still
-        // says profile_completed=false, prefer the optimistic value so the
-        // user is not bounced back to /onboarding while their write is
-        // in-flight. Once the server catches up, future fetches will agree.
-        const serverData = userSnap.data() as DBUser;
-        if (
-          optimisticUidRef.current === currentUser.uid &&
-          serverData.profile_completed === false
-        ) {
-          // keep current optimistic dbUser
-        } else {
-          setDbUser(serverData);
-          setDbUserError(false);
-          // server caught up — drop the optimistic guard
-          if (serverData.profile_completed) optimisticUidRef.current = null;
-        }
+        setDbUser(serverData);
+        setDbUserError(false);
+        if (serverData.profile_completed) optimisticUidRef.current = null;
       }
     } finally {
       setDbUserLoading(false);
@@ -552,15 +556,22 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
     if (!user) return;
     setDbUserLoading(true);
     try {
-      const read = await readUserDoc(doc(db, "users", user.uid), 1, "refresh");
+      const read = await fetchProfileFromServer(user, 1, "refresh");
       if (!read.ok) {
+        if (isAuthCode(read.code)) {
+          await refreshTokenForRetry(user, 1);
+          const second = await fetchProfileFromServer(user, 2, "refresh");
+          if (second.ok) {
+            setDbUser(second.profile);
+            setDbUserError(false);
+            return;
+          }
+        }
         setDbUserError(true);
         return;
       }
-      if (read.snap.exists()) {
-        setDbUser(read.snap.data() as DBUser);
-        setDbUserError(false);
-      }
+      setDbUser(read.profile);
+      setDbUserError(false);
     } finally {
       setDbUserLoading(false);
     }

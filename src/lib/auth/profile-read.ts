@@ -84,3 +84,23 @@ export function readProfileReadEvents(): ProfileReadEvent[] {
     return [];
   }
 }
+
+/**
+ * رمز فشل قراءة الملف عبر /api/me.
+ *
+ * الخادم يرسل { error } صريحاً (deadline-exceeded, unavailable, unauthenticated).
+ * وإن لم يصل جسم مفهوم نحكم من رمز الحالة: 5xx يعني "لم نصل إلى جواب" فيستحق
+ * محاولة، و4xx يعني أن الطلب نفسه لا يصلح فلا نُكرره.
+ */
+export function profileFetchErrorCode(status: number, bodyError: unknown): string {
+  if (typeof bodyError === "string" && bodyError.length > 0) return bodyError;
+  if (status >= 500) return "unavailable";
+  if (status === 401 || status === 403) return "unauthenticated";
+  if (status === 408) return "deadline-exceeded";
+  return `http-${status}`;
+}
+
+/** هل هذا الرمز يعني "الجلسة لم تعد صالحة" فيستحق تجديد الرمز قبل المحاولة؟ */
+export function isAuthCode(code: string | null): boolean {
+  return code === "unauthenticated" || code === "permission-denied";
+}
