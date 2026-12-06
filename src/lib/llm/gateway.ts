@@ -520,8 +520,8 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
   }
   const durationMs = Date.now() - t0;
   const outLen = typeof result.text === 'string' ? result.text.length : 0;
-  // عدّ الرموز من المزوّد نفسه، والتكلفة من جدول الأسعار المنشور. التقدير
-  // بالحروف يبقى فقط للنماذج غير المسعّرة حتى لا يختفي رقم التكلفة.
+  // عدّ الرموز من المزوّد نفسه، والتكلفة من جدول الأسعار المنشور. لا تقدير
+  // من طول النص: إن غابت الرموز يقول السطر `unavailable` بدل أن يخترع رقماً.
   const usage = readUsage(result);
   const cost = costFieldsFor(modelId, usage);
   logger.info({
@@ -550,7 +550,7 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
     costUsd: cost.costUsd,
   });
 
-  if (ctx.softCostBudgetUsd && cost > ctx.softCostBudgetUsd) {
+  if (ctx.softCostBudgetUsd && chargedUsd > ctx.softCostBudgetUsd) {
     // soft cost budget exceeded — logged via audit trail above
   }
 
