@@ -314,6 +314,7 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
       } catch {}
       return;
     }
+    let popupStartedAt = 0;
     try {
       // Apply the user's "Remember me" choice BEFORE kicking off the sign-in.
       // browserLocalPersistence (default) keeps the session across browser
@@ -339,23 +340,37 @@ function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
         await signInWithRedirect(auth, googleProvider);
         return;
       }
+      popupStartedAt = Date.now();
       const cred = await signInWithPopup(auth, googleProvider);
       if (getAdditionalUserInfo(cred)?.isNewUser) void markSignupIfNew(cred.user);
     } catch (error: any) {
       console.error("Error signing in with Google:", error);
       const code = error?.code || "";
-      if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
-        return;
-      }
-      // If popup was blocked, transparently retry with redirect — better UX
-      // than asking the user to enable popups.
-      if (code === "auth/popup-blocked") {
+      // The popup can close without ever handing the credential back:
+      // `auth/popup-closed-by-user` fires even when the user did pick an
+      // account, if the popup cannot reach the opener. Returning silently in
+      // that case left the primary button doing nothing at all — no error, no
+      // navigation. Falling through to the full-page redirect (the same flow
+      // the "button does not work?" link uses) keeps sign-in working.
+      // A user who deliberately closes the popup within a second still just
+      // gets the old quiet cancel, so we do not yank them to Google.
+      const popupFailure = [
+        "auth/popup-blocked",
+        "auth/operation-not-supported-in-this-environment",
+      ].includes(code);
+      const popupClosedAfterRealAttempt =
+        (code === "auth/popup-closed-by-user" ||
+          code === "auth/cancelled-popup-request") &&
+        Date.now() - popupStartedAt > 1200;
+      if (popupFailure || popupClosedAfterRealAttempt) {
         try {
           await signInWithRedirect(auth, googleProvider);
           return;
         } catch {
           /* fall through to toast */
         }
+      } else if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+        return;
       }
       const message =
         code === "auth/popup-blocked"
