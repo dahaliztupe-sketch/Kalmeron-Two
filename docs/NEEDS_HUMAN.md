@@ -215,45 +215,24 @@ Fixed so far, each checked against the tree: the frozen-features inventory, the 
 
 Still unread by a person: the dashboard pages, which are only reachable signed in. The copy has been checked against the code on every page I unfroze, but nobody has looked at the rendered result as a signed-in user since the auth fix.
 
-## 17. CI jobs have no timeout (token scope granted 2026-12-05; timeouts still to land)
+## 17. CI jobs have no timeout (resolved)
 
-**Update 2026-12-05:** the owner approved adding the Workflows permission, and the
-agent's fine-grained token now has it (Kalmeron-Two only). The osv-scanner bump
-and the `services/pdf-worker` pytest job landed through that scope (#416). The
-job timeouts below are still not applied. The text underneath is the original
-write-up and is kept for the numbers.
+Resolved by #416 and by the change that landed with this line. The owner granted
+the Workflows permission on 2026-12-05, so the agent's token can edit workflow
+files now. Every job in every workflow carries a `timeout-minutes`: install 10,
+typecheck 20, lint 15, vitest 25, build 25, pdf-worker 15, CodeQL 45, gitleaks
+10, dependency review 10, lockfile lint 10, OSV scan 10, Playwright 30. GitHub's
+six-hour default can no longer be reached by a stuck install.
 
-On 2026-12-03 the standalone Lint workflow (`.github/workflows/lint.yml`) hung
-in "Install dependencies" for nine minutes on #205 and never finished. GitHub's
-default job timeout is six hours, so one stuck npm install blocks that pull
-request for hours while everything else on it is green.
+The two things that were blocked behind the same scope also landed in #416: the
+`google/osv-scanner-action` ref moved from v2.2.4 to v2.7.1, which is why the
+`--skip-git` flag is no longer in `scan-args`, and `services/pdf-worker` has a
+`pytest` job in `ci.yml`.
 
-The fix is six one-line additions: `timeout-minutes` on every job that lacks
-one (install 10, typecheck 20, lint 15, vitest 25, build 25, CodeQL 45,
-gitleaks 10, dependency review 10, lockfile lint 10; Playwright already had 30).
-It is written and committed, and the push was refused:
-
-    refusing to allow a Personal Access Token to create or update workflow
-    `.github/workflows/ci.yml` without `workflow` scope
-
-The agent's push token has no `workflow` scope, so no agent can land changes to
-`.github/workflows/*`. Two ways to unblock, either is fine:
-
-1. Add the `workflow` scope to the GitHub token the agent pushes with (or mint
-   a token that has it and store it in the vault), then the agent re-sends the
-   commit.
-2. Apply it by hand: add one `timeout-minutes:` line under each job's
-   `runs-on:` in `ci.yml`, `lint.yml`, `codeql.yml`, `gitleaks.yml`,
-   `dependency-review.yml` and `lockfile-lint.yml`.
-
-Three things are blocked by this, not one:
-
-1. the job timeouts above;
-2. the `google/osv-scanner-action` bump: v2.7.x removed the `--skip-git` flag our
-   `scan-args` pass, so the ref cannot move without editing the same workflow file
-   (the action stays pinned at v2.2.4 until then);
-3. a CI job for `services/pdf-worker`, whose Python tests (`pytest`, pinned in its
-   `requirements.txt`) no workflow runs today.
+The original write-up stays in git history: on 2026-12-03 the standalone Lint
+workflow hung in "Install dependencies" for nine minutes on #205 and never
+finished, and the fix was refused because the push token had no `workflow`
+scope.
 
 ## 13. `/api/health` (resolved in code)
 
