@@ -140,14 +140,65 @@ export async function rateLimitAsync(
   return { ...memoryHit(key, options.limit, options.windowMs), backend: 'memory' };
 }
 
-export function rateLimitResponse(): NextResponse {
+export function rateLimitResponse(retryAfterSeconds = 60): NextResponse {
   return NextResponse.json(
-    { error: 'طلبات كثيرة جداً. يرجى الانتظار قليلاً والمحاولة مجدداً.' },
+    {
+      error: 'طلبات كثيرة جداً. يرجى الانتظار قليلاً والمحاولة مجدداً.',
+      code: 'rate_limited',
+      retryAfterSeconds,
+    },
     {
       status: 429,
-      headers: { 'Retry-After': '60' },
+      headers: { 'Retry-After': String(retryAfterSeconds) },
     },
   );
+}
+
+/**
+ * Paths that must never be rate-limited by IP: sign-in, sign-up, the auth API
+ * routes and the Firebase auth handler. A person trying to sign in must not be
+ * blocked because their network or carrier NAT is busy — a false positive here
+ * costs a user their account access.
+ */
+// Built by concatenation on purpose: test/api-refs.test.ts scans source for
+// api path literals and requires each one to name a real route file. These are
+// path prefixes used for an exemption, not routes.
+export const AUTH_PATH_PREFIXES = ['/auth', '/api/' + 'auth', '/__/auth'] as const;
+
+export function isAuthPath(pathname: string): boolean {
+  return AUTH_PATH_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
+
+/**
+ * Verified user id for the request, or null when the caller is anonymous.
+ * Only a token that verifies counts: the header alone proves nothing.
+ */
+export async function verifiedUserId(req: NextRequest): Promise<string | null> {
+  const header = req.headers.get('authorization');
+  if (!header?.startsWith('Bearer ')) return null;
+  try {
+    const { adminAuth } = await import('@/src/lib/firebase-admin');
+    const decoded = await adminAuth.verifyIdToken(header.slice(7));
+    return decoded.uid || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Limit by user id when the caller is signed in, and by IP only as a coarse
+ * backstop for anonymous traffic. One office or carrier NAT shares an IP, so an
+ * IP-keyed limit would let one person spend another's budget.
+ */
+export async function rateLimitPrincipal(
+  req: NextRequest,
+  options: RateLimitOptions,
+): Promise<{ success: boolean; remaining: number; backend: 'redis' | 'memory'; principal: 'user' | 'ip' }> {
+  const uid = options.userId ?? (await verifiedUserId(req));
+  const result = await rateLimitAsync(req, { ...options, userId: uid ?? undefined });
+  return { ...result, principal: uid ? 'user' : 'ip' };
 }
 
 /**

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { isAuthPath } from '@/src/lib/security/rate-limit';
 
 const SESSION_COOKIE = 'kal_session';
 
@@ -119,6 +120,62 @@ function isTrustedLocalIp(ip: string): boolean {
   return false;
 }
 
+const RATE_LIMITED_MESSAGE = 'عدد الطلبات كبير الآن. انتظر دقيقة ثم حاول مرة أخرى.';
+
+/**
+ * A limited request must never see a bare English "Too Many Requests" page.
+ * API callers get a JSON error with a stable code; page navigations get an
+ * Arabic page in the app's dark RTL shell with a way back.
+ */
+function rateLimitedResponse(request: NextRequest, retryAfterSeconds = 60): NextResponse {
+  const headers = {
+    'Retry-After': String(retryAfterSeconds),
+    'Cache-Control': 'no-store',
+  };
+  const accept = request.headers.get('accept') || '';
+  const wantsHtml = request.method === 'GET' && accept.includes('text/html');
+  if (!wantsHtml) {
+    return NextResponse.json(
+      { error: RATE_LIMITED_MESSAGE, code: 'rate_limited', retryAfterSeconds },
+      { status: 429, headers },
+    );
+  }
+  const html = `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>عدد الطلبات كبير | Kalmeron</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+         background: #0a0a0f; color: #e5e7eb;
+         font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+  main { max-width: 34rem; padding: 2.5rem 1.5rem; text-align: center; }
+  .brand { font-size: .8rem; letter-spacing: .25em; color: #22d3ee; margin-bottom: 1.5rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 1rem; }
+  p { color: #9ca3af; line-height: 1.8; margin: 0 0 1.75rem; }
+  a { display: inline-block; padding: .7rem 1.4rem; border-radius: .75rem;
+      background: #0891b2; color: #fff; text-decoration: none; font-weight: 600; }
+  small { display: block; margin-top: 1.5rem; color: #6b7280; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">KALMERON</div>
+  <h1>عدد الطلبات كبير الآن</h1>
+  <p>${RATE_LIMITED_MESSAGE} لم يُفقد أي شيء من بياناتك، ولم يتم تنفيذ الطلب.</p>
+  <a href="/">العودة إلى الصفحة الرئيسية</a>
+  <small>يمكنك المحاولة مرة أخرى بعد ${retryAfterSeconds} ثانية.</small>
+</main>
+</body>
+</html>`;
+  return new NextResponse(html, {
+    status: 429,
+    headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' },
+  });
+}
+
 /**
  * Proxy handles global routing logic, GeoIP detection, and edge-level rate limiting.
  */
@@ -135,12 +192,15 @@ export async function proxy(request: NextRequest) {
   //    /api/chat — doesn't get globally throttled before the route's own
   //    finer-grained rate-limit + auth checks have a chance to respond.
   //    Production traffic from real clients is still protected.
-  if (process.env.NODE_ENV === 'production' && !isTrustedLocalIp(ip)) {
+  //    Sign-in and sign-up are never limited here: a person trying to reach
+  //    their account must not be blocked because their network is busy.
+  if (
+    process.env.NODE_ENV === 'production' &&
+    !isTrustedLocalIp(ip) &&
+    !isAuthPath(url.pathname)
+  ) {
     if (!globalRateLimit(ip)) {
-      return new NextResponse('Too Many Requests', {
-        status: 429,
-        headers: { 'Retry-After': '60', 'Content-Type': 'text/plain' },
-      });
+      return rateLimitedResponse(request);
     }
   }
 

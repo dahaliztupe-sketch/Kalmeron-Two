@@ -7,7 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/src/lib/firebase-admin';
 import { generateDailyBrief, formatBriefForChannel } from '@/src/lib/daily-brief/generator';
 import { sendMessage as sendOmnichannelMessage } from '@/src/lib/integrations/omnichannel';
-import { rateLimit, rateLimitAgent } from '@/src/lib/security/rate-limit';
+import { rateLimit, rateLimitAgent, rateLimitResponse } from '@/src/lib/security/rate-limit';
 
 export const runtime = 'nodejs';
 
@@ -24,13 +24,13 @@ async function authedUid(req: NextRequest): Promise<string | null> {
 
 export async function POST(req: NextRequest) {
   const ipRl = rateLimit(req, { limit: 20, windowMs: 60_000 });
-  if (!ipRl.success) return new NextResponse('Too Many Requests', { status: 429 });
+  if (!ipRl.success) return rateLimitResponse();
 
   const uid = await authedUid(req);
   if (!uid) return NextResponse.json({ error: 'auth_required' }, { status: 401 });
 
   const userRl = rateLimitAgent(uid, 'daily_brief_send', { limit: 5, windowMs: 60_000 });
-  if (!userRl.allowed) return new NextResponse('Too Many Requests', { status: 429 });
+  if (!userRl.allowed) return rateLimitResponse();
 
   let body: { channels?: unknown; dryRun?: unknown } = {};
   try { body = await req.json(); } catch {}

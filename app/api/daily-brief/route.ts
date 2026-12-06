@@ -153,7 +153,7 @@ export async function GET(req: NextRequest) {
   // 1) Per-IP rate-limit (defense-in-depth — anonymous spam can't even reach
   //    the auth check at scale).
   const ipRl = rateLimit(req, { limit: 30, windowMs: 60_000 });
-  if (!ipRl.success) return new NextResponse('Too Many Requests', { status: 429 });
+  if (!ipRl.success) return rateLimitResponse();
 
   // 2) Authenticate
   const authHeader = req.headers.get('Authorization');
@@ -170,7 +170,7 @@ export async function GET(req: NextRequest) {
 
   // 3) Per-user rate-limit (LLM cost protection)
   const userRl = rateLimitAgent(userId, 'daily_brief', { limit: 10, windowMs: 60_000 });
-  if (!userRl.allowed) return new NextResponse('Too Many Requests', { status: 429 });
+  if (!userRl.allowed) return rateLimitResponse();
 
   // Use shared generator (real Firestore signals + LLM + fallback).
   try {
