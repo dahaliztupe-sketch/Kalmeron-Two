@@ -254,6 +254,8 @@ export async function POST(req: NextRequest) {
   // client stops its thinking state on those and on nothing else, so a stream
   // that simply stops leaves the user staring at a spinner they paid for.
   let sentTerminal = false;
+  // العقد التي تعاملت مع الدور، بالترتيب — للتحقق من المسار الفعلي.
+  const nodePath: string[] = [];
 
   const deadlineTimer = setTimeout(() => {
     void settleRefund('deadline');
@@ -319,8 +321,6 @@ export async function POST(req: NextRequest) {
         const seenPhases = new Set<string>(['router']);
         let finalText = '';
         let finalIntent = '';
-        // العقد التي تعاملت مع الدور، بالترتيب — للتحقق من المسار الفعلي.
-        const nodePath: string[] = [];
 
         type StreamEvent = {
           event?: string;
