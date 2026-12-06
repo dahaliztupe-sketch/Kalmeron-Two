@@ -1,6 +1,7 @@
 import { adminDb } from '@/src/lib/firebase-admin';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
-import { PLANS, getPlan, type PlanId } from './plans';
+import { getPlan, type PlanId } from './plans';
+import { pickPlanId } from '@/src/lib/billing/plan-source';
 
 /** Atomically increments today's usage_daily document for a user. */
 async function recordDailyUsage(userId: string, costUsd: number, tokens: number): Promise<void> {
@@ -69,10 +70,18 @@ function buildInitialWallet(userId: string, planId: PlanId): CreditWallet {
 
 async function getUserPlanId(userId: string): Promise<PlanId> {
   try {
-    const userDoc = await adminDb.collection('users').doc(userId).get();
-    const data = userDoc.data();
-    const plan = (data?.['plan'] ?? 'free') as string;
-    if (plan && plan in PLANS) return plan as PlanId;
+    // `users/{uid}.plan` is client-writable; `user_credits` is not.
+    const [walletDoc, userDoc] = await Promise.all([
+      adminDb.collection('user_credits').doc(userId).get(),
+      adminDb.collection('users').doc(userId).get(),
+    ]);
+    const wallet = walletDoc.data() as { plan?: unknown } | undefined;
+    const user = userDoc.data() as Record<string, unknown> | undefined;
+    return pickPlanId({
+      walletPlan: wallet?.plan,
+      userPlan: user?.['plan'],
+      hasServerMarker: Boolean(user?.['planUpdatedAt']),
+    }).planId;
   } catch {}
   return 'free';
 }
