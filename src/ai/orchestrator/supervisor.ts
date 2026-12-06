@@ -11,6 +11,7 @@ import { cfoAgentAction } from '@/src/ai/agents/cfo-agent/agent';
 import { legalGuideAction } from '@/src/ai/agents/legal-guide/agent';
 import { safeGenerateText, PromptInjectionBlockedError } from '@/src/lib/llm/gateway';
 import { classifyTurnRoute, routingOverrideFromEnv } from '@/src/ai/orchestrator/routing';
+import { routeIntent, logIntentRoute, type IntentRoute } from '@/src/ai/orchestrator/intent-router';
 import { rateLimitAgent } from '@/src/lib/security/rate-limit';
 import { runCouncilSafe } from '@/src/ai/panel';
 import { judgeDraft, judgeOverall, REFLEXION_ENABLED } from '@/src/ai/panel/judge';
@@ -166,78 +167,6 @@ export const SupervisorState = Annotation.Root({
   userId: Annotation<string>(),
 });
 
-const INTENT_CLASSIFIER_PROMPT = `أنت المنسق الذكي لمنصة كلميرون. صنّف نية رسالة المستخدم إلى إحدى الفئات التالية فقط وأجب بالكلمة المفتاحية وحدها:
-
-━━ وكلاء المشاريع المتخصصون ━━
-- IDEA_VALIDATOR: عندما يطلب تقييم فكرة مشروع أو تحليل SWOT.
-- PLAN_BUILDER: عندما يطلب خطة عمل أو Business Plan أو دراسة جدوى أو خطوات تنفيذية.
-- MISTAKE_SHIELD: عندما يسأل عن أخطاء محتملة أو غلطات شائعة يقع فيها المؤسسون أو تحذيرات أو مخاطر — حتى لو كانت في مجال قانوني أو مالي.
-- SUCCESS_MUSEUM: عندما يسأل عن قصص نجاح شركات أو كيف نجحت شركة معينة.
-- OPPORTUNITY_RADAR: عندما يسأل عن منح، مسابقات، تمويل، أو هاكاثونات.
-- CFO_AGENT: عندما يسأل عن نمذجة مالية، التدفق النقدي، ضرائب، رواتب، تأمينات، أو توقعات مالية تفصيلية.
-- LEGAL_GUIDE: عندما يسأل عن تأسيس شركة، عقود، أو تشريعات مصرية.
-- REAL_ESTATE: عندما يسأل عن عقارات استثمارية أو حساب ROI أو صفقات عقارية.
-- ADMIN: عندما يسأل عن مراقبة النظام، سجلات، أو لوحة الإدارة.
-
-━━ وكلاء التخصص العميق ━━
-- COMPETITOR_INTEL: عندما يسأل عن المنافسين، تحليل المنافسة، مقارنة الشركات، أو نقاط قوة وضعف المنافسين.
-- WELLBEING_COACH: عندما يتحدث عن ضغوط العمل، الإرهاق، التوازن بين العمل والحياة، الصحة النفسية، أو الرفاه الشخصي.
-- SALES_COACH: عندما يسأل عن تقنيات البيع، إقناع العملاء، التعامل مع الاعتراضات، أو تحسين معدل الإغلاق.
-- CONTENT_CREATOR: عندما يطلب كتابة محتوى، منشورات سوشيال ميديا، مقالات، سكريبت فيديو، أو نصوص إعلانية.
-- FINANCIAL_MODELING: عندما يطلب نموذج DCF، unit economics، LTV/CAC، three-statement model، أو تقييم الشركة (Valuation).
-- PITCH_DECK: عندما يطلب إنشاء Pitch Deck، عرض استثماري، شرائح للمستثمرين، أو تجهيز عرض لجولة تمويل.
-- PRODUCT_MANAGER: عندما يسأل عن PRD، User Stories، roadmap المنتج، أولويات الميزات (RICE)، أو مؤشرات المنتج.
-- HIRING_ADVISOR: عندما يسأل عن توظيف، استراتيجية التعيين، وصف وظيفي، مقابلات العمل، أو بناء الفريق.
-
-━━ المجلس التنفيذي C-Suite ━━
-- CEO_AGENT: عندما يطلب رأي الرئيس التنفيذي، قراراً استراتيجياً شاملاً يمسّ الشركة ككل، أو يسأل عن رؤية القيادة العليا.
-- COO_AGENT: عندما يسأل عن تحسين العمليات، الكفاءة التشغيلية، OKRs، تنظيم سير العمل، أو قياس الأداء.
-- CMO_AGENT: عندما يسأل عن استراتيجية التسويق الشاملة، بناء العلامة التجارية، النمو، أو حملات التسويق الرقمي.
-- CTO_AGENT: عندما يسأل عن التحول الرقمي، اختيار التقنيات المناسبة، البنية التحتية، أو تطبيق الذكاء الاصطناعي.
-- CLO_AGENT: عندما يسأل عن الحوكمة القانونية، الامتثال التنظيمي الاستراتيجي، أو المخاطر القانونية على مستوى المنظمة.
-- CHRO_AGENT: عندما يسأل عن استراتيجية الموارد البشرية، بناء الفريق القيادي، أو الثقافة المؤسسية.
-- CSO_AGENT: عندما يسأل عن التوسع الاستراتيجي بعيد المدى، الاستحواذ، أو بناء رؤية الأعمال للمستقبل.
-
-- GENERAL_CHAT: لأي سؤال عام أو دردشة لا تقع تحت التخصصات أعلاه.`;
-
-/**
- * Fallback heuristic لتصنيف النية محلياً عند فشل استدعاء الـ Router الرئيسي
- * (مثل تجاوز حصة Gemini أو انقطاع الشبكة). كلمات مفتاحية بسيطة بدل الإخفاق
- * الكامل للمحادثة. يُرجَع دائماً اسم نية صالح.
- */
-function heuristicIntent(message: string): string {
-  const m = (message || '').toLowerCase();
-  // C-Suite Executive Agents
-  if (/(رئيس\s+تنفيذي|ceo|قرار\s+استراتيجي\s+كبير|رؤية\s+الشركة|قيادة\s+عليا)/i.test(m)) return 'CEO_AGENT';
-  if (/(عمليات\s+تشغيلية|coo|okr|كفاءة\s+تشغيلية|سير\s+العمل|قياس\s+الأداء)/i.test(m)) return 'COO_AGENT';
-  if (/(استراتيجية\s+تسويق|cmo|علامة\s+تجارية|نمو\s+الشركة|حملة\s+تسويق|تسويق\s+رقمي)/i.test(m)) return 'CMO_AGENT';
-  if (/(تحول\s+رقمي|cto|تقنية\s+مناسبة|بنية\s+تحتية\s+تقنية|ذكاء\s+اصطناعي\s+للشركة)/i.test(m)) return 'CTO_AGENT';
-  if (/(حوكمة\s+قانونية|clo|امتثال\s+تنظيمي|مخاطر\s+قانونية\s+استراتيجية)/i.test(m)) return 'CLO_AGENT';
-  if (/(موارد\s+بشرية\s+استراتيجية|chro|فريق\s+قيادي|ثقافة\s+مؤسسية|استقطاب\s+مواهب)/i.test(m)) return 'CHRO_AGENT';
-  if (/(توسع\s+استراتيجي|cso|استحواذ|اندماج|رؤية\s+مستقبلية|فرص\s+استراتيجية)/i.test(m)) return 'CSO_AGENT';
-  // ── وكلاء التخصص العميق أولاً (أكثر دقة) ───────────────────────────
-  // Specialist agents run BEFORE broad agents to avoid false captures.
-  // Example: "شركة" in LEGAL_GUIDE would wrongly swallow competitor queries.
-  if (/(dcf|unit\s+economics|ltv|cac|three\s+statement|valuation|تقييم\s+الشركة|نموذج\s+مالي|payback\s+period|magic\s+number)/i.test(m)) return 'FINANCIAL_MODELING';
-  if (/(pitch\s+deck|عرض\s+استثماري|شرائح\s+للمستثمرين|investor\s+presentation|جولة\s+تمويل|seed\s+round)/i.test(m)) return 'PITCH_DECK';
-  if (/(prd|user\s+stories|roadmap\s+المنتج|أولويات\s+ميزات|rice|north\s+star|product\s+manager|مدير\s+منتج)/i.test(m)) return 'PRODUCT_MANAGER';
-  if (/(منافس|منافسين|تحليل\s+المنافس|competitor|مقارنة\s+شركات|نقاط\s+قوة\s+المنافس)/i.test(m)) return 'COMPETITOR_INTEL';
-  if (/(ضغط\s+العمل|إرهاق|burnout|توازن|صحة\s+نفسية|رفاه|wellbeing|اكتئاب|قلق|تعب)/i.test(m)) return 'WELLBEING_COACH';
-  if (/(مبيعات|بيع|إقناع\s+العميل|اعتراض|إغلاق\s+الصفقة|sales\s+pitch|cold\s+call|conversion)/i.test(m)) return 'SALES_COACH';
-  if (/(اكتب\s+محتوى|منشور\s+سوشيال|فيديو\s+سكريبت|content\s+creator|hashtag|caption|thread\s+تويتر)/i.test(m)) return 'CONTENT_CREATOR';
-  if (/(توظيف|تعيين|وصف\s+وظيفي|مقابلة\s+عمل|hiring|recruitment|job\s+description|بناء\s+الفريق)/i.test(m)) return 'HIRING_ADVISOR';
-  // ── الوكلاء العامة (أوسع نطاقاً — تأتي بعد المتخصصة) ────────────────
-  if (/(مال(ي|ية)?|cash[\s-]?flow|تدفق نقدي|توقعات\s+مالية|breakeven|نقطة\s+التعادل|cfo|الفلوس|إيرادات|تكاليف|ضريب|ضراي?ب|tax|تأمين(ات)?|insurance|راتب|اجر|مرتب|payroll|صافي|اجمالي\s*تكلفة)/i.test(m)) return 'CFO_AGENT';
-  if (/(قانون|عقد|تأسيس\s+شركة|تشريع|legal|محام)/i.test(m)) return 'LEGAL_GUIDE';
-  if (/(عقار|إيجار|شقة|أرض|roi|عائد\s+الاستثمار|real\s*estate)/i.test(m)) return 'REAL_ESTATE';
-  if (/(منحة|مسابقة|تمويل|هاكاثون|grant|funding)/i.test(m)) return 'OPPORTUNITY_RADAR';
-  if (/(قصة\s+نجاح|كيف\s+نجحت|success|case\s+study|متحف)/i.test(m)) return 'SUCCESS_MUSEUM';
-  if (/(خطأ|أخطاء|تحذير|مخاطر|risk|warning)/i.test(m)) return 'MISTAKE_SHIELD';
-  if (/(خطة|business\s*plan|خطوات\s+تنفيذ|دراسة\s+جدوى|جدوى)/i.test(m)) return 'PLAN_BUILDER';
-  if (/(فكرة|swot|تقييم\s+فكرة|validate)/i.test(m)) return 'IDEA_VALIDATOR';
-  return 'GENERAL_CHAT';
-}
-
 async function routerNode(state: typeof SupervisorState.State) {
   const lastMessage = state.messages[state.messages.length - 1]?.content as string;
 
@@ -248,22 +177,13 @@ async function routerNode(state: typeof SupervisorState.State) {
     };
   }
 
-  let intent: string;
+  let route: IntentRoute;
   try {
-    const { result } = await safeGenerateText(
-      {
-        model: MODELS.LITE,
-        system: INTENT_CLASSIFIER_PROMPT,
-        prompt: `سياق الواجهة: ${JSON.stringify(state.uiContext || {})}
-رسالة المستخدم: ${lastMessage}`,
-        // الراوتر هو أكثر استدعاء يستهلك من الحصة. retries هنا تُضاعف
-        // مشكلة الـ 429 وتُفرغ الـ bucket المجاني بسرعة. نُلغي الـ retries
-        // ونعتمد على fallback heuristic أدناه عند فشل النداء.
-        maxRetries: 0,
-      },
-      { agent: 'router', userId: state.userId, softCostBudgetUsd: 0.005 },
-    );
-    intent = result.text;
+    route = await routeIntent({
+      message: lastMessage,
+      uiContext: state.uiContext,
+      userId: state.userId,
+    });
   } catch (e) {
     if (e instanceof PromptInjectionBlockedError) {
       return {
@@ -272,57 +192,17 @@ async function routerNode(state: typeof SupervisorState.State) {
         messages: [new AIMessage('تم رفض الطلب: اكتُشفت محاولة حقن أوامر في الرسالة. يرجى إعادة الصياغة.')],
       };
     }
-    // Fallback ذكي عند فشل الـ Router (quota، شبكة، ...): نصنّف النية
-    // محلياً عبر كلمات مفتاحية حتى لا نُفشل المحادثة بالكامل.
-    intent = heuristicIntent(lastMessage);
-    // LLM router failed — heuristic fallback used
+    throw e;
   }
 
-  const cleaned = intent.trim().toUpperCase();
-  const validIntents = [
-    'IDEA_VALIDATOR', 'PLAN_BUILDER', 'MISTAKE_SHIELD',
-    'SUCCESS_MUSEUM', 'OPPORTUNITY_RADAR', 'CFO_AGENT',
-    'LEGAL_GUIDE', 'REAL_ESTATE', 'ADMIN',
-    'COMPETITOR_INTEL', 'WELLBEING_COACH', 'SALES_COACH',
-    'CONTENT_CREATOR', 'FINANCIAL_MODELING', 'PITCH_DECK',
-    'PRODUCT_MANAGER', 'HIRING_ADVISOR',
-    'CEO_AGENT', 'COO_AGENT', 'CMO_AGENT', 'CTO_AGENT',
-    'CLO_AGENT', 'CHRO_AGENT', 'CSO_AGENT',
-    'GENERAL_CHAT',
-  ];
+  // سطر واحد لكل قرار: النية، العقدة، السبب، والمصدر (نموذج أم fallback حتمي).
+  logIntentRoute(route, { userId: state.userId, messageLength: (lastMessage || '').length });
 
-  const matched = validIntents.find(i => cleaned.includes(i)) || 'GENERAL_CHAT';
-
-  const stepMap: Record<string, string> = {
-    IDEA_VALIDATOR: 'idea_validator_node',
-    PLAN_BUILDER: 'plan_builder_node',
-    MISTAKE_SHIELD: 'mistake_shield_node',
-    SUCCESS_MUSEUM: 'success_museum_node',
-    OPPORTUNITY_RADAR: 'opportunity_radar_node',
-    CFO_AGENT: 'cfo_agent_node',
-    LEGAL_GUIDE: 'legal_guide_node',
-    REAL_ESTATE: 'real_estate_node',
-    ADMIN: 'admin_node',
-    COMPETITOR_INTEL: 'competitor_intel_node',
-    WELLBEING_COACH: 'wellbeing_coach_node',
-    SALES_COACH: 'sales_coach_node',
-    CONTENT_CREATOR: 'content_creator_node',
-    FINANCIAL_MODELING: 'financial_modeling_node',
-    PITCH_DECK: 'pitch_deck_node',
-    PRODUCT_MANAGER: 'product_manager_node',
-    HIRING_ADVISOR: 'hiring_advisor_node',
-    CEO_AGENT: 'ceo_agent_node',
-    COO_AGENT: 'coo_agent_node',
-    CMO_AGENT: 'cmo_agent_node',
-    CTO_AGENT: 'cto_agent_node',
-    CLO_AGENT: 'clo_agent_node',
-    CHRO_AGENT: 'chro_agent_node',
-    CSO_AGENT: 'cso_agent_node',
-    GENERAL_CHAT: 'general_chat_node',
-  };
+  const matched = route.intent;
+  const nextStep = route.node;
 
   const userId = state.userId || 'guest-system';
-  const agentBucket = stepMap[matched].replace(/_node$/, '') || 'general_chat';
+  const agentBucket = nextStep.replace(/_node$/, '') || 'general_chat';
   const rl = rateLimitAgent(userId, agentBucket, { limit: 15, windowMs: 60_000 });
   if (!rl.allowed) {
     return {
@@ -332,7 +212,7 @@ async function routerNode(state: typeof SupervisorState.State) {
     };
   }
 
-  return { intent: matched, nextStep: stepMap[matched] };
+  return { intent: matched, nextStep };
 }
 
 async function ideaValidatorNode(state: typeof SupervisorState.State) {
