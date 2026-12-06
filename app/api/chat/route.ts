@@ -21,6 +21,11 @@ import { createSettlement, type Settlement } from '@/src/lib/billing/settlement'
 import { isTerminalEvent } from '@/src/lib/chat/stream-outcome';
 import { startTurnCost, settleTurnCost } from '@/src/lib/llm/turn-cost';
 import { providerRefusal } from '@/src/lib/llm/provider-refusal';
+import {
+  projectCapacityFromError,
+  projectCapacityMessage,
+  providerCapacityMessage,
+} from '@/src/lib/llm/project-budget';
 import { resolvePlanId } from '@/src/lib/billing/authoritative-plan';
 import {
   councilEnabled,
@@ -612,6 +617,17 @@ export async function POST(req: NextRequest) {
         const details = toErrorDetails(error);
         // رفض المزوّد (429/حصة) ليس مهلة ولا مشكلة اتصال. نفحصه أولاً حتى لا
         // يُعرض للمستخدم كأن الاتصال هو الذي فشل، ونُسجّله كرفض بسبب المزوّد.
+        // سقف المشروع اليومي يُفحص أولاً: رسالته تحمل وقت العودة، وهي أدق من
+        // «جرّب بعد قليل» التي كانت تُقال للمستخدم عند كل رفض.
+        const capacity = projectCapacityFromError(error) ?? projectCapacityFromError(details.message);
+        if (capacity) {
+          log.error({
+            msg: 'project_capacity_exhausted',
+            used: capacity.used,
+            cap: capacity.cap,
+            resetsAt: capacity.resetsAt.toISOString(),
+          });
+        }
         const refusal = providerRefusal(error) ?? providerRefusal(details.message);
         if (refusal) {
           log.error({
@@ -626,9 +642,10 @@ export async function POST(req: NextRequest) {
         // تصنيف الأخطاء الشائعة لرسالة عربية أوضح للمستخدم.
         const lowered = (details.message || '').toLowerCase();
         let userMessage = 'عذراً، كلميرون بيواجه مشكلة فنية حالياً.';
-        if (refusal) {
-          userMessage =
-            'الخدمة غير متاحة مؤقتاً عند مزوّد النموذج، ولم يُخصم أي رصيد لهذه المحاولة. جرّب بعد قليل.';
+        if (capacity) {
+          userMessage = projectCapacityMessage(capacity.resetsAt);
+        } else if (refusal) {
+          userMessage = providerCapacityMessage();
         } else if (lowered.includes('api key') || lowered.includes('unauthorized') || lowered.includes('401') || lowered.includes('permission')) {
           userMessage =
             'مفتاح Gemini غير صالح أو غير مفعّل. يرجى مراجعة إعدادات الـ API في لوحة الإدارة.';
