@@ -18,6 +18,7 @@ import { toErrorDetails } from '@/src/lib/errors/to-message';
 import { runWithLearningContext } from '@/src/lib/learning/context';
 import { createSettlement, type Settlement } from '@/src/lib/billing/settlement';
 import { isTerminalEvent } from '@/src/lib/chat/stream-outcome';
+import { providerRefusal } from '@/src/lib/llm/provider-refusal';
 
 export const runtime = 'nodejs';
 
@@ -501,13 +502,25 @@ export async function POST(req: NextRequest) {
         }
       } catch (error: unknown) {
         const details = toErrorDetails(error);
-        log.error({ msg: 'Chat SSE error', error: details.message, stack: details.stack });
+        // رفض المزوّد (429/حصة) ليس مهلة ولا مشكلة اتصال. نفحصه أولاً حتى لا
+        // يُعرض للمستخدم كأن الاتصال هو الذي فشل، ونُسجّله كرفض بسبب المزوّد.
+        const refusal = providerRefusal(error) ?? providerRefusal(details.message);
+        if (refusal) {
+          log.error({
+            msg: 'provider_refusal',
+            providerStatus: refusal.status,
+            providerReason: refusal.reason,
+            error: details.message,
+          });
+        } else {
+          log.error({ msg: 'Chat SSE error', error: details.message, stack: details.stack });
+        }
         // تصنيف الأخطاء الشائعة لرسالة عربية أوضح للمستخدم.
         const lowered = (details.message || '').toLowerCase();
         let userMessage = 'عذراً، كلميرون بيواجه مشكلة فنية حالياً.';
-        if (lowered.includes('quota') || lowered.includes('rate') || lowered.includes('429') || lowered.includes('resource_exhausted')) {
+        if (refusal) {
           userMessage =
-            'الخدمة وصلت لحد الاستخدام المؤقت من Gemini. حاول تاني بعد دقيقة، أو رقّي مفتاح الـ API لباقة مدفوعة لاستخدام مكثف.';
+            'الخدمة غير متاحة مؤقتاً عند مزوّد النموذج، ولم يُخصم أي رصيد لهذه المحاولة. جرّب بعد قليل.';
         } else if (lowered.includes('api key') || lowered.includes('unauthorized') || lowered.includes('401') || lowered.includes('permission')) {
           userMessage =
             'مفتاح Gemini غير صالح أو غير مفعّل. يرجى مراجعة إعدادات الـ API في لوحة الإدارة.';

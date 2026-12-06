@@ -12,6 +12,7 @@
 
 import { MODELS } from '@/src/lib/gemini';
 import { safeGenerateObject, PromptInjectionBlockedError } from '@/src/lib/llm/gateway';
+import { providerRefusal, type ProviderRefusal } from '@/src/lib/llm/provider-refusal';
 import {
   CouncilOutputSchema,
   type CouncilOutput,
@@ -136,29 +137,45 @@ const t0 = Date.now();
 
 ابدأ التداول وأخرج JSON مطابقاً للـ Schema المطلوب فقط.`;
 
-  const { result } = await safeGenerateObject(
-    {
-      model: MODELS.PRO,
-      system,
-      prompt,
-      schema: CouncilOutputSchema,
-      // Fail fast on capacity errors so the gateway's PRO→FLASH→LITE cascade
-      // can take over without burning seconds on the AI-SDK's internal
-      // retry/back-off (which compounds 429s during quota exhaustion).
-      maxRetries: 0,
-    },
-    {
-      agent: `${input.agentName}:council:${mode}`,
-      userId: input.userId,
-      softCostBudgetUsd:
-        input.softCostBudgetUsd ?? (mode === 'fast' ? 0.02 : 0.05),
-      // Both ceilings stay well inside the route's 50s deadline, so a council
-      // that cannot answer fails with a real error instead of leaving the turn
-      // silent until the deadline refunds it.
-      timeoutMs: COUNCIL_ATTEMPT_TIMEOUT_MS,
-      budgetMs: COUNCIL_CALL_BUDGET_MS,
-    },
-  );
+  const callArgs = {
+    system,
+    prompt,
+    schema: CouncilOutputSchema,
+    // Fail fast on capacity errors so the gateway's PRO→FLASH→LITE cascade
+    // can take over without burning seconds on the AI-SDK's internal
+    // retry/back-off (which compounds 429s during quota exhaustion).
+    maxRetries: 0,
+  } as const;
+
+  const ctx = {
+    agent: `${input.agentName}:council:${mode}`,
+    userId: input.userId,
+    softCostBudgetUsd: input.softCostBudgetUsd ?? (mode === 'fast' ? 0.02 : 0.05),
+    // Both ceilings stay well inside the route's 50s deadline, so a council
+    // that cannot answer fails with a real error instead of leaving the turn
+    // silent until the deadline refunds it.
+    timeoutMs: COUNCIL_ATTEMPT_TIMEOUT_MS,
+    budgetMs: COUNCIL_CALL_BUDGET_MS,
+  };
+
+  let result: { object: unknown };
+  let refusal: ProviderRefusal | null = null;
+  try {
+    result = (
+      await safeGenerateObject({ model: MODELS.PRO, ...callArgs }, ctx)
+    ).result;
+  } catch (e) {
+    // رفض المزوّد (429 / حصة) ليس عيباً في الطلب: نُكمل على نموذج أخف داخل
+    // نفس الميزانية بدلاً من إفشال الدور، ونعلن في المخرج أنه أخف.
+    refusal = providerRefusal(e);
+    if (!refusal) throw e;
+    result = (
+      await safeGenerateObject(
+        { model: MODELS.FLASH, ...callArgs },
+        { ...ctx, agent: `${input.agentName}:council:${mode}:degraded` },
+      )
+    ).result;
+  }
 
   const output = result.object as CouncilOutput;
   const meta: CouncilMeta = {
@@ -166,6 +183,7 @@ const t0 = Date.now();
     experts: routeExperts,
     routeRationale: routeRationale,
     durationMs: Date.now() - t0,
+    ...(refusal ? { degraded: { reason: 'provider_refusal' as const, detail: refusal.reason } } : {}),
   };
 
   return {
@@ -237,7 +255,14 @@ export function formatCouncilAsMarkdown(
       `- المراجعة الأخلاقية: ${out.qualityNotes.ethicalReview}`
     : '';
 
+  // جملة واحدة ثابتة: أخف، لسبب مؤقت، وليست مخرجات المجلس الكاملة — بلا
+  // تفاصيل فواتير أو أسماء نماذج، حتى تُقرأ كحالة منتج لا كحادثة.
+  const degradedNote = meta.degraded
+    ? '> ⚠️ إجابة أخف مؤقتاً — نسخة مختصرة وليست مخرجات المجلس الكاملة.\n\n'
+    : '';
+
   return (
+    degradedNote +
     `## 🏛️ مجلس ${agentDisplayNameAr || 'الخبراء'}\n` +
     `*مجال التداول: ${meta.domain} — الخبراء: ${expertsAr}*\n\n` +
     `### 1) التشخيص\n${out.diagnosis}\n\n` +

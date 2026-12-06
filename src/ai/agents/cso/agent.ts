@@ -23,7 +23,7 @@ export async function csoAgentAction(input: CSOInput): Promise<string> {
         : CSO_SYSTEM_PROMPT;
 
       const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
-        model: MODELS.PRO,
+        model: MODELS.FLASH,
         system: systemPrompt,
         prompt: `القطاع: ${input.industry || 'غير محدد'}
 مرحلة الشركة: ${input.currentStage || 'غير محددة'}
