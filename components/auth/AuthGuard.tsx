@@ -3,7 +3,8 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
-import { Loader2 } from "lucide-react";
+import { Loader2, RefreshCw } from "lucide-react";
+import { decideGuardAction } from "./guard-decision";
 
 interface AuthGuardProps {
   children: React.ReactNode;
@@ -29,75 +30,67 @@ function clearJustOnboarded() {
   try { sessionStorage.removeItem("kalmeron_just_onboarded"); } catch {}
 }
 
+function FullScreenLoader({ label }: { label: string }) {
+  return (
+    <div className="min-h-screen bg-[#0A0A0F] flex items-center justify-center">
+      <div className="flex flex-col items-center gap-4">
+        <Loader2 className="w-10 h-10 text-[rgb(var(--brand-cyan))] animate-spin" />
+        <p className="text-neutral-400 text-sm">{label}</p>
+      </div>
+    </div>
+  );
+}
+
 export function AuthGuard({ children, requireProfile = true }: AuthGuardProps) {
-  const { user, dbUser, loading, dbUserLoading } = useAuth();
+  const { user, dbUser, loading, dbUserLoading, dbUserError, refreshDBUser } = useAuth();
   const router = useRouter();
 
-  useEffect(() => {
-    if (loading) return;
+  const action = decideGuardAction({
+    loading,
+    signedIn: Boolean(user),
+    requireProfile,
+    dbUserLoading,
+    dbUserPresent: Boolean(dbUser),
+    profileCompleted: Boolean(dbUser?.profile_completed),
+    profileFetchFailed: Boolean(dbUserError),
+    justOnboarded: isJustOnboarded(),
+  });
 
-    if (!user) {
+  useEffect(() => {
+    if (action === "login") {
       router.replace("/auth/login");
       return;
     }
-
-    if (requireProfile) {
-      // Wait for the Firestore profile fetch before deciding on onboarding —
-      // checking against `null` would race with the in-flight fetch.
-      if (dbUserLoading) return;
-
-      // dbUser is null here either because:
-      // 1. The Firestore fetch failed (network/permissions error), OR
-      // 2. This is a brand-new user whose doc doesn't exist yet.
-      // In both cases, redirect to onboarding — never return a blank screen.
-      if (!dbUser || !dbUser.profile_completed) {
-        // Don't redirect if the user JUST completed onboarding and the
-        // Firestore write / React context update is still propagating.
-        // The flag is set in finalizeOnboarding() and survives the onboarding
-        // page unmount so it's visible here on the destination page.
-        if (isJustOnboarded()) return;
-        router.replace("/onboarding");
-        return;
-      }
-
-      // Profile is confirmed complete — safe to clear the just-onboarded flag.
-      if (dbUser.profile_completed) {
-        clearJustOnboarded();
-      }
+    if (action === "onboarding") {
+      router.replace("/onboarding");
+      return;
     }
-  }, [user, dbUser, loading, dbUserLoading, router, requireProfile]);
+    if (action === "render" && dbUser?.profile_completed) clearJustOnboarded();
+  }, [action, router, dbUser?.profile_completed]);
 
-  // Hold the loader while either auth OR (when required) the profile is still
-  // resolving so we never flash protected content to a not-yet-onboarded user.
-  if (loading || (requireProfile && user && dbUserLoading)) {
-    return (
-      <div className="min-h-screen bg-[#0A0A0F] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <Loader2 className="w-10 h-10 text-[rgb(var(--brand-cyan))] animate-spin" />
-          <p className="text-neutral-400 text-sm">جاري التحقق من هويتك...</p>
-        </div>
-      </div>
-    );
+  if (action === "wait" || action === "login" || action === "onboarding") {
+    return <FullScreenLoader label="جاري التحقق من هويتك..." />;
   }
 
-  if (!user) return null;
-
-  // Profile required but missing/incomplete → redirect already queued above.
-  // Exception: if the user JUST onboarded, trust the optimistic state and
-  // render children immediately instead of returning null (which would flash
-  // a blank screen while the context catches up).
-  if (requireProfile && (!dbUser || !dbUser.profile_completed)) {
-    if (isJustOnboarded()) {
-      // Optimistic: render children; effect will clear the flag once confirmed.
-      return <>{children}</>;
-    }
-    // Redirect is already queued by the effect — show spinner instead of a
-    // completely blank screen while Next.js navigation completes.
+  // قراءة الملف فشلت: لا نعرف حالته، فلا نحكم عليه. الشخص يعيد المحاولة
+  // بدل أن يُقذف إلى onboarding ويظن أنه فقد حسابه.
+  if (action === "profile-error") {
     return (
-      <div className="min-h-screen bg-[#0A0A0F] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <Loader2 className="w-10 h-10 text-[rgb(var(--brand-cyan))] animate-spin" />
-          <p className="text-neutral-400 text-sm">جاري التحميل…</p>
+      <div className="min-h-screen bg-[#0A0A0F] flex items-center justify-center px-6">
+        <div className="max-w-md text-center space-y-4">
+          <h1 className="text-white text-lg font-semibold">تعذّر تحميل ملفك الشخصي</h1>
+          <p className="text-neutral-400 text-sm leading-relaxed">
+            لم يُفقد أي شيء من بياناتك. تعذّر الوصول إلى ملفك الآن، وهذا غالباً اتصال
+            لحظي. أعد المحاولة.
+          </p>
+          <button
+            type="button"
+            onClick={() => void refreshDBUser()}
+            className="inline-flex items-center gap-2 rounded-xl bg-[rgb(var(--brand-cyan))] px-4 py-2 text-sm font-semibold text-black"
+          >
+            <RefreshCw size={16} />
+            إعادة المحاولة
+          </button>
         </div>
       </div>
     );
