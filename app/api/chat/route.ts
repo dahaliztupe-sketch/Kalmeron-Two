@@ -319,6 +319,8 @@ export async function POST(req: NextRequest) {
         const seenPhases = new Set<string>(['router']);
         let finalText = '';
         let finalIntent = '';
+        // العقد التي تعاملت مع الدور، بالترتيب — للتحقق من المسار الفعلي.
+        const nodePath: string[] = [];
 
         type StreamEvent = {
           event?: string;
@@ -361,6 +363,10 @@ export async function POST(req: NextRequest) {
                 });
               }
             }
+          }
+
+          if (ev.event === 'on_chain_start' && typeof ev.name === 'string' && ev.name.endsWith('_node')) {
+            nodePath.push(ev.name);
           }
 
           // الحالة النهائية للجراف
@@ -484,6 +490,7 @@ export async function POST(req: NextRequest) {
           charged: userId !== 'guest-system',
           kept: settlement.isSettled(),
           terminal: sentTerminal,
+          nodes: nodePath,
         });
         clearTimeout(deadlineTimer);
         // Last line of defence: if this request never reached a terminal event,
