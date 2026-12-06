@@ -139,7 +139,7 @@ function lazy<T extends object>(getter: () => T): T {
 
 const app = lazy<FirebaseApp>(() => getFirebaseApp());
 
-const db = lazy<Firestore>(() => {
+function makeFirestore(): Firestore {
   if (_db) return _db;
   const application = getFirebaseApp();
   // Touch optimizer once to register the app (matches previous eager behavior).
@@ -148,7 +148,36 @@ const db = lazy<Firestore>(() => {
     ? getFirestore(application, firestoreDatabaseId)
     : getFirestore(application);
   return _db;
-});
+}
+
+/**
+ * `db` MUST be a real Firestore instance in the browser.
+ *
+ * Every modular call (`doc`, `collection`, `getDoc`, `setDoc`, …) validates its
+ * first argument with `instanceof Firestore`. A Proxy over a plain object is
+ * not a Firestore instance, so exporting the lazy Proxy as `db` made every
+ * client-side Firestore call throw
+ * `invalid-argument: Expected first argument to doc() to be a
+ * CollectionReference, a DocumentReference or FirebaseFirestore`.
+ *
+ * Auth kept working because firebase/auth duck-types its instance argument, so
+ * the breakage only showed up as missing data: no `users/{uid}` profile doc was
+ * ever created, and signed-in reads/writes (chat history, ideas, saved prompts,
+ * feedbacks) failed silently behind a console.error.
+ *
+ * The browser gets a real instance up front. On the server the client SDK is
+ * not used (server code goes through firebase-admin), so the lazy Proxy stays
+ * there and keeps build-time module evaluation from initializing Firebase when
+ * the NEXT_PUBLIC_* vars are absent.
+ */
+function resolveDb(): Firestore {
+  if (typeof window === 'undefined' || !isFirebaseConfigured()) {
+    return lazy<Firestore>(() => makeFirestore()) as Firestore;
+  }
+  return makeFirestore();
+}
+
+const db: Firestore = resolveDb();
 
 const auth = lazy<Auth>(() => {
   if (_auth) return _auth;
