@@ -62,7 +62,11 @@ The earlier guesses in this item (a usage limit, a stuck queue, a GitHub inciden
 
 `/api/billing/checkout` and `/api/billing/fawry/checkout` both return 503 with an Arabic "not enabled yet" message when their keys are absent, which is the case today. `/pricing` says the product is experimental and no payment is taken, and that is true.
 
-Residual: `src/lib/billing/plans.ts` still carries placeholder prices, and three unused components sit in `components/billing/`. Before any merchant key is added, the prices and the `/pricing` copy must be real first, in that order.
+Residual: `src/lib/billing/plans.ts` still carries placeholder prices. Before any merchant key is added, the prices and the `/pricing` copy must be real first, in that order.
+
+Correction, 2026-12-07: this line used to say "three unused components sit in `components/billing/`". That was wrong when it was written. At the commit that wrote it (`e67769ef`, 3 December) three of the four files had real importers (`BillingTab` in the settings page, `UpgradeBanner` in `AppShell`, `CreditExhaustedBanner` in three dashboard pages) and only `TurnCounter` had none, which #471 referenced the next day. Today all four are imported. The only dead payment artifact found by a full sweep of every `.ts`/`.tsx` was the Stripe checkout route.
+
+What that is worth: a "no references found" result is only as good as the glob it ran over. This one claimed three orphans where a correct sweep finds at most one, so it was probably scoped to `app/**` or to default imports only, and it was never re-run after the files were re-adopted.
 
 ## 3. Age requirement — resolved for the account holder, one residual rule
 
