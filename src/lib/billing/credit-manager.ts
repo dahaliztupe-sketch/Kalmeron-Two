@@ -116,9 +116,22 @@ export class CreditManager {
       const wallet = walletDoc.data() as CreditWallet | undefined;
       if (!wallet) return;
 
+      // الردّ لا يتجاوز حدّ الخطة أبداً. التسلسل الذي يفتح الثغرة: خصم قبل
+      // التصفير، فشل بعد التصفير، فيقع الردّ في الفترة الجديدة فوق رصيدها
+      // الكامل. النتيجة رصيد 101/100 يراه المستخدم، ثم تسوية الليل تقصّه
+      // فيرى رصيداً اختفى بلا استهلاك. السقف هنا يمنع الاثنين.
+      const capDaily =
+        typeof wallet.dailyLimit === 'number' && wallet.dailyLimit > 0
+          ? Math.min(wallet.dailyLimit, wallet.dailyBalance + charged.daily)
+          : wallet.dailyBalance + charged.daily;
+      const capMonthly =
+        typeof wallet.monthlyLimit === 'number' && wallet.monthlyLimit > 0
+          ? Math.min(wallet.monthlyLimit, wallet.monthlyBalance + charged.monthly)
+          : wallet.monthlyBalance + charged.monthly;
+
       transaction.update(walletRef, {
-        dailyBalance: wallet.dailyBalance + charged.daily,
-        monthlyBalance: wallet.monthlyBalance + charged.monthly,
+        dailyBalance: capDaily,
+        monthlyBalance: capMonthly,
         rolledOverCredits: (wallet.rolledOverCredits || 0) + charged.rollover,
         // The credits were not really consumed, so the lifetime figure stays
         // honest too rather than counting a refunded attempt as usage.
@@ -137,8 +150,8 @@ export class CreditManager {
         reason,
         plan: wallet.plan,
         timestamp: Timestamp.now(),
-        remainingDaily: wallet.dailyBalance + charged.daily,
-        remainingMonthly: wallet.monthlyBalance + charged.monthly,
+        remainingDaily: capDaily,
+        remainingMonthly: capMonthly,
       });
     });
   }
