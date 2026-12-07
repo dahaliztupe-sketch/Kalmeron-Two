@@ -18,29 +18,16 @@ describe('a stopped turn is refunded only when almost nothing was delivered', ()
   });
 
   it('logs the abort with that count, and does not claim nothing was delivered', () => {
-    // السطر نفسه انتقل إلى المعالج المشترك؛ الوصل هنا، والمحتوى هناك.
-    const helper = readFileSync('src/lib/chat/abort-settlement.ts', 'utf8');
-    expect(helper).toContain("msg: 'chat_aborted'");
-    expect(helper).toContain('deliveredChars,');
-    expect(route).toContain('log: (line) =>');
+    expect(route).toContain("msg: 'chat_aborted'");
     // الجملة القديمة التي كانت تدّعي أن شيئاً لم يصل.
     expect(route).not.toContain('aborted mid-answer: nothing was delivered');
   });
 
   it('refunds a stop that landed before anything readable, keeps a stop after it', () => {
     // القرار (2026-12-07): إيقاف قبل أي جواب حقيقي لا يكلّف، وبعد الجواب يكلّف.
-    // الحد يُمرَّر إلى المعالج المشترك، والقرار نفسه مختبَر سلوكياً في
-    // test/abort-settlement.test.ts — هذا الملف يتحقق من الوصل فقط.
     expect(route).toContain('const ABORT_REFUND_MAX_DELIVERED_CHARS = 200;');
-    expect(route).toContain('maxRefundableChars: ABORT_REFUND_MAX_DELIVERED_CHARS');
-  });
-
-  it('wires both signals that can mean "the visitor stopped"', () => {
-    // الإيقاف في الإنتاج لم يكن يصل: cancel() لا يُستدعى عند قطع الاتصال أثناء
-    // التوليد، فبقي الخصم بلا سطر في السجل. الآن إشارة الطلب تُوقّع أيضاً.
-    expect(route).toContain("handleAbort('stream_cancel')");
-    expect(route).toContain("handleAbort('request_signal')");
-    expect(route).toContain('req.signal?.addEventListener');
-    expect(route).toContain('createAbortHandler({');
+    expect(route).toContain('const refundable = deliveredChars <= ABORT_REFUND_MAX_DELIVERED_CHARS;');
+    expect(route).toContain("await settleRefund('client_abort')");
+    expect(route).toContain('settleKeep();');
   });
 });

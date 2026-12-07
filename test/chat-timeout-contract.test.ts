@@ -50,12 +50,10 @@ describe('chat timeouts', () => {
   });
 
   it('refunds the charge on every ending that is not a completed answer', () => {
-    // deadline and model error settle in the route; a client abort settles in
-    // the shared handler, because two signals can mean "the visitor stopped".
-    for (const reason of ["'deadline'", "'stream_error'"]) {
+    // deadline, client abort and model error each settle the charge.
+    for (const reason of ["'deadline'", "'client_abort'", "'stream_error'"]) {
       expect(route).toContain(`settleRefund(${reason})`);
     }
-    expect(readFileSync('src/lib/chat/abort-settlement.ts', 'utf8')).toContain("settleRefund('client_abort')");
     // ...and a finished answer keeps it.
     expect(route).toMatch(/send\('done'[\s\S]{0,120}settleKeep\(\)/);
   });
