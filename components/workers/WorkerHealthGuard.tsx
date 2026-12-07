@@ -21,7 +21,9 @@ const DISMISS_STORAGE_KEY = "kalmeron_worker_guard_dismissed";
 /** Worker keys that are relevant to a given page path prefix */
 const PATH_WORKER_MAP: Array<{ pathPrefix: string; workerKeys: string[] }> = [
   { pathPrefix: "/chat", workerKeys: ["embeddingsWorker", "pdfWorker"] },
-  { pathPrefix: "/egypt-calc", workerKeys: ["egyptCalc"] },
+  // /egypt-calc is not listed on purpose: the page states its own condition in
+  // one place (src/lib/egypt-calc/availability.ts) and hides the calculator, so
+  // a second banner here would say the same thing twice.
   { pathPrefix: "/pitch-practice", workerKeys: ["llmJudge"] },
   { pathPrefix: "/document", workerKeys: ["pdfWorker"] },
   { pathPrefix: "/rag", workerKeys: ["embeddingsWorker", "pdfWorker"] },
