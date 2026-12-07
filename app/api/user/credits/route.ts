@@ -104,6 +104,23 @@ export async function GET(req: NextRequest) {
     // راجع src/lib/billing/balance-view.ts.
     const view = balanceView(userPlanId, null, w);
     const total = planFromWallet.unlimited ? -1 : view.total;
+    // ماذا قرأ المسار في الوثيقة فعلاً، لا ماذا عرض. الخصم يكتب 99 ويقرأ
+    // المستخدم 100، ولا شيء في السجل اليوم يفرّق بين «الكتابة لم تقع»
+    // و«وقعت ثم أعاد شيء ملأ الوثيقة».
+    {
+      const { logger } = await import('@/src/lib/logger');
+      logger.info({
+        msg: 'credits_read',
+        userId,
+        storedMonthly: w?.monthlyBalance ?? null,
+        storedLimit: w?.monthlyLimit ?? null,
+        storedRollover: w?.rolledOverCredits ?? null,
+        storedResetAt: toIso(w?.monthlyResetAt),
+        viewMonthly: view.monthlyBalance,
+        viewLimit: view.monthlyLimit,
+        source: view.source,
+      });
+    }
     return new Response(
       JSON.stringify({
         plan: planFromWallet.id,
