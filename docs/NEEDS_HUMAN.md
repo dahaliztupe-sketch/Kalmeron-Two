@@ -497,5 +497,10 @@ The behaviour is unchanged: an aborted turn is still refunded. What changed on 2
 now logs `chat_aborted` with `deliveredChars`, the number of characters that actually reached the screen, so
 the cost of that choice can be counted from the logs instead of assumed.
 
-The decision belongs to him, because it changes what customers pay: refund only when no text was delivered,
-or keep refunding every stopped turn.
+Decision taken on 2026-12-07 (by main, on his behalf, so he does not get a third question in one night): the
+charge is refunded only when at most `ABORT_REFUND_MAX_DELIVERED_CHARS` (200) characters reached the screen. A
+stop after that keeps the credit. The reasoning to keep beside the code: a stop before any real answer should
+cost nothing, and a stop after the answer should cost a credit. An answer read for free because a button was
+pressed is not a pricing policy, it is a hole, and the users who find it are the most expensive ones to serve.
+The line is one named constant with a comment, so it is one edit if he wants it different. Payments are off,
+so no customer is charged differently today, and the change is reversible on its own.

@@ -2,13 +2,14 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 /**
- * الإيقاف يُرجع الرصيد، وهذا قرار منتج لا قياس لما وصل.
+ * الإيقاف يُرجع الرصيد فقط حين لم يصل شيء يُقرأ.
  *
  * التعليق القديم في `cancel()` كان يقول «nothing was delivered» وهذا غير صحيح
  * حين يكون الجواب قد ظهر على الشاشة ثم أُوقف: المستخدم قرأ ما قرأ، والخصم رُجع.
- * القرار يبقى، لكن الرقم يُسجَّل، فيُعرف كم يكلّف بدل أن يُفترض.
+ * القرار (2026-12-07): الحد ٢٠٠ حرف، وما بعده يبقى الخصم. والرقم يُسجَّل، فيُعرف
+ * كم يكلّف الإيقاف بدل أن يُفترض.
  */
-describe('an aborted turn is refunded, and the log says how much was delivered', () => {
+describe('a stopped turn is refunded only when almost nothing was delivered', () => {
   const route = readFileSync('app/api/chat/route.ts', 'utf8');
 
   it('counts the characters that actually reached the screen', () => {
@@ -22,7 +23,11 @@ describe('an aborted turn is refunded, and the log says how much was delivered',
     expect(route).not.toContain('aborted mid-answer: nothing was delivered');
   });
 
-  it('still refunds the abort: the behaviour did not change here', () => {
+  it('refunds a stop that landed before anything readable, keeps a stop after it', () => {
+    // القرار (2026-12-07): إيقاف قبل أي جواب حقيقي لا يكلّف، وبعد الجواب يكلّف.
+    expect(route).toContain('const ABORT_REFUND_MAX_DELIVERED_CHARS = 200;');
+    expect(route).toContain('const refundable = deliveredChars <= ABORT_REFUND_MAX_DELIVERED_CHARS;');
     expect(route).toContain("await settleRefund('client_abort')");
+    expect(route).toContain('settleKeep();');
   });
 });

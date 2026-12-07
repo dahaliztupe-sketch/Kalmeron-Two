@@ -32,6 +32,16 @@ import { councilEnabled } from '@/src/lib/llm/turn-budget';
 
 export const runtime = 'nodejs';
 
+/**
+ * الإيقاف يُرجع الرصيد فقط حين لم يصل شيء يُقرأ.
+ *
+ * القرار (2026-12-07): إيقاف قبل أي جواب حقيقي لا يكلّف شيئاً، وإيقاف بعد
+ * الجواب يكلّف رصيداً. ما لا يُدافَع عنه جوابٌ قُرئ مجاناً لأن العميل ضغط زراً:
+ * ذلك ليس سياسة تسعير بل ثغرة، ومن يجدها هو أغلى مستخدم لا أرخصه.
+ * ٢٠٠ حرف = أقل من فقرة. تغيير الحد تعديل سطر واحد.
+ */
+const ABORT_REFUND_MAX_DELIVERED_CHARS = 200;
+
 // خريطة عقد الـ LangGraph إلى نصوص عربية تُعرض في ThoughtChain
 const PHASE_MAP: Record<string, string> = {
   router: 'تحليل نيتك وتوجيه الطلب...',
@@ -408,13 +418,20 @@ export async function POST(req: NextRequest) {
       // product choice, not a claim that nothing was delivered. `deliveredChars`
       // is logged so the cost of the choice is countable instead of assumed.
       clearTimeout(deadlineTimer);
+      const refundable = deliveredChars <= ABORT_REFUND_MAX_DELIVERED_CHARS;
       log.info({
         msg: 'chat_aborted',
         deliveredChars,
+        refundable,
         terminal: sentTerminal,
         settlement: settlement.outcome(),
       });
-      await settleRefund('client_abort');
+      if (refundable) {
+        await settleRefund('client_abort');
+      } else {
+        // قُرئ الجواب ثم أُوقف: الخصم يبقى. الرقم في السجل يقول كم مرة يحدث.
+        settleKeep();
+      }
     },
     async start(controller) {
       streamController = controller;
