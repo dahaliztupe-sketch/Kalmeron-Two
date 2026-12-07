@@ -14,7 +14,11 @@ export const USER_FIELD_COLLECTIONS = [
   'validated_plans',
   'ideas',
   'business_plans',
-  'chat_history',
+  // Chat conversations are NOT a top-level collection: the chat page writes them to
+  // users/{uid}/chat_history/{convId} (app/(dashboard)/chat/page.tsx), so they are
+  // covered by USER_TREE_COLLECTION below. Listing the name here made the export
+  // print an empty `chat_history: []` next to the real conversations inside the
+  // user tree, and made the admin delete path a no-op. See test/account-data-map.test.ts.
   'user_memory',
   'saved_companies',
   'mistakes_viewed',

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/src/lib/firebase-admin';
+import { deleteUserData } from '@/src/lib/account/delete-account';
 import { requirePlatformAdmin } from '@/src/lib/security/require-admin';
 import { toErrorMessage } from '@/src/lib/errors/to-message';
 
@@ -45,11 +46,12 @@ export async function DELETE(req: NextRequest) {
   }
 
   try {
-    await Promise.allSettled([
-      adminDb.collection('users').doc(uid).delete(),
-      adminDb.collection('user_memory').doc(uid).delete(),
-      adminDb.collection('chat_history').doc(uid).delete(),
-    ]);
+    // Wipe through the shared map, not three hand-written deletes. The old version
+    // deleted the users/{uid} document only, which leaves its subcollections behind,
+    // including the conversations in users/{uid}/chat_history, and deleted a
+    // top-level chat_history document that nothing ever writes.
+    await deleteUserData(uid);
+    await adminDb.collection('user_memory').doc(uid).delete();
     await adminAuth.deleteUser(uid).catch(() => null);
     return NextResponse.json({ ok: true });
   } catch (e: unknown) {
