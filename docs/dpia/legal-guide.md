@@ -222,7 +222,7 @@ After mitigations, **R1, R2, R7, R9, R10** remain at "High" residual risk. These
 | Article 5 — Data minimization | PII redactor before LLM |
 | Article 12 — Consent | Granular consent ledger |
 | Article 17 — Sensitive data | Special categories blocked or require explicit consent |
-| Article 22 — Data retention | User-controlled deletion; no automated purge yet (NEEDS_HUMAN item 21) |
+| Article 22 — Data retention | Chat history is deleted by the user. Operational cost rows (`turn_costs`) are purged automatically once older than 365 days by `GET /api/cron/purge-turn-costs`, which records every run in `retention_runs`; consent, audit and financial ledgers are never touched. The window is stated in the storage-limitation line above and moves with the code |
 | Article 29 — Cross-border | **OPEN ISSUE — needs SDAIA opinion before Saudi launch** |
 | Article 31 — Breach notification | 72h to SDAIA + affected subjects |
 
