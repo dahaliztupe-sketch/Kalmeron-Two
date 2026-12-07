@@ -250,8 +250,16 @@ a sidecar someone configured and is down can make the status degraded. `/status`
 colours the new states neutral instead of red.
 
 Residual, and it is item 11: `/status` reads the summary written by the
-`health-probe` cron, so until `CRON_SECRET` is set the public page still says no
-measurement has arrived, and nothing watches the site overnight.
+`health-probe` cron.
+
+Corrected 2026-12-07: this line used to say the public page still showed no
+measurement because `CRON_SECRET` was unset. That is no longer true. The live
+page, read that afternoon, shows a summary timestamped 7 December 01:28, says
+all systems are normal with 100% readiness over the last 2880 minutes, and marks
+the scheduled tasks «محمي», which means the secret is set and the probe has
+written at least once. What is still unproven is the same as before: nobody has
+watched a full cycle of all seven schedules, and nothing watches the site
+overnight between probes.
 
 ## 18. Two optional things that would make the product better, neither blocking
 
