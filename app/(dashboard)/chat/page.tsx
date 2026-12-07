@@ -58,7 +58,7 @@ import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { reportClientError } from "@/src/lib/report-client-error";
 import { FAILURE_BODY, isFailureBubble } from "@/src/lib/chat/failure";
 
-import { Citation, ChatMessage, Conversation, SavedPrompt } from "@/src/lib/chat/page-types";
+import { Citation, ChatMessage, Conversation, CouncilResponse, SavedPrompt } from "@/src/lib/chat/page-types";
 import { COUNCIL_AGENTS, SLASH_COMMANDS, chipColorClasses, getDailyPrompts } from "@/src/lib/chat/page-data";
 import { ChatSidebar, SavedPromptsPanel } from "@/components/chat/ChatSidebar";
 import { MessageBubble } from "@/components/chat/MessageParts";
