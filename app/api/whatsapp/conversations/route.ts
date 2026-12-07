@@ -1,23 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { adminAuth, adminDb } from '@/src/lib/firebase-admin';
+import { adminDb } from '@/src/lib/firebase-admin';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
+import { requireUserId } from "@/src/lib/security/require-user";
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-async function requireAuth(req: NextRequest): Promise<string | null> {
-  const auth = req.headers.get('Authorization');
-  if (!auth?.startsWith('Bearer ')) return null;
-  try {
-    const dec = await adminAuth.verifyIdToken(auth.slice(7).trim());
-    return dec.uid;
-  } catch {
-    return null;
-  }
-}
 
 export async function GET(request: NextRequest) {
-  const userId = await requireAuth(request);
+  const userId = await requireUserId(request);
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const rl = rateLimit(request, { limit: 30, windowMs: 60_000, userId, scope: 'user' });

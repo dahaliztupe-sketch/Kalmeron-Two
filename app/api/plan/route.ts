@@ -5,23 +5,14 @@
  * DELETE /api/plan?id=<okrId> — حذف OKR
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { adminAuth, adminDb } from '@/src/lib/firebase-admin';
+import { adminDb } from '@/src/lib/firebase-admin';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import { Timestamp } from 'firebase-admin/firestore';
+import { requireUserId } from "@/src/lib/security/require-user";
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-async function requireAuth(req: NextRequest): Promise<string | null> {
-  const auth = req.headers.get('Authorization');
-  if (!auth?.startsWith('Bearer ')) return null;
-  try {
-    const dec = await adminAuth.verifyIdToken(auth.slice(7).trim());
-    return dec.uid || null;
-  } catch {
-    return null;
-  }
-}
 
 function col(userId: string) {
   return adminDb.collection('plan_okrs').doc(userId).collection('okrs');
@@ -31,7 +22,7 @@ export async function GET(req: NextRequest) {
   const rl = rateLimit(req, { limit: 30, windowMs: 60_000 });
   if (!rl.success) return rateLimitResponse();
 
-  const userId = await requireAuth(req);
+  const userId = await requireUserId(req);
   if (!userId) return NextResponse.json({ error: 'auth_required' }, { status: 401 });
 
   try {
@@ -60,7 +51,7 @@ export async function POST(req: NextRequest) {
   const rl = rateLimit(req, { limit: 20, windowMs: 60_000 });
   if (!rl.success) return rateLimitResponse();
 
-  const userId = await requireAuth(req);
+  const userId = await requireUserId(req);
   if (!userId) return NextResponse.json({ error: 'auth_required' }, { status: 401 });
 
   const body = await req.json() as {
@@ -96,7 +87,7 @@ export async function PUT(req: NextRequest) {
   const rl = rateLimit(req, { limit: 30, windowMs: 60_000 });
   if (!rl.success) return rateLimitResponse();
 
-  const userId = await requireAuth(req);
+  const userId = await requireUserId(req);
   if (!userId) return NextResponse.json({ error: 'auth_required' }, { status: 401 });
 
   const body = await req.json() as {
@@ -121,7 +112,7 @@ export async function DELETE(req: NextRequest) {
   const rl = rateLimit(req, { limit: 20, windowMs: 60_000 });
   if (!rl.success) return rateLimitResponse();
 
-  const userId = await requireAuth(req);
+  const userId = await requireUserId(req);
   if (!userId) return NextResponse.json({ error: 'auth_required' }, { status: 401 });
 
   const { searchParams } = new URL(req.url);
