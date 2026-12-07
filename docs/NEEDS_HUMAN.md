@@ -479,6 +479,9 @@ The refusal now comes from `consumeCredits` and names the wallet's own `monthlyR
 date is the one in the message, a wallet with a credit still charges, and the chat route no longer contains
 any reference to reserving or releasing turns.
 
-Residual: `app/api/council/route.ts` still reserves turns, and `/api/usage/turns` still reads the counter. The
-council is behind `KALMERON_COUNCIL_ENABLED` and off, so no customer can reach it today, but it is the same
-shape of bug and should be moved to the wallet next.
+The residual was closed in the same change on 2026-12-07, so there is no second gate left behind the flag:
+`app/api/council/route.ts` charges the wallet (`consumeCredits` at `councilTurnCost` credits) and refunds that
+charge when the council run ends with no answer; `/api/usage/turns` and `/api/user/credits` read the wallet, so
+the number on screen is the number the route refuses on. `src/lib/llm/turn-budget.ts` stays as a library with
+its own tests, but nothing under `app/` calls `reserveTurns`, `releaseTurns`, `readTurnBalance` or
+`turnBudgetMessage`, and `test/wallet-only-gate.test.ts` asserts that absence so it cannot come back quietly.

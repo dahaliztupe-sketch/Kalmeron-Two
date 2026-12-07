@@ -63,14 +63,12 @@ describe('رصيد الأسئلة الشهري', () => {
     expect(message).toContain('لم يُفقد أي شيء');
     expect(message).toContain(String(cap));
 
-    // مسار المحادثة يردّ 200 بالرسالة (الواجهة تعرضها كما هي) — لا 500.
+    // قرار 2026-12-07: لم يبقَ مسار في التطبيق يردّ بهذه الرسالة. العدّاد صار
+    // مكتبة فقط، والرفض من المحفظة وحدها. الرسالة تبقى مُختبَرة لأن سجلاً أو
+    // قارئاً قديماً قد يعرضها، لكن لا مسار يستدعيها.
     const route = readFileSync('app/api/chat/route.ts', 'utf8');
-    const at = route.indexOf("code: 'turn_budget_exhausted'");
-    expect(at).toBeGreaterThan(-1);
-    const block = route.slice(at, at + 700);
-    expect(block).toContain('status: 200');
-    expect(block).not.toContain('status: 500');
-    expect(block).toContain('message: turnBudgetMessage(reservation)');
+    expect(route).not.toContain("code: 'turn_budget_exhausted'");
+    expect(route).toContain("code: 'credits_exhausted'");
   });
 
   it('العدّاد يتجدّد على حدّ الشهر: شهر جديد = صفر', async () => {
@@ -148,9 +146,10 @@ describe('رصيد الأسئلة الشهري', () => {
     const ok = await readTurnBalance({ userId, limit: LIMIT, store: memoryTurnStore, now });
     expect(ok.available).toBe(true);
 
-    // والسطر الذي يُعدّ في السجلات موجود في مسار المحادثة.
+    // ولم يبقَ للعدّاد مسار يستدعيه: لا سطر تدهور في مسار المحادثة، لأن
+    // المحفظة وحدها ترفض ولم يبقَ عدّ يمرّ بلا عدّ.
     const route = readFileSync('app/api/chat/route.ts', 'utf8');
-    expect(route).toContain("msg: 'turn_budget_degraded'");
+    expect(route).not.toContain("msg: 'turn_budget_degraded'");
   });
 
   it('دور فشل بلا جواب يُرجع دوره المحجوز، فلا يُحسب سؤال لم يُجب', async () => {
@@ -166,10 +165,11 @@ describe('رصيد الأسئلة الشهري', () => {
     expect(released.released).toBe(true);
     expect(await memoryTurnStore.read(userId, turnPeriod(now).key)).toBe(0);
 
-    // ومسارات الرد تستدعي الإرجاع عند الاسترداد.
+    // ومسار المحادثة يُرجع الخصم نفسه، من المحفظة لا من العدّاد.
     const route = readFileSync('app/api/chat/route.ts', 'utf8');
-    expect(route).toContain('releaseReservedTurns(reason)');
-    expect(route).toContain('turn_budget_released');
+    expect(route).not.toContain('releaseReservedTurns(reason)');
+    expect(route).not.toContain('turn_budget_released');
+    expect(route).toContain('refundCredits(charged, reason)');
   });
 
   it('القيم من الإعدادات: الرصيد مشتق من أرصدة الخطط، واللجنة مغلقة افتراضياً', () => {

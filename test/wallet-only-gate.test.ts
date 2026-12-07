@@ -87,3 +87,38 @@ describe('the wallet is the only gate', () => {
     expect(route).toContain('credits_exhausted');
   });
 });
+
+describe('no second gate anywhere in the app routes', () => {
+  const read = (p: string) => readFileSync(p, 'utf8');
+
+  it('the council route charges the wallet, not a turn counter', () => {
+    const route = read('app/api/council/route.ts');
+    expect(route).not.toContain('reserveTurns');
+    expect(route).not.toContain('releaseTurns');
+    expect(route).not.toContain('turn_budget_exhausted');
+    expect(route).toContain('credits_exhausted');
+    expect(route).toContain('refundCredits');
+  });
+
+  it('the turns endpoint reports the wallet balance, not the counter', () => {
+    const route = read('app/api/usage/turns/route.ts');
+    expect(route).not.toContain('readTurnBalance');
+    expect(route).toContain('monthlyResetAt');
+  });
+
+  it('the credits endpoint shows the wallet number the enforcer uses', () => {
+    const route = read('app/api/user/credits/route.ts');
+    expect(route).not.toContain('readTurnBalance');
+    expect(route).toContain('balanceView(userPlanId, null, w)');
+  });
+
+  it('a stored wallet above the plan limit is displayed clamped, not inflated', async () => {
+    const { balanceView } = await import('@/src/lib/billing/balance-view');
+    const view = balanceView('free', null, { monthlyBalance: 250, monthlyLimit: 100, rolledOverCredits: 40 });
+    // الحد المعروض من الإعداد، والرصيد مقصوص عنده: لا 290 رصيداً في خطة 100.
+    expect(view.monthlyLimit).toBe(100);
+    expect(view.monthlyBalance).toBe(100);
+    expect(view.rolledOverCredits).toBe(40);
+    expect(view.source).toBe('wallet');
+  });
+});
