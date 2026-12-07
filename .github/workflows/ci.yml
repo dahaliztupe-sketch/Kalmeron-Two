@@ -77,6 +77,27 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm test -- --reporter=default --reporter=junit --outputFile=test-results.xml
         continue-on-error: false
+      # Vitest 5's default reporter builds its failure summary with Map.groupBy,
+      # which Node 20 does not have, so a failing run prints "Failed Tests N" and
+      # then an Unhandled Error instead of the test names. The junit file is
+      # written before that happens, so read the names out of it here.
+      - name: Name the failing tests
+        if: failure()
+        run: |
+          if [ ! -f test-results.xml ]; then
+            echo "no test-results.xml: the run died before writing results"
+            exit 0
+          fi
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          root = ET.parse("test-results.xml").getroot()
+          failed = 0
+          for case in root.iter("testcase"):
+              if case.find("failure") is not None or case.find("error") is not None:
+                  failed += 1
+                  print("FAILED", case.get("classname"), "::", case.get("name"))
+          print(f"{failed} failing test(s) listed above")
+          PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
