@@ -504,3 +504,50 @@ cost nothing, and a stop after the answer should cost a credit. An answer read f
 pressed is not a pricing policy, it is a hole, and the users who find it are the most expensive ones to serve.
 The line is one named constant with a comment, so it is one edit if he wants it different. Payments are off,
 so no customer is charged differently today, and the change is reversible on its own.
+
+## 29. One credit model, five writers, and a day of fixing the previous fix (read-only finding, 2026-12-07)
+
+The day's loop log shows the shape plainly. One decision, "one credit is one message" (#514, 10:02), produced
+five follow-ups in nine hours, each one an edge the previous change exposed:
+
+- #523 12:05 one source of truth for the balance
+- #527 13:07 the comparison copy stops promising a daily limit
+- #549 19:33 a refund could push a balance past the plan limit
+- #550 19:40 a downgrade burned paid credits instead of rolling them
+- #552 19:48 the monthly reset ate rolled-over paid credits
+- #556 21:58 the wallet becomes the only gate, after the turn counter disagreed with it
+
+Every one was a real bug and every one was fixed in the right place. The pattern is that the wallet's
+invariants are re-implemented in each writer: `src/lib/billing/credit-manager.ts` (`consumeCredits` and
+`refundCredits`), `src/lib/billing/reset-scheduler.ts`, `src/lib/billing/plan-transition.ts`,
+`app/api/chat/route.ts` (the refund path) and `src/lib/billing/reconcile.ts`. Each file decides on its own
+whether a balance may exceed the plan limit, whether rollover is spendable, and what the reset date means.
+
+The fix I would make, in its own PR when the money path is calm: a `src/lib/billing/wallet-rules.ts` that owns
+those three answers as pure functions, with one test per invariant, and each writer calling it instead of
+re-deriving it. The bugs above are then unrepresentable rather than individually patched. Not started, because
+it is a refactor of the money path and #556 has only just merged.
+
+## 30. Six pages promised numbers the code does not produce (read-only finding, 2026-12-07)
+
+Same class, six times in one day: `app/(dashboard)/settings/referrals/page.tsx` promised +500 and +5,000
+credits while nothing read `users.credits_bonus` (#544), the comparison pages promised a daily limit the
+enforcement no longer had (#527), `app/quality/page.tsx` claimed a continuous evaluation that no CI job runs
+(#543), `app/status/page.tsx` presented three samples as 2,880 minutes of monitoring (#541), and the pricing
+page still shows a ladder that cannot be bought (#530, kept deliberately).
+
+The fix I would make: one test that scans the user-facing pages for credit numbers, percentages and durations
+and requires each hit to come from the plans config, a declared-baseline constant, or a marker comment saying
+why the number is written by hand. `test/plan-numbers.test.ts` already does this for the ladder; extending the
+same idea to the other four surfaces would have caught all six before they shipped.
+
+## 31. NEEDS_HUMAN claims go stale because nothing dates the check (read-only finding, 2026-12-07)
+
+#534 was a correction of a claim in this file that was wrong when it was written (three components described
+as unused when three of four already had importers). #546 added a decision record because the constraint lived
+only in a code comment. The file is the place a future reader lands, and a wrong sentence in it is worse than
+no sentence.
+
+The fix I would make: every item ends with a line `Checked at: <commit> (<date>)`, and a small script run in CI
+fails when an item names a file that no longer exists or a symbol that is no longer in the tree. That turns
+"the doc is probably still true" into a check.
