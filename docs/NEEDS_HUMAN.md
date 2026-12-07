@@ -462,3 +462,23 @@ existing reconcile test changed with it: it used to assert rollover was clamped.
 Open residual: the charge path's own plan-mismatch branch (`consumeCredits`) still uses `Math.max`. It only
 runs when the wallet's stored plan disagrees with the authoritative one, which the two write paths above now
 prevent, but it should use `planTransition` too the next time that code is touched.
+
+## 27. The wallet is the only gate (decided by him, 2026-12-07)
+
+There used to be two gates for one message: the wallet, which resets 30 days after the account was created,
+and a separate turn counter, which reset on the calendar month. A customer who signed up on the 20th had the
+counter reset on the 1st and the wallet on the 20th, so using everything by the 5th left them refused with a
+reset date of the 1st of the next month while the screen showed a full balance.
+
+He chose (ب) on 2026-12-07: delete the separate turn counter for the chat path and let the wallet be the only
+gate. He accepted the one-time reset of the turn counter that comes with the change; it is a deliberate
+consequence, not a leak, and it hands out at most one month of extra turns once.
+
+The refusal now comes from `consumeCredits` and names the wallet's own `monthlyResetAt`, for both the
+`credits_exhausted` and the `daily_cap` branches. `test/wallet-only-gate.test.ts` pins it: the wallet's reset
+date is the one in the message, a wallet with a credit still charges, and the chat route no longer contains
+any reference to reserving or releasing turns.
+
+Residual: `app/api/council/route.ts` still reserves turns, and `/api/usage/turns` still reads the counter. The
+council is behind `KALMERON_COUNCIL_ENABLED` and off, so no customer can reach it today, but it is the same
+shape of bug and should be moved to the wallet next.

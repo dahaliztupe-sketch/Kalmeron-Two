@@ -95,8 +95,15 @@ describe('wiring', () => {
     expect(route).toContain("code: 'daily_cap'");
   });
 
-  it('a refused message gives the reserved turn back', () => {
-    expect(route).toContain("releaseReservedTurns('daily_cap')");
+  it('a refused message costs nothing, because nothing is reserved before the wallet says yes', () => {
+    // قرار 2026-12-07: المحفظة وحدها هي البوابة، فلا حجز أدوار يُرجَع.
+    expect(route).not.toContain('reserveTurns');
+    expect(route).not.toContain('releaseReservedTurns');
+    // الرفض يقع قبل الخصم: الفرع يعود قبل إنشاء التسوية.
+    const refusal = route.indexOf("reason === 'daily_cap'");
+    const charge = route.indexOf('const charged = creditResult.charged');
+    expect(refusal).toBeGreaterThan(-1);
+    expect(charge).toBeGreaterThan(refusal);
   });
 
   it('the daily bucket can never bind before the monthly limit', () => {
