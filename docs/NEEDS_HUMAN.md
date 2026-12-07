@@ -2,7 +2,7 @@
 
 Things the code cannot settle: accounts, settings, money, legal exposure, or a judgement call about what the product is. Each item says what is blocked, what I checked, and what the smallest decision looks like.
 
-Last reviewed: 2026-12-05 (early morning, against the tree and the live production build).
+Last reviewed: 2026-12-07 (night loop, against the tree; production was not deployed to).
 
 ## Decisions the agent took on 2026-12-03 (reverse any of them with one word)
 
@@ -378,3 +378,33 @@ upgraded to Identity Platform, which puts auth on the paid Google Cloud billing
 path, so it waits. Until then the honest position is
 the one now on the pages, and admin accounts should use Google sign-in with 2FA
 enabled on the Google account itself, which is free and needs no code.
+
+---
+
+## 24. The guest identity salt is still the one in the repository
+
+As of #502 a guest's daily allowance is tracked under two keys: the shared one
+for the whole day, and a second one per identity, so a single visitor reloading
+the demo can no longer take the whole allowance and lock everyone else out.
+
+The identity is the caller's IP address, hashed with `GUEST_IDENTITY_SALT`
+before it becomes a document id. That variable is **not set** in production, so
+the hash uses the default string that ships in `src/lib/plan/guest-cap.ts`.
+Anyone reading the repository can therefore turn a document id back into an
+IPv4 address by trying the space, which is about four billion values.
+
+Impact today is small: the document ids are only reachable with Admin SDK
+access, and nothing exposes them. It is worth closing anyway, and closing it
+needs no code and no deploy:
+
+- Set `GUEST_IDENTITY_SALT` to any long random string in the Vercel project's
+  environment variables (Production, and Preview if wanted). Changing it only
+  re-keys the identity counters; the worst case is that identities get a fresh
+  allowance once.
+- Optional, same place: `GUEST_PLAN_IDENTITY_CAP` (default 10),
+  `GUEST_ROLE_IDENTITY_CAP` (4), `GUEST_CHAT_IDENTITY_CAP` (20) tune the
+  per-identity share. The shared ceilings (`GUEST_PLAN_DAILY_CAP`,
+  `GUEST_ROLE_DAILY_CAP`, `GUEST_CHAT_DAILY_CAP`) are unchanged and stay the
+  outer bound.
+
+**Needs the owner:** adding the variable is a project-settings change.
