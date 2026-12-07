@@ -2,8 +2,15 @@
  * Referral System — Viral Growth Engine.
  *
  * Each user gets a unique referral code. When a new user signs up using a code:
- *   - Referrer earns: +1 free month on their current plan (or 500 bonus credits if free)
- *   - Referee earns: +50% bonus credits for first month
+ *   - Referrer is meant to earn: +1 free month on their current plan (or 500 bonus credits if free)
+ *   - Referee is meant to earn: +50% bonus credits for first month
+ *
+ * NOT DELIVERED YET, and this is the important line: the reward is written as
+ * `users/{uid}.credits_bonus` and nothing in the codebase reads that field. The
+ * balance the app enforces lives in `user_credits` (monthlyBalance and
+ * rolledOverCredits), so a referral records an amount that never reaches a
+ * wallet. The dashboard copy now says so; wiring the grant is a decision about
+ * granting value, not a cleanup.
  *
  * Storage: Firestore collection `referrals` keyed by referee uid.
  * Code generation: deterministic-ish (uid hash) so each user has one stable code.

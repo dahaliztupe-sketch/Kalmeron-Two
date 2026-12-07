@@ -57,7 +57,7 @@ export default function ReferralsPage() {
       try {
         await navigator.share({
           title: "انضم إلى Kalmeron AI",
-          text: "سجّل بكود الإحالة الخاص بي واحصل على رصيد مجاني.",
+          text: "سجّل بكود الإحالة الخاص بي.",
           url: stats.shareUrl,
         });
       } catch {
@@ -80,7 +80,7 @@ export default function ReferralsPage() {
               <Sparkles className="w-8 h-8 text-violet-400" />
               برنامج الإحالات
             </h1>
-            <p className="text-white/45 mt-2">ادعُ فريقك وأصدقاءك، وازدد رصيداً عندما يتحولون إلى مستخدمين نشطين.</p>
+            <p className="text-white/45 mt-2">ادعُ فريقك وأصدقاءك؛ تُسجَّل الإحالة باسمك، والمكافأة غير موصولة بالمحفظة بعد.</p>
           </div>
         </div>
 
@@ -93,13 +93,14 @@ export default function ReferralsPage() {
           <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.06] p-5">
             <Gift className="w-6 h-6 text-emerald-400 mb-3" />
             <div className="text-white/45 text-xs">المدعو يحصل على</div>
-            <div className="text-white text-xl font-bold mt-1">+500 رصيد فوري</div>
+            <div className="text-white text-xl font-bold mt-1">تُسجَّل الإحالة فقط</div>
+            <div className="text-white/35 text-xs mt-1">لا يُضاف رصيد حتى تُربط المكافآت بالمحفظة</div>
           </div>
           <div className="rounded-2xl border border-cyan-500/20 bg-cyan-500/[0.06] p-5">
             <CheckCircle2 className="w-6 h-6 text-cyan-400 mb-3" />
             <div className="text-white/45 text-xs">أنت تحصل على</div>
-            <div className="text-white text-xl font-bold mt-1">+5,000 رصيد</div>
-            <div className="text-white/35 text-xs mt-1">عند ترقية الصديق للخطة المدفوعة</div>
+            <div className="text-white text-xl font-bold mt-1">غير مفعّلة</div>
+            <div className="text-white/35 text-xs mt-1">تتطلب ترقية الصديق لخطة مدفوعة، والمدفوعات موقوفة الآن</div>
           </div>
           <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
             <TrendingUp className="w-6 h-6 text-amber-400 mb-3" />
