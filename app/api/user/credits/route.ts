@@ -2,6 +2,8 @@ import { NextRequest } from 'next/server';
 import { adminAuth, adminDb } from '@/src/lib/firebase-admin';
 import { getPlan, type PlanId } from '@/src/lib/billing/plans';
 import { pickPlanId } from '@/src/lib/billing/plan-source';
+import { balanceView, type TurnBalanceLike } from '@/src/lib/billing/balance-view';
+import { readTurnBalance } from '@/src/lib/llm/turn-budget';
 import { toErrorMessage } from '@/src/lib/errors/to-message';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import type { Timestamp } from 'firebase-admin/firestore';
@@ -98,22 +100,31 @@ export async function GET(req: NextRequest) {
         }
       | undefined;
     const planFromWallet = getPlan(userPlanId);
-    const total = planFromWallet.unlimited
-      ? -1
-      : (w?.dailyBalance || 0) + (w?.monthlyBalance || 0) + (w?.rolledOverCredits || 0);
+    // الحد من الإعداد وحده، والمتبقي من العدّاد الذي يحجز منه الخادم — نفس
+    // الرقم الذي يعرضه عدّاد المحادثة. راجع src/lib/billing/balance-view.ts.
+    let turns: TurnBalanceLike | null = null;
+    try {
+      turns = await readTurnBalance({ userId, planId: userPlanId });
+    } catch {
+      turns = null;
+    }
+    const view = balanceView(userPlanId, turns, w);
+    const total = planFromWallet.unlimited ? -1 : view.total;
     return new Response(
       JSON.stringify({
         plan: planFromWallet.id,
         planName: planFromWallet.nameAr,
-        dailyBalance: w?.dailyBalance || 0,
-        monthlyBalance: w?.monthlyBalance || 0,
-        rolledOverCredits: w?.rolledOverCredits || 0,
-        dailyLimit: w?.dailyLimit || planFromWallet.dailyCredits,
-        monthlyLimit: w?.monthlyLimit || planFromWallet.monthlyCredits,
+        // اليومي والشهري رصيد واحد الآن؛ نعيدهما معاً حتى لا ينكسر سطح قديم.
+        dailyBalance: view.monthlyBalance,
+        monthlyBalance: view.monthlyBalance,
+        rolledOverCredits: view.rolledOverCredits,
+        dailyLimit: view.monthlyLimit,
+        monthlyLimit: view.monthlyLimit,
         unlimited: !!w?.unlimited || planFromWallet.unlimited,
         total,
         dailyResetAt: toIso(w?.dailyResetAt),
-        monthlyResetAt: toIso(w?.monthlyResetAt),
+        monthlyResetAt: turns?.resetsAt ?? toIso(w?.monthlyResetAt),
+        balanceSource: view.source,
         initialized: true,
       }),
       { headers: { 'Content-Type': 'application/json' } }

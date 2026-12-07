@@ -1,0 +1,74 @@
+/**
+ * رقم واحد للرصيد في كل سطح: الحد من الإعداد، والمتبقي من العدّاد الذي يحجز
+ * منه الخادم. لا رقم مخزَّن يغلب الإعداد.
+ *
+ * الشكوى التي وُلد منها الملف: بعد تغيير السلم إلى 100 للمجاني، ظلّت بطاقات
+ * الرصيد تقول «من 3,000 رسالة» و«2,875» لأن `/api/user/credits` كان يفضّل
+ * `monthlyLimit` المخزَّن في المحفظة على إعداد الخطة، بينما عدّاد المحادثة
+ * (المنفَّذ فعلاً) يقول «41 من 100». رقمان لعملة واحدة.
+ *
+ * القاعدة هنا: المحفظة تُقرأ كفرق (كم بقي)، والحد الوحيد المسموح عرضه هو ما في
+ * `PLANS`. وأي متبقٍّ مخزَّن يُقصّ عند الحد، فلا يمكن أن يعرض سطح رقماً أكبر
+ * من خطة لم تُبَع.
+ */
+import { PLANS, type PlanId } from '@/src/lib/billing/plans';
+
+export interface StoredWalletLike {
+  monthlyBalance?: number;
+  monthlyLimit?: number;
+  rolledOverCredits?: number;
+}
+
+export interface TurnBalanceLike {
+  used: number;
+  limit: number;
+  remaining: number;
+  available: boolean;
+  /** تاريخ التجديد، حين يوفّره العدّاد. */
+  resetsAt?: string;
+}
+
+export interface BalanceView {
+  /** الحد المعروض: دائماً من الإعداد. */
+  monthlyLimit: number;
+  /** المتبقي: من العدّاد إن توفّر، وإلا من المحفظة مقصوصاً عند الحد. */
+  monthlyBalance: number;
+  /** رصيد مرحّل مخزَّن، مقصوص عند حد الشهر. */
+  rolledOverCredits: number;
+  total: number;
+  /** من أين جاء المتبقي — للتشخيص فقط. */
+  source: 'ledger' | 'wallet';
+}
+
+function num(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+/** الحد الوحيد المسموح عرضه لخطة. */
+export function planLimit(planId: PlanId): number {
+  return num(PLANS[planId]?.monthlyCredits);
+}
+
+export function balanceView(
+  planId: PlanId,
+  turns: TurnBalanceLike | null | undefined,
+  stored: StoredWalletLike | null | undefined,
+): BalanceView {
+  const limit = planLimit(planId);
+  const ledgerOk = Boolean(turns && turns.available);
+  const monthlyBalance = ledgerOk
+    ? clamp(num(turns?.remaining), 0, limit)
+    : clamp(num(stored?.monthlyBalance), 0, limit);
+  const rolledOverCredits = clamp(num(stored?.rolledOverCredits), 0, limit);
+  return {
+    monthlyLimit: limit,
+    monthlyBalance,
+    rolledOverCredits,
+    total: monthlyBalance + rolledOverCredits,
+    source: ledgerOk ? 'ledger' : 'wallet',
+  };
+}
