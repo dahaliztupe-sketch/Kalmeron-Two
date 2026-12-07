@@ -23,6 +23,7 @@ import {
 
 const DAY_ONE = new Date('2026-12-07T09:00:00.000Z');
 const DAY_TWO = new Date('2026-12-08T09:00:00.000Z');
+const DAY_THREE = new Date('2026-12-09T09:00:00.000Z'); // لمستخدم في اختبار التدهور وحده
 
 function freshStore(): ProjectUsageStore {
   const counts = new Map<string, number>();
@@ -69,7 +70,9 @@ describe('takeProjectRequest', () => {
     expect(utcDay(DAY_ONE)).toBe('2026-12-07');
   });
 
-  it('fails open when the counter store is unreachable', async () => {
+  it('a store failure still counts and can refuse at the cap', async () => {
+    // التدقيق، البند 2: الفشل المفتوح الصامت كان يعفي كل طلب عند تعذّر المخزن،
+    // فسقف المشروع لا يُنفَّذ في أي بداية باردة. الآن يُعدّ في الذاكرة ويُعلَن.
     const broken: ProjectUsageStore = {
       async read() {
         throw new Error('firestore down');
@@ -78,9 +81,16 @@ describe('takeProjectRequest', () => {
         throw new Error('firestore down');
       },
     };
-    const result = await takeProjectRequest({ cap: 1, store: broken, now: DAY_ONE });
-    expect(result.allowed).toBe(true);
-    expect(result.store).toBe('none');
+    // يوم خاص بهذا الاختبار: عدّاد الذاكرة مشترك داخل الملف، فلا نلوّث غيره.
+    const first = await takeProjectRequest({ cap: 1, store: broken, now: DAY_THREE });
+    expect(first.allowed).toBe(true);
+    expect(first.store).toBe('memory');
+    expect(first.degraded).toBe(true);
+
+    const second = await takeProjectRequest({ cap: 1, store: broken, now: DAY_THREE });
+    expect(second.allowed).toBe(false);
+    expect(second.store).toBe('memory');
+    expect(second.degraded).toBe(true);
   });
 
   it('uses the default cap of 450 when the environment says nothing', () => {
