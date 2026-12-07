@@ -37,10 +37,22 @@ Signed in as the owner on production.
 
 ## The pricing page, signed out
 
-- Free card: `100 رسالة شهرياً`, no `يومياً` anywhere on the page.
-- Starter 246, Pro 493, Founder 1,235, each as `N رسالة شهرياً`.
-- Prices 0 / 199 / 399 / 999 EGP, unchanged.
-- The comparison row says `100 رسالة شهرياً`, not `200 رسالة`.
+The page is a deliberate placeholder and must stay one. It reads
+`الأسعار لم تُحدَّد بعد`, says no price or paid plan has been set and no payment
+gateway is open, and gives his email. Nothing gets published there until the
+product can take a payment.
+
+So the ladder does not appear on the pricing page at all. It appears where it is
+enforced and where a signed-in person reads their own balance:
+
+- The free plan is 100 messages a month, and the number comes from `PLANS`.
+- The comparison pages carry `100 رسالة شهرياً` for the free plan and keep
+  `لم يُحدد بعد` for the paid tiers' prices. That is a decision (main, 7 Dec),
+  not an omission: publishing 199 / 399 / 999 while nothing can take a payment
+  is a promise with no way to keep it.
+
+What must still hold everywhere: no surface mentions a daily allowance, and the
+used / limit pair reads used-first (it renders `60 / 100`, never `100 / 60`).
 
 ## The five surfaces from the before shots
 
