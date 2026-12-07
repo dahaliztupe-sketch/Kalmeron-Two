@@ -1,0 +1,30 @@
+# Loop log
+
+One line per merged pull request: what changed, what actually proved it, and the
+one command that undoes it. The git log has the diffs; this has the parts a diff
+cannot show, which is how a change was verified and what it did not prove.
+
+Written at merge time. A line is never edited afterwards: if a later change
+supersedes one, it gets its own line and says so.
+
+| When (EET) | PR | Commit | What changed | What proved it | Undo |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-07 02:05 | #486 | `88a4529c` | `/egypt-calc` says the calculator cannot run on this deployment instead of offering a dead one | unit tests only. The production state it describes (worker not deployed) cannot be reproduced locally | `git revert 88a4529c` |
+| 2026-12-07 02:10 | #487 | `84d70f78` | the build fails when a component asks for an i18n key nobody wrote | the guard's own test, and a green build | `git revert 84d70f78` |
+| 2026-12-07 02:15 | #488 | `a91040b2` | guest chat gets the same fail-closed daily cap as the other guest surfaces | unit tests | `git revert a91040b2` |
+| 2026-12-07 02:22 | #489 | `af984968` | a counter-store failure costs the request instead of exempting it | unit tests, three files | `git revert af984968` |
+| 2026-12-07 02:30 | #490 | `a9b3f9d3` | the daily credit limit the pricing page promises is enforced | unit tests. The limit reads the published plan constants rather than a second copy | `git revert a9b3f9d3` |
+| 2026-12-07 02:34 | #491 | `35b86479` | the OSV scanner runs as an action, because the reusable workflow it pointed at never started | the job itself. It is red, and stays red: it reports real vulnerabilities, that is the job working | `git revert 35b86479` |
+| 2026-12-07 02:38 | #492 | `9eef0692` | the admin cost dashboard reads `turn_costs` instead of one instance's memory | unit test on the rollup | `git revert 9eef0692` |
+| 2026-12-07 02:42 | #493 | `9046a889` | `turn_cost` rows age out after 365 days, and every run records what it did in `retention_runs` | unit tests, plus the cron-schedule test | `git revert 9046a889` |
+| 2026-12-07 02:45 | #494 | `be2004cb` | transitive Python pins for the scanner findings that can be pinned | the scanner output. There is no Python runtime test in CI, so the pins are not exercised | `git revert be2004cb` |
+| 2026-12-07 02:50 | #495 | `5d87ddaf` | Fawry: no staging default, constant-time signature comparison, tests for the signature builder, the webhook and the amount check | unit tests. No call was made to the Fawry sandbox, so the integration itself is still unproven | `git revert 5d87ddaf` |
+| 2026-12-07 02:56 | #496 | `88b6b415` | the daily health probe records which worker is missing and for how many days, on the existing probe-summary document | unit tests. The log line itself only exists in production logs, and the repo has no alert routing to carry it | `git revert 88b6b415` |
+| 2026-12-07 03:00 | #497 | `4b5300ca` | CI opens every public page and fails if one does not answer with a full HTML document or renders an error boundary | the e2e job. The first version was red on 24 healthy pages because it searched the raw response for error strings | `git revert 4b5300ca` |
+
+## Adding a line
+
+- One line per pull request, appended at merge, in the order merged.
+- "What proved it" is what ran, not what the change is meant to do. If only a
+  unit test ran, say unit test; if nothing ran, say nothing ran.
+- Undo is a command that can be pasted, and it is the commit that is on `main`.
