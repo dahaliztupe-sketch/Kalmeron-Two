@@ -166,3 +166,19 @@ jobs:
           cache-dependency-path: services/egypt-calc/requirements.txt
       - run: pip install -r services/egypt-calc/requirements.txt
       - run: python -m pytest services/egypt-calc/tests -q
+
+  llm-judge:
+    name: llm-judge (pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: services/llm-judge/requirements.txt
+      - run: pip install -r services/llm-judge/requirements.txt
+      - run: python -m pytest services/llm-judge/tests -q
