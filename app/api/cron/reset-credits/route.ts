@@ -29,6 +29,14 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  // تقرير بلا كتابة: يُطلب صراحةً، ولا يُشغّل أي تصفير ولا أي قصّ.
+  // الرقم المطلوب لمن يقرّر ترحيل المحافظ القديمة، بلا أثر على أحد.
+  if (req.nextUrl?.searchParams?.get('dryRun') === 'legacy') {
+    const report = await reconcileStaleWallets({ dryRun: true });
+    logger.info({ event: 'wallet_legacy_report', ...report });
+    return NextResponse.json({ ...report, ok: true, wrote: 0 });
+  }
+
   const startedAt = Date.now();
   const results: Record<string, unknown> = {};
 
@@ -63,8 +71,11 @@ export async function GET(req: NextRequest) {
 
   // تسوية المحافظ القديمة على السلم: تقصّ ولا تمنح، وتكرارها لا يغيّر شيئاً.
   // محفظة أُنشئت قبل السلم تحمل 3,000؛ لا أحد دفع مقابلها فلا تُمنح.
+  // لا كتابة على أرصدة الناس قبل قرار صاحبه (2026-12-07). القصّ كان يمحو
+  // 2,772 رصيداً من محفظة على سلم قديم في نفس الليلة. يبقى التجفيف قائماً
+  // حتى يأتي القرار ومعه الترحيل، في نفس التغيير.
   try {
-    const reconcile = await reconcileStaleWallets();
+    const reconcile = await reconcileStaleWallets({ dryRun: true });
     results.reconcile = { ok: true, ...reconcile };
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'unknown';
