@@ -353,6 +353,9 @@ export async function POST(req: NextRequest) {
   // client stops its thinking state on those and on nothing else, so a stream
   // that simply stops leaves the user staring at a spinner they paid for.
   let sentTerminal = false;
+  // كم حرفاً من الجواب وصل الشاشة فعلاً. لا يغيّر حكماً — لكنه يحوّل سؤال
+  // «كم يكلّفنا الإرجاع عند الإيقاف؟» من رأي إلى رقم في السجل.
+  let deliveredChars = 0;
   // العقد التي تعاملت مع الدور، بالترتيب — للتحقق من المسار الفعلي.
   const nodePath: string[] = [];
 
@@ -400,14 +403,27 @@ export async function POST(req: NextRequest) {
 
   const stream = new ReadableStream({
     async cancel() {
-      // The visitor closed the tab or aborted mid-answer: nothing was delivered.
+      // The visitor closed the tab, or pressed stop, which aborts the same fetch.
+      // The charge is refunded even when text was already on screen: that is the
+      // product choice, not a claim that nothing was delivered. `deliveredChars`
+      // is logged so the cost of the choice is countable instead of assumed.
       clearTimeout(deadlineTimer);
+      log.info({
+        msg: 'chat_aborted',
+        deliveredChars,
+        terminal: sentTerminal,
+        settlement: settlement.outcome(),
+      });
       await settleRefund('client_abort');
     },
     async start(controller) {
       streamController = controller;
       const send = (event: string, data: unknown) => {
         if (isTerminalEvent(event)) sentTerminal = true;
+        if (event === 'delta') {
+          const text = (data as { text?: unknown } | null)?.text;
+          if (typeof text === 'string') deliveredChars += text.length;
+        }
         try {
           controller.enqueue(encoder.encode(sseEncode(event, data)));
         } catch {

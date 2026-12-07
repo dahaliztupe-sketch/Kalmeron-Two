@@ -485,3 +485,17 @@ charge when the council run ends with no answer; `/api/usage/turns` and `/api/us
 the number on screen is the number the route refuses on. `src/lib/llm/turn-budget.ts` stays as a library with
 its own tests, but nothing under `app/` calls `reserveTurns`, `releaseTurns`, `readTurnBalance` or
 `turnBudgetMessage`, and `test/wallet-only-gate.test.ts` asserts that absence so it cannot come back quietly.
+
+## 28. A stopped answer is refunded even when it was already on screen (open question, 2026-12-07)
+
+`app/api/chat/route.ts` refunds the charge whenever the client aborts, and the stop button aborts that same
+fetch. So a customer who reads an answer and presses stop, or closes the tab before `done` arrives, pays
+nothing for it. The old comment in `cancel()` said "nothing was delivered", which is only true when the abort
+lands before the first `delta`.
+
+The behaviour is unchanged: an aborted turn is still refunded. What changed on 2026-12-07 is that the abort
+now logs `chat_aborted` with `deliveredChars`, the number of characters that actually reached the screen, so
+the cost of that choice can be counted from the logs instead of assumed.
+
+The decision belongs to him, because it changes what customers pay: refund only when no text was delivered,
+or keep refunding every stopped turn.
