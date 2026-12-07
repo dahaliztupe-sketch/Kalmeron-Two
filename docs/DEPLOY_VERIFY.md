@@ -48,11 +48,18 @@ Same five, same widths, each compared against its own before shot rather than
 against memory. A surface that moved without a reason in the change log goes
 back with the rest.
 
-The five are named in the before-shot set from the design batch, not by this
-file: the shots are in the browser capture folder (`cloud-browser-20261206-*`),
-one per surface, and the pass is only worth doing if it uses the same five.
-Main confirms the five names before the pass starts, so the batch is proven as a
-whole and not only the pricing part.
+The five, in the order they were shot, with what each proved at the time:
+
+1. `/dashboard` at 1440 — the `$0.00` tile labelled `استهلاك اليوم`, and a banner
+   claiming 100% of today's credit while the header read 2,900. Both must still
+   tell the same story after the unit change.
+2. `/settings/usage` at 1440 — `الرصيد اليومي المتبقي 0 من 200`, a daily bar at
+   200/200, a monthly bar reading `3,000 / 100`, and a chart labelled ج.م. This
+   is the surface the pricing change rewrites most; the daily bar and the daily
+   card must be gone and the monthly numbers must be the ladder.
+3. `/egypt-calc` — raw keys rendered on the page instead of Arabic labels.
+4. `/dashboard` at 390 — the bottom navigation labels barely legible.
+5. The full-screen profile error that replaced the whole shell.
 
 ## The one check a browser cannot do
 
