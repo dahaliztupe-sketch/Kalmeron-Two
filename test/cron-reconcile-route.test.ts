@@ -1,0 +1,95 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+/**
+ * المهمة اليومية هي المسار الوحيد الذي يشغّل تسوية المحافظ، ولم يكن هناك اختبار
+ * يمرّ على المسار نفسه: ما كان مُختبَراً هو رياضيات التسوية، لا أن المهمة
+ * تُشغّلها، ولا أن أعشارها تظهر في الردّ الذي نقرأ منه الأرقام.
+ *
+ * هذا الملف يثبت ثلاثة أشياء: أن المهمة ترفض بلا سرّ وبسرّ خاطئ، أن أرقام
+ * التسوية تصل إلى الردّ (scanned / changed / clamped)، وأن فشل التسوية لا
+ * يُسقِط تصفير الأرصدة معه.
+ */
+
+const state = {
+  reconcile: async () => ({ scanned: 12, changed: 3, clamped: 2, written: 3, pages: 1 }),
+  daily: async () => ({ usersReset: 4 }),
+  monthly: async () => ({ usersReset: 0 }),
+  purge: async () => ({ deleted: 7, refused: 0, truncated: false, days: 30 }),
+};
+
+vi.mock('@/src/lib/billing/reset-scheduler', () => ({
+  resetDailyCredits: () => state.daily(),
+  resetMonthlyCredits: () => state.monthly(),
+}));
+vi.mock('@/src/lib/llm/turn-cost-retention', () => ({
+  purgeTurnCosts: () => state.purge(),
+}));
+vi.mock('@/src/lib/billing/reconcile-wallets', () => ({
+  reconcileStaleWallets: () => state.reconcile(),
+}));
+vi.mock('@/src/lib/logger', () => ({
+  logger: { info: () => {}, warn: () => {}, error: () => {} },
+}));
+
+function request(auth?: string) {
+  return { headers: new Headers(auth ? { Authorization: auth } : {}) } as never;
+}
+
+describe('GET /api/cron/reset-credits', () => {
+  const original = process.env.CRON_SECRET;
+
+  beforeEach(() => {
+    process.env.CRON_SECRET = 'cron-secret-for-test';
+    state.reconcile = async () => ({ scanned: 12, changed: 3, clamped: 2, written: 3, pages: 1 });
+    state.daily = async () => ({ usersReset: 4 });
+    state.monthly = async () => ({ usersReset: 0 });
+    state.purge = async () => ({ deleted: 7, refused: 0, truncated: false, days: 30 });
+  });
+
+  afterEach(() => {
+    if (original === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = original;
+  });
+
+  it('fails closed when CRON_SECRET is unset', async () => {
+    delete process.env.CRON_SECRET;
+    const { GET } = await import('@/app/api/cron/reset-credits/route');
+    const res = await GET(request('Bearer anything'));
+    expect(res.status).toBe(503);
+  });
+
+  it('rejects a wrong bearer token', async () => {
+    const { GET } = await import('@/app/api/cron/reset-credits/route');
+    const res = await GET(request('Bearer wrong'));
+    expect(res.status).toBe(401);
+  });
+
+  it('returns the reconcile counts in the response body', async () => {
+    const { GET } = await import('@/app/api/cron/reset-credits/route');
+    const res = await GET(request('Bearer cron-secret-for-test'));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as any;
+    expect(body.ok).toBe(true);
+    expect(body.results.daily).toMatchObject({ ok: true, usersReset: 4 });
+    expect(body.results.reconcile).toMatchObject({
+      ok: true,
+      scanned: 12,
+      changed: 3,
+      clamped: 2,
+    });
+  });
+
+  it('keeps the resets working when the reconcile throws', async () => {
+    state.reconcile = async () => {
+      throw new Error('firestore unavailable');
+    };
+    const { GET } = await import('@/app/api/cron/reset-credits/route');
+    const res = await GET(request('Bearer cron-secret-for-test'));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as any;
+    expect(body.results.reconcile).toMatchObject({ ok: false, error: 'firestore unavailable' });
+    expect(body.results.daily.ok).toBe(true);
+    expect(body.results.monthly.ok).toBe(true);
+    expect(body.results.purge.ok).toBe(true);
+  });
+});
