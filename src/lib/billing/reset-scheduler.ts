@@ -1,6 +1,7 @@
 import { adminDb } from '@/src/lib/firebase-admin';
 import { Timestamp } from 'firebase-admin/firestore';
 import type { QueryDocumentSnapshot } from 'firebase-admin/firestore';
+import { nextRollover } from '@/src/lib/billing/rollover';
 
 export interface ResetResult {
   usersReset: number;
@@ -36,12 +37,13 @@ export async function resetMonthlyCredits(): Promise<ResetResult> {
   const batch = adminDb.batch();
   wallets.forEach((doc: QueryDocumentSnapshot) => {
     const wallet = doc.data();
-    const unusedMonthly = (wallet['monthlyBalance'] as number) || 0;
-    const rolloverCap = ((wallet['monthlyLimit'] as number) || 0) * 2;
-    const newRollover = Math.min(
-      ((wallet['rolledOverCredits'] as number) || 0) + unusedMonthly,
-      rolloverCap,
-    );
+    // السقف يحكم الإضافة الشهرية وحدها: لا يقتطع رصيداً موجوداً، وإلا محا
+    // الفائض المدفوع الذي انتقل إلى الترحيل عند التخفيض. انظر rollover.ts.
+    const newRollover = nextRollover({
+      rolledOverCredits: wallet['rolledOverCredits'] as number,
+      unusedMonthly: (wallet['monthlyBalance'] as number) || 0,
+      monthlyLimit: wallet['monthlyLimit'] as number,
+    });
 
     batch.update(doc.ref, {
       monthlyBalance: wallet['monthlyLimit'],
