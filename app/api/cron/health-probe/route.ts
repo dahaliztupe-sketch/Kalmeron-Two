@@ -133,6 +133,9 @@ async function writeSummary(
       workers: workerSummary.next,
       downWorkers: workerSummary.down.map((w) => w.name),
       windowMinutes: spanMinutes > 0 ? spanMinutes : null,
+      // العدد نفسه، لأن النسبة وحدها تُقرأ كأنها مراقبة مستمرة على مدى النافذة.
+      samples: history.length,
+      okSamples: okCount,
       history,
     });
   } catch (e) {
