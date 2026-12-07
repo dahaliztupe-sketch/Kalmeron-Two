@@ -551,3 +551,23 @@ no sentence.
 The fix I would make: every item ends with a line `Checked at: <commit> (<date>)`, and a small script run in CI
 fails when an item names a file that no longer exists or a symbol that is no longer in the tree. That turns
 "the doc is probably still true" into a check.
+
+## 32. The daily bucket is gone (decided by main on his behalf, 2026-12-07) and a question is left open
+
+What production showed: one completed chat turn on a 100-a-month plan, and `/settings/usage` still read
+«الرصيد الشهري المتبقي 100» and «مستخدَم هذا الشهر 0». `consumeCredits` spent the daily bucket first, and that
+bucket was sized equal to the monthly limit, so it refilled every day: the plan's 100 a month behaved like 100
+a day, in a bucket no screen displays. The same page showed 398 messages served in 30 days on that plan.
+
+Decision (2026-12-07, main, because it changes what customers get): delete the daily bucket rather than reorder
+it. A daily bucket equal to the monthly limit can never bind anyone the monthly one does not already bind, so
+reordering would have kept a bucket that does nothing and two buckets to keep in sync - the shape that produced
+five separate fixes today. The charge path now spends the monthly balance, then rolled-over credits. The daily
+refill in `src/lib/billing/reset-scheduler.ts` is gone, the cron no longer calls it, and `daily-cap.ts` and its
+test file are deleted. The old fields stay in stored wallet documents, untouched and unspent.
+`test/monthly-first.test.ts` fails if a second bucket, an `enforceDaily` option or a `daily_cap` refusal ever
+comes back into the charge path or any route.
+
+Open question for him, not urgent: does he want a real daily ceiling for abuse - one that actually binds, sized
+below the monthly limit and shown on the usage page? Today there is none, and the monthly wallet is the only
+limit.

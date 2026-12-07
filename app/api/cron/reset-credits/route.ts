@@ -9,7 +9,7 @@
  * to send: `Authorization: Bearer <value>`.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { resetDailyCredits, resetMonthlyCredits } from '@/src/lib/billing/reset-scheduler';
+import { resetMonthlyCredits } from '@/src/lib/billing/reset-scheduler';
 import { purgeTurnCosts } from '@/src/lib/llm/turn-cost-retention';
 import { reconcileStaleWallets } from '@/src/lib/billing/reconcile-wallets';
 import { logger } from '@/src/lib/logger';
@@ -31,16 +31,6 @@ export async function GET(req: NextRequest) {
 
   const startedAt = Date.now();
   const results: Record<string, unknown> = {};
-
-  try {
-    const dailyResult = await resetDailyCredits();
-    results.daily = { ok: true, usersReset: dailyResult.usersReset };
-    logger.info({ event: 'cron_daily_credits_reset', usersReset: dailyResult.usersReset });
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : 'unknown';
-    logger.error({ event: 'cron_daily_credits_reset_failed', error: msg });
-    results.daily = { ok: false, error: msg, usersReset: 0 };
-  }
 
   try {
     const monthlyResult = await resetMonthlyCredits();

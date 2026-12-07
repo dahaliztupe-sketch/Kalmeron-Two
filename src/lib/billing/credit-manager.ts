@@ -2,7 +2,6 @@ import { adminDb } from '@/src/lib/firebase-admin';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { getPlan, type PlanId } from './plans';
 import { pickPlanId } from '@/src/lib/billing/plan-source';
-import { rollDailyBucket, dailyDecision, dailyCapMessage } from './daily-cap';
 
 /** Atomically increments today's usage_daily document for a user. */
 async function recordDailyUsage(userId: string, costUsd: number, tokens: number): Promise<void> {
@@ -162,16 +161,9 @@ export class CreditManager {
     model: string,
     /** Optional actual token count for accurate reporting */
     tokens = 0,
-    /**
-     * `enforceDaily` يحوّل الحد اليومي من رقم معروض إلى حد فعلي. يطلبه مسار
-     * الرسائل وحده، لأن صفحة الأسعار تعد بالرسائل اليومية لا بالتصدير.
-     */
-    options: { enforceDaily?: boolean } = {},
   ): Promise<{
     success: boolean;
     message: string;
-    /** سبب الرفض حين يكون الحد اليومي، ليرد المسار 429 لا 402. */
-    reason?: 'daily_cap';
     /** What the charge actually took, so a failure can be reversed exactly. */
     charged?: ChargedBreakdown;
     /** متى يتجدّد الرصيد، من `monthlyResetAt` في المحفظة. */
@@ -235,69 +227,17 @@ export class CreditManager {
         };
       }
 
-      // الدلو اليومي: نُدوّره أولاً إن مرّ وقته، ثم نقرر. بهذا لا يحبس حدٌّ
-      // يومي مستخدماً لأن cron التصفير تأخّر.
-      const bucket = rollDailyBucket(
-        {
-          dailyBalance: workingWallet.dailyBalance,
-          dailyLimit: workingWallet.dailyLimit,
-          dailyResetAtMs: workingWallet.dailyResetAt ? workingWallet.dailyResetAt.toMillis() : null,
-          unlimited: workingWallet.unlimited,
-        },
-        Date.now(),
-      );
-      if (bucket.rolled) {
-        workingWallet = {
-          ...workingWallet,
-          dailyBalance: bucket.dailyBalance,
-          dailyResetAt: Timestamp.fromMillis(bucket.dailyResetAtMs as number),
-        };
-      }
-      const daily = dailyDecision({
-        enforce: Boolean(options.enforceDaily),
-        unlimited: workingWallet.unlimited,
-        remaining: workingWallet.dailyBalance,
-        limit: workingWallet.dailyLimit,
-        amount,
-      });
-      if (!daily.allowed) {
-        if (createdNew) {
-          transaction.set(walletRef, workingWallet);
-        } else {
-          transaction.update(walletRef, {
-            dailyBalance: workingWallet.dailyBalance,
-            dailyResetAt: workingWallet.dailyResetAt,
-            lastUpdated: Timestamp.now(),
-          });
-        }
-        const resetMs = workingWallet.monthlyResetAt ? workingWallet.monthlyResetAt.toMillis() : null;
-        return {
-          success: false,
-          reason: 'daily_cap' as const,
-          message: dailyCapMessage(workingWallet.dailyLimit),
-          // الدلو اليومي مساوٍ للحدّ الشهري في كل الخطط، فالرفض هنا هو نفاد
-          // المحفظة؛ تاريخ التجدّد يُقرأ من المحفظة لا من تقويم آخر.
-          resetsAt: resetMs ? new Date(resetMs).toISOString() : undefined,
-        };
-      }
-
       let remaining = amount;
-      let dailyConsumed = 0;
       let monthlyConsumed = 0;
       let rolloverConsumed = 0;
 
-      if (workingWallet.dailyBalance >= remaining) {
-        dailyConsumed = remaining;
-        remaining = 0;
-      } else {
-        dailyConsumed = workingWallet.dailyBalance;
-        remaining -= workingWallet.dailyBalance;
-      }
-
-      if (remaining > 0 && workingWallet.monthlyBalance >= remaining) {
+      // الرصيد الشهري أولاً، لأنه الرقم الوحيد الذي يراه المستخدم ويقرؤه الرفض.
+      // كان الدلو اليومي يُستهلك قبله وحجمه يساوي الحد الشهري، فكان الرقم الظاهر
+      // لا يتحرك أبداً: مئة في اليوم بدل مئة في الشهر، وشاشة تقول «مستخدَم 0».
+      if (workingWallet.monthlyBalance >= remaining) {
         monthlyConsumed = remaining;
         remaining = 0;
-      } else if (remaining > 0) {
+      } else {
         monthlyConsumed = workingWallet.monthlyBalance;
         remaining -= workingWallet.monthlyBalance;
       }
@@ -311,10 +251,8 @@ export class CreditManager {
       }
 
       if (remaining > 0) {
-        const total =
-          workingWallet.dailyBalance +
-          workingWallet.monthlyBalance +
-          workingWallet.rolledOverCredits;
+        // الرصيد المعلن هو ما يمكن إنفاقه فعلاً: الشهري والمرحّل.
+        const total = workingWallet.monthlyBalance + workingWallet.rolledOverCredits;
         // تاريخ تجدّد الرصيد من المحفظة نفسها، لا من تقويم منفصل: رسالة الرفض
         // يجب أن تشير إلى اليوم الذي يُعاد فيه الرصيد فعلاً.
         const resetMs = workingWallet.monthlyResetAt ? workingWallet.monthlyResetAt.toMillis() : null;
@@ -327,7 +265,8 @@ export class CreditManager {
 
       const updatedWallet: CreditWallet = {
         ...workingWallet,
-        dailyBalance: workingWallet.dailyBalance - dailyConsumed,
+        // الدلو اليومي لم يعد يُستهلك: يبقى في الوثيقة كما هو، لا يزيد ولا ينقص.
+        dailyBalance: workingWallet.dailyBalance,
         monthlyBalance: workingWallet.monthlyBalance - monthlyConsumed,
         rolledOverCredits: workingWallet.rolledOverCredits - rolloverConsumed,
         lifetimeConsumed: workingWallet.lifetimeConsumed + amount,
@@ -356,7 +295,7 @@ export class CreditManager {
         userId: this.userId,
         type: 'consume',
         amount,
-        dailyConsumed,
+        dailyConsumed: 0,
         monthlyConsumed,
         rolloverConsumed,
         agentName,
@@ -371,7 +310,7 @@ export class CreditManager {
         success: true,
         message: 'تم خصم الأرصدة بنجاح',
         charged: {
-          daily: dailyConsumed,
+          daily: 0,
           monthly: monthlyConsumed,
           rollover: rolloverConsumed,
           unlimited: false,

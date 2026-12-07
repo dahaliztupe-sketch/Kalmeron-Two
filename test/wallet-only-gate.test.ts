@@ -59,9 +59,7 @@ describe('the wallet is the only gate', () => {
 
   it('refuses on the wallet, and names the wallet’s own reset date', async () => {
     const { CreditManager } = await import('@/src/lib/billing/credit-manager');
-    const res = await new CreditManager('u1').consumeCredits(1, 'Supervisor', 'flash', 0, {
-      enforceDaily: true,
-    });
+    const res = await new CreditManager('u1').consumeCredits(1, 'Supervisor', 'flash', 0);
     expect(res.success).toBe(false);
     expect(res.resetsAt).toBe('2026-12-20T00:00:00.000Z');
     // لا 1 يناير: التقويم الميلادي لم يعد له رأي في متى يعود الرصيد.
@@ -72,11 +70,11 @@ describe('the wallet is the only gate', () => {
     state.wallet.monthlyBalance = 1;
     state.wallet.dailyBalance = 100;
     const { CreditManager } = await import('@/src/lib/billing/credit-manager');
-    const res = await new CreditManager('u1').consumeCredits(1, 'Supervisor', 'flash', 0, {
-      enforceDaily: true,
-    });
+    const res = await new CreditManager('u1').consumeCredits(1, 'Supervisor', 'flash', 0);
     expect(res.success).toBe(true);
-    expect(state.wallet.dailyBalance).toBe(99);
+    // الخصم من الرصيد الشهري، وهو الرقم الظاهر. الدلو اليومي لا يُمسّ.
+    expect(state.wallet.monthlyBalance).toBe(0);
+    expect(state.wallet.dailyBalance).toBe(100);
   });
 
   it('has no code path left in the chat route that refuses on a turn budget', () => {

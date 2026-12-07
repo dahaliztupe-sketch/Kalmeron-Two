@@ -82,9 +82,7 @@ export async function POST(req: NextRequest) {
     const plan = await resolvePlanId(userId);
     const credits = councilTurnCost();
     const creditManager = new CreditManager(userId);
-    const creditResult = await creditManager.consumeCredits(credits, 'Council', geminiModel('flash'), 0, {
-      enforceDaily: true,
-    });
+    const creditResult = await creditManager.consumeCredits(credits, 'Council', geminiModel('flash'), 0);
     logger.info({
       msg: 'council_credits',
       userId,
@@ -99,16 +97,6 @@ export async function POST(req: NextRequest) {
       const resetNote = creditResult.resetsAt
         ? ` يتجدّد رصيدك في ${creditResult.resetsAt.slice(0, 10)}.`
         : '';
-      if (creditResult.reason === 'daily_cap') {
-        return NextResponse.json(
-          {
-            code: 'daily_cap',
-            message: creditResult.message + resetNote,
-            resetsAt: creditResult.resetsAt,
-          },
-          { status: 200 },
-        );
-      }
       return NextResponse.json(
         {
           error: 'Insufficient credits',

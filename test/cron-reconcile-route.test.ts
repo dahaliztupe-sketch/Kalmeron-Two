@@ -18,7 +18,6 @@ const state = {
 };
 
 vi.mock('@/src/lib/billing/reset-scheduler', () => ({
-  resetDailyCredits: () => state.daily(),
   resetMonthlyCredits: () => state.monthly(),
 }));
 vi.mock('@/src/lib/llm/turn-cost-retention', () => ({
@@ -41,7 +40,6 @@ describe('GET /api/cron/reset-credits', () => {
   beforeEach(() => {
     process.env.CRON_SECRET = 'cron-secret-for-test';
     state.reconcile = async () => ({ scanned: 12, changed: 3, clamped: 2, written: 3, pages: 1 });
-    state.daily = async () => ({ usersReset: 4 });
     state.monthly = async () => ({ usersReset: 0 });
     state.purge = async () => ({ deleted: 7, refused: 0, truncated: false, days: 30 });
   });
@@ -70,7 +68,8 @@ describe('GET /api/cron/reset-credits', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as any;
     expect(body.ok).toBe(true);
-    expect(body.results.daily).toMatchObject({ ok: true, usersReset: 4 });
+    // الدلو اليومي أُزيل: لا نتيجة يومية في استجابة المهمة.
+    expect(body.results.daily).toBeUndefined();
     expect(body.results.reconcile).toMatchObject({
       ok: true,
       scanned: 12,
@@ -88,7 +87,7 @@ describe('GET /api/cron/reset-credits', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as any;
     expect(body.results.reconcile).toMatchObject({ ok: false, error: 'firestore unavailable' });
-    expect(body.results.daily.ok).toBe(true);
+    expect(body.results.daily).toBeUndefined();
     expect(body.results.monthly.ok).toBe(true);
     expect(body.results.purge.ok).toBe(true);
   });
