@@ -16,12 +16,15 @@
  * - Never log secureKey, never expose merchantCode to the client.
  *
  * Env:
- *   FAWRY_BASE_URL          — https://atfawry.fawrystaging.com (sandbox) | https://www.atfawry.com (prod)
+ *   FAWRY_BASE_URL          — REQUIRED, no default. https://atfawry.fawrystaging.com (sandbox)
+ *                             or https://www.atfawry.com (prod). There is deliberately no
+ *                             fallback: a default to the staging host is how a "configured"
+ *                             deploy charges test references and grants real plans.
  *   FAWRY_MERCHANT_CODE     — assigned by Fawry on merchant onboarding
  *   FAWRY_SECURITY_KEY      — secret, server-only
  *   FAWRY_PUBLIC_BASE_URL   — public URL (e.g. https://kalmeron.com) for return/cancel URLs
  */
-import { createHash } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 
 export const FAWRY_PAYMENT_METHODS = ['PAYATFAWRY', 'CARD', 'MWALLET', 'VALU'] as const;
@@ -134,9 +137,40 @@ export function buildCallbackSignature(args: {
   return sha256(raw);
 }
 
+/** مضيف بيئة فوري التجريبية: لا يجوز أن يكون عنوان الإنتاج. */
+export const FAWRY_STAGING_HOST = 'fawrystaging.com';
+
+/** عنوان فوري، بلا بديل: غيابه يعني أن مسار الدفع غير جاهز. */
+export function fawryBaseUrl(env: NodeJS.ProcessEnv = process.env): string | null {
+  const raw = env.FAWRY_BASE_URL?.trim();
+  if (!raw) return null;
+  return raw.replace(/\/+$/, '');
+}
+
+/**
+ * ما الذي يمنع مسار الدفع من العمل؟ null يعني جاهز.
+ *
+ * الشروط ثلاثة: رمز التاجر، المفتاح السري، وعنوان صريح. والرابع شرط سلامة:
+ * في الإنتاج لا نقبل مضيف التجربة، لأن توقيعاً صحيحاً على بيئة تجريبية يمنح
+ * خطة حقيقية بلا مال.
+ */
+export function fawryConfigProblem(env: NodeJS.ProcessEnv = process.env): string | null {
+  const missing: string[] = [];
+  if (!env.FAWRY_MERCHANT_CODE) missing.push('FAWRY_MERCHANT_CODE');
+  if (!env.FAWRY_SECURITY_KEY) missing.push('FAWRY_SECURITY_KEY');
+  const base = fawryBaseUrl(env);
+  if (!base) missing.push('FAWRY_BASE_URL');
+  if (missing.length > 0) return `missing ${missing.join(', ')}`;
+  if (env.NODE_ENV === 'production' && base!.includes(FAWRY_STAGING_HOST)) {
+    return 'FAWRY_BASE_URL points at the Fawry staging host in production';
+  }
+  return null;
+}
+
 export function getFawryConfig() {
   return {
-    baseUrl: process.env.FAWRY_BASE_URL ?? 'https://atfawry.fawrystaging.com',
+    // لا بديل هنا. غيابه يُكتشف في fawryConfigProblem قبل أي نداء.
+    baseUrl: fawryBaseUrl() ?? '',
     merchantCode: process.env.FAWRY_MERCHANT_CODE,
     secureKey: process.env.FAWRY_SECURITY_KEY,
     publicBaseUrl: process.env.FAWRY_PUBLIC_BASE_URL ?? process.env.NEXT_PUBLIC_APP_URL,
@@ -144,8 +178,19 @@ export function getFawryConfig() {
 }
 
 export function isFawryConfigured(): boolean {
-  const c = getFawryConfig();
-  return Boolean(c.merchantCode && c.secureKey);
+  return fawryConfigProblem() === null;
+}
+
+/**
+ * مقارنة توقيع بزمن ثابت. التوقيع هو البوابة الوحيدة قبل منح خطة، فمقارنة
+ * `!==` العادية تكشف بالزمن كم حرفاً طابق.
+ */
+export function signatureMatches(expected: string, provided: string | null | undefined): boolean {
+  if (!provided) return false;
+  const a = Buffer.from(expected, 'utf8');
+  const b = Buffer.from(provided, 'utf8');
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
 }
 
 /**
@@ -155,7 +200,7 @@ export function isFawryConfigured(): boolean {
  */
 export async function createCharge(input: ChargeInput): Promise<ChargeResult> {
   const cfg = getFawryConfig();
-  if (!cfg.merchantCode || !cfg.secureKey) {
+  if (fawryConfigProblem() !== null) {
     return { ok: false, reason: 'fawry-not-configured' };
   }
 

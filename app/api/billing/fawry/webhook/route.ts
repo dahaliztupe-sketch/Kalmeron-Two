@@ -11,12 +11,18 @@
  */
 import { NextRequest } from 'next/server';
 import { adminDb } from '@/src/lib/firebase-admin';
-import { buildCallbackSignature, getFawryConfig } from '@/src/lib/billing/fawry/client';
+import {
+  buildCallbackSignature,
+  fawryConfigProblem,
+  getFawryConfig,
+  signatureMatches,
+} from '@/src/lib/billing/fawry/client';
 import { applyPlanToUser } from '@/src/lib/billing/apply-plan';
 import { getPlan, type PlanId } from '@/src/lib/billing/plans';
 import { rewardReferrerOnUpgrade } from '@/src/lib/referrals/manager';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import { sendSubscriptionConfirmation } from '@/src/lib/notifications/email';
+import { logger } from '@/src/lib/logger';
 
 export const runtime = 'nodejs';
 
@@ -43,10 +49,14 @@ export async function POST(req: NextRequest) {
   const rl = rateLimit(req, { limit: 600, windowMs: 60_000 });
   if (!rl.success) return rateLimitResponse();
 
-  const cfg = getFawryConfig();
-  if (!cfg.secureKey) {
-    return Response.json({ error: 'Fawry not configured' }, { status: 503 });
+  const problem = fawryConfigProblem();
+  if (problem !== null) {
+    // لا نمنح خطة على إعداد ناقص: غياب المفتاح يعني توقيعاً لا يمكن التحقق منه،
+    // وعنوان تجريبي في الإنتاج يعني مالاً وهمياً مقابل خطة حقيقية.
+    logger.error({ msg: 'fawry_webhook_not_configured', problem });
+    return Response.json({ error: 'Fawry not configured', problem }, { status: 503 });
   }
+  const cfg = getFawryConfig();
 
   let payload: FawryCallback;
   try {
@@ -69,7 +79,8 @@ export async function POST(req: NextRequest) {
     paymentRefrenceNumber: payload.paymentRefrenceNumber,
     secureKey: cfg.secureKey,
   });
-  if (expected !== payload.messageSignature) {
+  if (!signatureMatches(expected, payload.messageSignature)) {
+    logger.warn({ msg: 'fawry_webhook_bad_signature', merchantRefNumber: payload.merchantRefNumber });
     return Response.json({ error: 'Invalid signature' }, { status: 401 });
   }
 
