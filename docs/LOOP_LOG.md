@@ -26,6 +26,8 @@ supersedes one, it gets its own line and says so.
 | 2026-12-07 03:15 | #501 | `38240388` | one `requireUserId` instead of four private copies of a token-only auth helper, in `/api/plan`, `/api/cap-table/save` and the two WhatsApp routes | typecheck, lint, unit tests and the e2e job. The existing route tests cover the 401 paths, so the behaviour is asserted, not just compiled | `git revert 38240388` |
 | 2026-12-07 03:16 | #500 | `259d8fb7` | the DPIA stops contradicting itself about retention, and the loop log gains its #498 and #499 lines | build and lint; the claim was checked against the purge job's own code | `git revert 259d8fb7` |
 | 2026-12-07 03:19 | #502 | `170c65f9` | a second guest key in front of the shared daily ceiling: 10 plans / 4 roles / 20 chats per identity per day, global ceiling untouched | ten new unit tests, plus thirteen older suites repaired because they mocked the module without the new export. Not exercised against a real Firestore, and this box cannot run the suite locally, so CI is the only proof | `git revert 170c65f9` |
+| 2026-12-07 03:22 | #503 | `7157fd0d` | loop-log lines for #500, #501 and #502 | build and lint; the lines were checked against the merges they describe | `git revert 7157fd0d` |
+| 2026-12-07 03:50 | #504 | `7ecb9c91` | NEEDS_HUMAN records that the guest identity salt is still the default in the repo, and the three optional per-identity cap variables | build and lint; the claim is about an environment variable that is not set, which I checked by reading the code path, not the Vercel project | `git revert 7ecb9c91` |
 
 ## Adding a line
 
@@ -33,3 +35,4 @@ supersedes one, it gets its own line and says so.
 - "What proved it" is what ran, not what the change is meant to do. If only a
   unit test ran, say unit test; if nothing ran, say nothing ran.
 - Undo is a command that can be pasted, and it is the commit that is on `main`.
+- A pull request that only adds lines to this file does not get a line of its own, or the log would only ever grow itself.
