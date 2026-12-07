@@ -28,6 +28,9 @@ supersedes one, it gets its own line and says so.
 | 2026-12-07 03:19 | #502 | `170c65f9` | a second guest key in front of the shared daily ceiling: 10 plans / 4 roles / 20 chats per identity per day, global ceiling untouched | ten new unit tests, plus thirteen older suites repaired because they mocked the module without the new export. Not exercised against a real Firestore, and this box cannot run the suite locally, so CI is the only proof | `git revert 170c65f9` |
 | 2026-12-07 03:22 | #503 | `7157fd0d` | loop-log lines for #500, #501 and #502 | build and lint; the lines were checked against the merges they describe | `git revert 7157fd0d` |
 | 2026-12-07 03:50 | #504 | `7ecb9c91` | NEEDS_HUMAN records that the guest identity salt is still the default in the repo, and the three optional per-identity cap variables | build and lint; the claim is about an environment variable that is not set, which I checked by reading the code path, not the Vercel project | `git revert 7ecb9c91` |
+| 2026-12-07 09:11 | #506 | `d1b2598e` | dependabot: eslint-config-next 16.4.6 to 16.5.0 | the PR's own CI: lint, typecheck, unit tests, build and e2e | `git revert d1b2598e` |
+| 2026-12-07 09:11 | #507 | `65558025` | dependabot: fifteen production minor and patch updates in one group | the PR's own CI. The honest gap: neither dependabot branch tested the lockfile the two merges produce together, so the push run on `main` after both is the check that matters | `git revert 65558025` |
+| 2026-12-07 09:13 | #508 | `2b5c2f89` | a failing test run now names its failing tests, read from the junit file vitest writes before its reporter crashes | the extraction was run against a sample junit file with one failure and one error. The step itself only runs on a red job, so CI proves it the first time something fails | `git revert 2b5c2f89` |
 
 ## Adding a line
 
