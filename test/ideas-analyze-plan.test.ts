@@ -5,7 +5,7 @@ import { NextRequest } from "next/server";
 const generate = vi.fn();
 vi.mock("@/src/lib/gemini", () => ({ ai: { models: { generateContent: (a: unknown) => generate(a) } } }));
 const quota = vi.fn();
-vi.mock("@/src/lib/plan/guest-cap", () => ({ consumeGuestQuota: () => quota() }));
+vi.mock("@/src/lib/plan/guest-cap", () => ({ consumeGuestQuota: () => quota(), guestIdentity: () => "test-identity" }));
 const verifyIdToken = vi.fn();
 vi.mock("@/src/lib/firebase-admin", () => ({ adminAuth: { verifyIdToken: (t: string) => verifyIdToken(t) } }));
 vi.mock("@/src/lib/security/rate-limit", () => ({
