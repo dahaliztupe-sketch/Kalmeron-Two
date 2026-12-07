@@ -89,7 +89,6 @@ export async function POST(req: NextRequest) {
       plan: plan.planId,
       credits,
       allowed: creditResult.success,
-      reason: creditResult.reason,
       resetsAt: creditResult.resetsAt,
     });
     if (!creditResult.success) {
