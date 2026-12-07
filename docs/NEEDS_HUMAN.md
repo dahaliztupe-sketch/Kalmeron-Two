@@ -420,3 +420,24 @@ needs no code and no deploy:
   outer bound.
 
 **Needs the owner:** adding the variable is a project-settings change.
+
+## 25. The referral programme is built, dormant, and must stay dormant until he says otherwise
+
+`recordReferral` records `users/{uid}.credits_bonus = 500` for the invited person and
+`rewardReferrerOnUpgrade` records `5000` for the referrer. Nothing in the repository reads that field.
+The balance the product enforces is `user_credits` (`monthlyBalance` + `rolledOverCredits`), so no
+referral has ever paid out. The referrer half also requires the invited person to upgrade to a paid
+plan, and payments are off, so it could not fire at all.
+
+The dashboard copy was corrected on 2026-12-07 (#544) to say the referral is recorded and the reward is
+not connected to the wallet yet, and a test fails if the page promises a number again while nothing
+consumes the field.
+
+Decision, 2026-12-07: leave it unwired. Payments are off, the programme is dormant, and wiring the
+referee half would hand out the only metered unit to people who never paid, on production, before the
+programme has been decided.
+
+If it is ever switched on, the constraint is recorded in `src/lib/referrals/manager.ts`: the grant goes
+to `rolledOverCredits`, never `monthlyBalance`, because the nightly wallet reconcile clamps
+`monthlyBalance` back to the plan limit and would erase a bonus within a day. It lands in the same
+change that turns the programme on.
