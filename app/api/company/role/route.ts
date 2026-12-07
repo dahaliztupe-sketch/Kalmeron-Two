@@ -11,7 +11,7 @@ import { ROLES, isRoleId } from "@/src/lib/company/roles/registry";
 import { GUEST_ROLES } from "@/src/lib/company/orchestrator";
 import { IntakeSchema } from "@/src/lib/company/intake";
 import { founderModel } from "@/src/lib/company/models";
-import { consumeGuestQuota } from "@/src/lib/plan/guest-cap";
+import { consumeGuestQuota, guestIdentity } from "@/src/lib/plan/guest-cap";
 import { buildContextBlock } from "@/src/lib/company/context";
 import { withTransientRetry } from "@/src/lib/llm/transient-retry";
 
@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
   if (isGuest) {
     if (!GUEST_ROLES.includes(parsed.data.role)) return NextResponse.json({ error: "auth_required" }, { status: 401 });
     // Cap before the model call: spend is bounded even if the counter store is down (fails closed).
-    if (!(await consumeGuestQuota(new Date(), "roles"))) {
+    if (!(await consumeGuestQuota(new Date(), "roles", guestIdentity(req)))) {
       return NextResponse.json({ error: "guest_cap", message: "Daily free limit reached. Sign in to continue." }, { status: 429 });
     }
   }

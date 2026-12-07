@@ -3,6 +3,7 @@
  * Counter lives in Firestore (Admin SDK only) so it works across serverless
  * instances. Fails CLOSED: if the counter cannot be read, guests are refused.
  */
+import { createHash } from "node:crypto";
 import { adminDb } from "@/src/lib/firebase-admin";
 
 export const GUEST_DAILY_CAP = Number(process.env.GUEST_PLAN_DAILY_CAP) > 0 ? Number(process.env.GUEST_PLAN_DAILY_CAP) : 100;
@@ -21,11 +22,54 @@ export const GUEST_ROLE_DAILY_CAP = Number(process.env.GUEST_ROLE_DAILY_CAP) > 0
  */
 export const GUEST_CHAT_DAILY_CAP = Number(process.env.GUEST_CHAT_DAILY_CAP) > 0 ? Number(process.env.GUEST_CHAT_DAILY_CAP) : 100;
 
+/**
+ * A second key beside the global ceiling: one document per identity per day.
+ *
+ * The global ceiling bounds the day's spend but not who spends it. One visitor
+ * reloading the demo can use the whole allowance and lock every other guest out
+ * until midnight. These caps are a fraction of the global ones, so a single
+ * identity cannot do that and still leaves room for everyone else. The global
+ * ceiling stays exactly where it was; this only sits in front of it.
+ *
+ * The identity an anonymous visitor has is an IP address, which is weak in both
+ * directions: Egyptian mobile carriers put many people behind one address, so
+ * strangers share a key, and anyone determined can change address, so the key
+ * does not stop deliberate abuse. It bounds the accidental case, which is the
+ * realistic one for a demo; the global ceiling bounds the rest.
+ */
+export const GUEST_PLAN_IDENTITY_CAP = identityCap("GUEST_PLAN_IDENTITY_CAP", 10);
+export const GUEST_ROLE_IDENTITY_CAP = identityCap("GUEST_ROLE_IDENTITY_CAP", 4);
+export const GUEST_CHAT_IDENTITY_CAP = identityCap("GUEST_CHAT_IDENTITY_CAP", 20);
+
+function identityCap(name: string, fallback: number): number {
+  const raw = Number(process.env[name]);
+  return raw > 0 ? raw : fallback;
+}
+
+/** A stable, non-reversible-enough key for an anonymous caller, or null. */
+export function guestIdentity(req: { headers: { get(name: string): string | null } }): string | null {
+  const ip =
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    req.headers.get("x-real-ip")?.trim() ||
+    "";
+  if (!ip) return null;
+  // The salt matters: an unsalted hash of an IPv4 address is a short lookup away
+  // from the address itself. Set GUEST_IDENTITY_SALT in the environment.
+  const salt = process.env.GUEST_IDENTITY_SALT || "kalmeron-guest-identity";
+  return createHash("sha256").update(`${salt}:${ip}`).digest("hex").slice(0, 16);
+}
+
 export type GuestKind = "plans" | "roles" | "chats";
 const CAPS: Record<GuestKind, number> = {
   plans: GUEST_DAILY_CAP,
   roles: GUEST_ROLE_DAILY_CAP,
   chats: GUEST_CHAT_DAILY_CAP,
+};
+
+const IDENTITY_CAPS: Record<GuestKind, number> = {
+  plans: GUEST_PLAN_IDENTITY_CAP,
+  roles: GUEST_ROLE_IDENTITY_CAP,
+  chats: GUEST_CHAT_IDENTITY_CAP,
 };
 
 /** What a guest is told when the shared daily allowance for that surface is gone. */
@@ -43,13 +87,27 @@ export function dayKey(d = new Date()): string {
   return d.toISOString().slice(0, 10);
 }
 
-export async function consumeGuestQuota(now = new Date(), kind: GuestKind = "plans"): Promise<boolean> {
+export async function consumeGuestQuota(
+  now = new Date(),
+  kind: GuestKind = "plans",
+  identity: string | null = null,
+): Promise<boolean> {
   try {
-    const ref = adminDb.collection("usage_caps").doc(`guest_${kind}_${dayKey(now)}`);
+    const day = dayKey(now);
+    const ref = adminDb.collection("usage_caps").doc(`guest_${kind}_${day}`);
+    const identityRef = identity ? adminDb.collection("usage_caps").doc(`guest_${kind}_${day}_${identity}`) : null;
     return await adminDb.runTransaction(async (tx) => {
+      // Both reads come before any write: Firestore transactions require it, and
+      // it also means a refused identity never bumps the shared counter.
       const snap = await tx.get(ref);
       const used = (snap.exists ? (snap.data()?.count as number) : 0) ?? 0;
       if (used >= CAPS[kind]) return false;
+      if (identityRef) {
+        const identitySnap = await tx.get(identityRef);
+        const identityUsed = (identitySnap.exists ? (identitySnap.data()?.count as number) : 0) ?? 0;
+        if (identityUsed >= IDENTITY_CAPS[kind]) return false;
+        tx.set(identityRef, { count: identityUsed + 1, updatedAt: Date.now() }, { merge: true });
+      }
       tx.set(ref, { count: used + 1, updatedAt: Date.now() }, { merge: true });
       return true;
     });

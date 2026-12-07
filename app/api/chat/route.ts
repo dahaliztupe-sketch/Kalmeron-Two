@@ -8,7 +8,7 @@ import { trackAgentUsage } from '@/src/lib/billing/usage-tracker';
 import { adminAuth } from '@/src/lib/firebase-admin';
 import { rateLimitAgent, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import { rateLimitPrincipal } from '@/src/lib/security/rate-limit-principal';
-import { consumeGuestQuota, GUEST_CAP_MESSAGES } from '@/src/lib/plan/guest-cap';
+import { consumeGuestQuota, guestIdentity, GUEST_CAP_MESSAGES } from '@/src/lib/plan/guest-cap';
 import { createRequestLogger } from '@/src/lib/logger';
 import { redactPII } from '@/src/lib/compliance/pii-redactor';
 import { generateFollowUpSuggestions } from '@/src/ai/suggestions/follow-ups';
@@ -171,7 +171,7 @@ export async function POST(req: NextRequest) {
   // while those turns are paid for out of the shared project budget that every
   // signed-in user draws on. Guests now hit the same Firestore daily cap the
   // other anonymous surfaces use, and it fails closed.
-  if (userId === 'guest-system' && !(await consumeGuestQuota(new Date(), 'chats'))) {
+  if (userId === 'guest-system' && !(await consumeGuestQuota(new Date(), 'chats', guestIdentity(req)))) {
     mark('guest_cap');
     return new Response(
       JSON.stringify({ error: 'guest_cap', message: GUEST_CAP_MESSAGES.chats }),
