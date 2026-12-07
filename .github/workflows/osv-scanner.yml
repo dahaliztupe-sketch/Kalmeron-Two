@@ -1,8 +1,17 @@
 name: OSV Scanner
 
 # Google's open-source vulnerability scanner. Reads npm/pip/etc.
-# manifests, queries the OSV.dev database, and uploads SARIF results
-# to GitHub Security. Free, no account required.
+# manifests, queries the OSV.dev database.
+#
+# Why the scanner action and not the reusable workflow: the reusable
+# workflow (osv-scanner-reusable*.yml, also pinned at v2.7.1) failed six
+# times in a row with **zero jobs** - a workflow-level rejection, so nothing
+# ran and there was no log to read. The pinned ref, the input names and both
+# reusable files were verified to exist at that commit, so the failure is in
+# the workflow_call plumbing, not in the scanner. Running the action directly
+# removes that plumbing: a job either runs and prints findings, or fails with
+# a readable log. Trade-off: no SARIF upload to the Security tab, so the scan
+# reports through its exit code and its log instead.
 
 on:
   pull_request:
@@ -14,24 +23,16 @@ on:
 
 permissions:
   contents: read
-  security-events: write
-  actions: read
 
 jobs:
-  scan-pr:
-    if: ${{ github.event_name == 'pull_request' }}
+  scan:
+    runs-on: ubuntu-latest
     timeout-minutes: 10
-    uses: "google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932" # v2.7.1
-    with:
-      scan-args: |-
-        --recursive
-        ./
-
-  scan-scheduled:
-    if: ${{ github.event_name != 'pull_request' }}
-    timeout-minutes: 10
-    uses: "google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932" # v2.7.1
-    with:
-      scan-args: |-
-        --recursive
-        ./
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - name: Scan the lockfiles against OSV
+        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+        with:
+          scan-args: |-
+            --recursive
+            ./
