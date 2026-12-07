@@ -85,3 +85,16 @@ describe('لا سطح يعرض رصيداً يومياً', () => {
     }
   });
 });
+
+describe('نسخة المقارنات تقول ما ينفّذه الكود', () => {
+  const comparisons = readFileSync('src/lib/seo/comparisons.ts', 'utf8');
+
+  it('لا تعد بحد يومي — لا يوجد حد يومي في الكود', () => {
+    // سبع جداول مقارنة كانت تقول «حد يومي (لم يُحدد بعد)» بعد إزالة الحد اليومي.
+    expect(comparisons).not.toContain('حد يومي');
+  });
+
+  it('الخطة المجانية مكتوبة برقم الإعداد لا برقم قديم', () => {
+    expect(comparisons).toContain(`${PLANS.free.monthlyCredits} رسالة شهرياً`);
+  });
+});
