@@ -576,3 +576,22 @@ comes back into the charge path or any route.
 Open question for him, not urgent: does he want a real daily ceiling for abuse - one that actually binds, sized
 below the monthly limit and shown on the usage page? Today there is none, and the monthly wallet is the only
 limit.
+
+## 33. When the charge cannot be written: refuse, or serve and owe (his call, 2026-12-07)
+
+`consumeCredits` throws when Firestore is unreachable. Until now that throw left the chat route entirely, so
+the request died as an unnamed 500: the customer saw a generic error, nothing told them the balance was
+untouched, and nothing in the log said how often it happens.
+
+Shipped as the default (`b320f1fd` and the commit that follows it): a named refusal, `503 billing_unavailable`,
+with a message that says the balance was not charged, `Retry-After: 30`, and a `chat_charge_failed` log line
+carrying the reason. This changes what the customer sees, not what they get: the turn is still refused, as it
+was before. `test/charge-write-failure.test.ts` pins it, including that no stream opens on that path.
+
+The decision that is his: should a turn be refused when the wallet cannot be written, or served and the charge
+owed to be settled when the store comes back? Refusing is safe for the money and loses the customer's question
+during an outage. Serving and owing keeps the answer flowing and moves the risk to us: an outage becomes free
+service, and the debt has to be recorded somewhere that survives the same outage, which is a new collection and
+a new reconcile pass. Today's default is refusing.
+
+Answering this decides the next change, not this one: the refusal is already what happened before, only named.

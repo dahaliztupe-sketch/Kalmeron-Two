@@ -221,7 +221,28 @@ export async function POST(req: NextRequest) {
     const creditManager = new CreditManager(userId);
     // رصيد واحد = رسالة واحدة، ودلو واحد: الشهري. لا دلو يومي يُستهلك هنا،
     // لأن الرقم الذي يراه المستخدم هو الوحيد الذي يجوز أن يُخصم منه.
-    const creditResult = await creditManager.consumeCredits(1, 'Supervisor', geminiModel('flash'), 0);
+    let creditResult: Awaited<ReturnType<CreditManager['consumeCredits']>>;
+    try {
+      creditResult = await creditManager.consumeCredits(1, 'Supervisor', geminiModel('flash'), 0);
+    } catch (e) {
+      // المحفظة لم تُقرأ: لا نعرف كم بقي، فلا نبدأ جواباً لا نعرف من يدفعه.
+      // هذا ليس قراراً جديداً بل نفس ما كان يحدث (طلب فاشل)، لكنه صار رسالة
+      // مفهومة وسطراً في السجل بدل 500 بلا اسم. القرار الأوسع — نخدم ونُدين
+      // أم نرفض — مكتوب في NEEDS_HUMAN مع هذا الرفض كخيار افتراضي.
+      log.error({ msg: 'chat_charge_failed', userId, err: (e as Error)?.message });
+      return new Response(
+        JSON.stringify({
+          error: 'billing_unavailable',
+          code: 'billing_unavailable',
+          message: 'تعذّر التحقق من رصيدك الآن، فلم نبدأ الجواب. أعد المحاولة بعد قليل، ولن يُخصم منك شيء.',
+          retryable: true,
+        }),
+        {
+          status: 503,
+          headers: { 'Content-Type': 'application/json', 'Retry-After': '30' },
+        }
+      );
+    }
     // سطر واحد يجيب السؤال الذي لا يجيبه أي شيء اليوم: هل دخلنا مسار الخصم،
     // وماذا أعاد، وماذا خُصم فعلاً. بدونه لا يُفرَّق بين «لم يُستدعَ»، و«رمى
     // فالتُقط في مكان آخر»، و«نجح بلا كتابة» — والثلاثة كلها تُقرأ كجواب مجاني.
