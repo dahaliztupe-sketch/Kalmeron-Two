@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
   buildCallbackSignature,
-  buildChargeSignature,
+  buildPaySignature,
   fawryBaseUrl,
   fawryConfigProblem,
   FAWRY_STAGING_HOST,
@@ -72,7 +72,7 @@ describe('buildCallbackSignature', () => {
   });
 });
 
-describe('buildChargeSignature', () => {
+describe('buildPaySignature', () => {
   it('signs the charge concatenation including the card fields', () => {
     const args = {
       merchantCode: 'MC',
@@ -86,8 +86,9 @@ describe('buildChargeSignature', () => {
       cvv: '123',
       secureKey: 'k',
     };
-    const expected = sha('MC' + 'MR' + 'CP' + 'CARD' + '399' + '4111' + '30' + '01' + '123' + 'k');
-    expect(buildChargeSignature(args)).toBe(expected);
+    // المبلغ يُوقَّع بمنزلتين عشريتين دائماً (client.ts: toFixed(2)).
+    const expected = sha('MC' + 'MR' + 'CP' + 'CARD' + '399.00' + '4111' + '30' + '01' + '123' + 'k');
+    expect(buildPaySignature(args)).toBe(expected);
   });
 });
 
