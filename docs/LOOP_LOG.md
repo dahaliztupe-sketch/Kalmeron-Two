@@ -66,6 +66,9 @@ supersedes one, it gets its own line and says so.
 
 | 2026-12-07 23:41 | #563 | `83e24f58` | a charge that cannot be written refuses with a named 503 `billing_unavailable`, logs `chat_charge_failed`, and tells the customer the balance was not touched; before it, the same failure left the route as an unnamed 500 with nothing in the log | `test/charge-write-failure.test.ts`, three source-contract cases, plus `tsc`, `eslint` and the full CI. No request in production has hit that branch: nothing made Firestore fail, so the 503 is unexercised live | `git revert 83e24f58` |
 
+| 2026-12-07 23:53 | #565 | `1aa5ca1d` | the nightly reconcile stops writing legacy balances: it would have clamped 2,872 credits to 100 on every old-ladder wallet at 00:05 UTC while the migration decision was open. Dry by default, with a per-wallet `wallet_reconcile_would_write` line and the migration written and off behind `{migrate: true}` | `test/reconcile-dry-run.test.ts` and the cron route test: a dry run makes zero writes and reports `wouldWrite`, and the migration patch writes 96 with a limit of 100 from 2,872 of 3,000. The 00:05 UTC run itself is the only proof of the real counts | `git revert 1aa5ca1d` |
+| 2026-12-08 00:56 | #566 | `26864d7e` | a clamped balance says so instead of hiding the stored number, the unzipper override closes GHSA-2756-j7rr-9464, and unzipper leaves the bundle because its 0.12 line imports the AWS S3 client for a feature we never use | `test/balance-clamp-visible.test.ts`, the existing billing suites, a green build from the lock in CI, and the live billing card read on production as the QA account: the note names 2,871 of a 3,000 ladder, matching the post-charge wallet. The migration itself is still not run | `git revert 26864d7e` |
+
 ## Adding a line
 
 - One line per pull request, appended at merge, in the order merged.
