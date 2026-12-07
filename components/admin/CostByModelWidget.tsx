@@ -16,6 +16,11 @@ interface CostEntry {
 export function CostByModelWidget() {
   const { user } = useAuth();
   const [entries, setEntries] = useState<CostEntry[]>([]);
+  // من أين جاء الرقم: السجل الحقيقي أو لا شيء. لا نعرض ذاكرة النسخة كتكلفة اليوم.
+  const [source, setSource] = useState<'ledger' | 'unavailable' | null>(null);
+  const [turns, setTurns] = useState<number>(0);
+  const [truncated, setTruncated] = useState(false);
+  const [tokensPerModel, setTokensPerModel] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -32,6 +37,10 @@ export function CostByModelWidget() {
         if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
         if (!cancel) {
           setEntries(j.byModel || []);
+          setSource(j.source === 'ledger' || j.source === 'unavailable' ? j.source : null);
+          setTurns(typeof j.turns === 'number' ? j.turns : 0);
+          setTruncated(Boolean(j.truncated));
+          setTokensPerModel(j.tokensPerModel !== false);
           setErr(null);
         }
       } catch (e: unknown) {
@@ -65,6 +74,8 @@ export function CostByModelWidget() {
               ? "متاح للمشرفين فقط."
               : `تعذر جلب البيانات: ${err}`}
           </p>
+        ) : source === 'unavailable' ? (
+          <p className="text-sm text-rose-300">سجل التكلفة غير متاح الآن، ولا نعرض رقماً من ذاكرة النسخة.</p>
         ) : entries.length === 0 ? (
           <p className="text-sm text-text-secondary">لا توجد استدعاءات بعد.</p>
         ) : (
@@ -76,8 +87,10 @@ export function CostByModelWidget() {
                   <div className="flex justify-between text-sm">
                     <span className="font-mono text-xs text-white">{e.model}</span>
                     <span className="text-text-secondary text-xs">
-                      ${e.costUsd.toFixed(5)} • {e.calls} استدعاء •{" "}
-                      {(e.inputTokens + e.outputTokens).toLocaleString("ar-EG")} رمز
+                      ${e.costUsd.toFixed(5)} • {e.calls} استدعاء
+                      {tokensPerModel
+                        ? ` • ${(e.inputTokens + e.outputTokens).toLocaleString("ar-EG")} رمز`
+                        : ""}
                     </span>
                   </div>
                   <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
@@ -90,6 +103,13 @@ export function CostByModelWidget() {
               );
             })}
           </ul>
+        )}
+        {source === "ledger" && !loading && !err && (
+          <p className="mt-3 text-[11px] text-text-secondary">
+            من سجل turn_costs • {turns.toLocaleString("ar-EG")} دور • يوم UTC
+            {truncated ? " • القراءة بلغت السقف، فالمجموع حدّ أدنى" : ""}
+            {tokensPerModel ? "" : " • الرموز لا تُنسب لكل نموذج"}
+          </p>
         )}
       </CardContent>
     </Card>
