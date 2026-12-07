@@ -231,6 +231,8 @@ export async function POST(req: NextRequest) {
       success: creditResult.success,
       charged: creditResult.charged ?? null,
       resetsAt: creditResult.resetsAt ?? null,
+      // ما رآه الخصم في الوثيقة وما كتبه فيها: الرقم قبل والرقم بعد.
+      wallet: creditResult.wallet ?? null,
     });
     if (!creditResult.success) {
       // تاريخ التجدّد من المحفظة نفسها، لا من تقويم شهر منفصل: الرقم الظاهر

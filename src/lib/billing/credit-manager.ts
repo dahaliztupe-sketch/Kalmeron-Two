@@ -1,6 +1,7 @@
 import { adminDb } from '@/src/lib/firebase-admin';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
-import { getPlan, type PlanId } from './plans';
+import { getPlan, PLANS, type PlanId } from './plans';
+import { planTransition } from './plan-transition';
 import { pickPlanId } from '@/src/lib/billing/plan-source';
 
 /** Atomically increments today's usage_daily document for a user. */
@@ -30,6 +31,22 @@ export interface ChargedBreakdown {
   monthly: number;
   rollover: number;
   unlimited: boolean;
+}
+
+/**
+ * ما رآه الخصم في المحفظة وما كتبه فيها، في سطر واحد.
+ *
+ * الشكوى التي وُلد منها: خصم يقول `success: true` ورصيد يعود إلى 100 بعد
+ * دقيقة. بلا الرقم قبل والرقم بعد، كل تفسير يبقى تخميناً.
+ */
+export interface WalletDelta {
+  beforeMonthly: number | null;
+  afterMonthly: number | null;
+  beforeRollover: number | null;
+  afterRollover: number | null;
+  storedPlan: string | null;
+  resolvedPlan: PlanId;
+  createdNew: boolean;
 }
 
 export interface CreditWallet {
@@ -168,6 +185,11 @@ export class CreditManager {
     charged?: ChargedBreakdown;
     /** متى يتجدّد الرصيد، من `monthlyResetAt` في المحفظة. */
     resetsAt?: string;
+    /**
+     * ما رآه الخصم فعلاً في الوثيقة وما كتبه فيها. بدونه لا يُفرَّق بين
+     * «خُصم وكُتب» و«خُصم على وثيقة ثم أعاد شيء آخر ملأها».
+     */
+    wallet?: WalletDelta;
   }> {
     const walletRef = adminDb.collection('user_credits').doc(this.userId);
     const planId = await getUserPlanId(this.userId);
@@ -185,16 +207,34 @@ export class CreditManager {
       } else {
         workingWallet = wallet;
         if (workingWallet.plan !== planId) {
-          const plan = getPlan(planId);
-          workingWallet = {
-            ...workingWallet,
-            plan: plan.id,
-            dailyLimit: plan.dailyCredits,
-            monthlyLimit: plan.monthlyCredits,
-            unlimited: plan.unlimited,
-            dailyBalance: Math.max(workingWallet.dailyBalance, plan.dailyCredits),
-            monthlyBalance: Math.max(workingWallet.monthlyBalance, plan.monthlyCredits),
-          };
+          // تغيير خطة حقيقي: الترقية تملأ، والتخفيض يرحّل الفائض بدل حرقه.
+          // أما وثيقة لا تحمل `plan` أصلاً فهي فجوة في المخطط لا تغيير خطة:
+          // كنا نعيد ملأها إلى الحدّ قبل كل خصم، فلا ينزل الرصيد أبداً ولا
+          // يرى المستخدم أنه استهلك. الشاهد: test/wallet-delta.test.ts.
+          const storedPlanKnown =
+            typeof workingWallet.plan === 'string' && Boolean(PLANS[workingWallet.plan as PlanId]);
+          if (storedPlanKnown) {
+            const transition = planTransition(planId, workingWallet);
+            workingWallet = {
+              ...workingWallet,
+              plan: planId,
+              dailyLimit: transition.dailyLimit,
+              monthlyLimit: transition.monthlyLimit,
+              unlimited: transition.unlimited,
+              dailyBalance: transition.dailyBalance,
+              monthlyBalance: transition.monthlyBalance,
+              rolledOverCredits: transition.rolledOverCredits,
+            };
+          } else {
+            const plan = getPlan(planId);
+            workingWallet = {
+              ...workingWallet,
+              plan: plan.id,
+              dailyLimit: plan.dailyCredits,
+              monthlyLimit: plan.monthlyCredits,
+              unlimited: plan.unlimited,
+            };
+          }
         }
       }
 
@@ -260,6 +300,15 @@ export class CreditManager {
           success: false,
           message: `رصيدك غير كافٍ. تحتاج ${amount} رصيدًا، والمتبقي لديك ${total} رصيدًا.`,
           resetsAt: resetMs ? new Date(resetMs).toISOString() : undefined,
+          wallet: {
+            beforeMonthly: wallet ? wallet.monthlyBalance : null,
+            afterMonthly: wallet ? wallet.monthlyBalance : null,
+            beforeRollover: wallet ? wallet.rolledOverCredits : null,
+            afterRollover: wallet ? wallet.rolledOverCredits : null,
+            storedPlan: wallet?.plan ?? null,
+            resolvedPlan: planId,
+            createdNew,
+          },
         };
       }
 
@@ -314,6 +363,15 @@ export class CreditManager {
           monthly: monthlyConsumed,
           rollover: rolloverConsumed,
           unlimited: false,
+        },
+        wallet: {
+          beforeMonthly: wallet ? wallet.monthlyBalance : null,
+          afterMonthly: updatedWallet.monthlyBalance,
+          beforeRollover: wallet ? wallet.rolledOverCredits : null,
+          afterRollover: updatedWallet.rolledOverCredits,
+          storedPlan: wallet?.plan ?? null,
+          resolvedPlan: planId,
+          createdNew,
         },
       };
     });
