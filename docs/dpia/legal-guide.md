@@ -115,7 +115,7 @@ Egyptian SME founders lack affordable access to qualified legal counsel (average
   codebase to point at: the tier is the switch. Identifiers are stripped before the call by the PII redactor
   (`src/lib/compliance/pii-redactor.ts`, applied in `src/lib/llm/gateway.ts` and `app/api/chat/route.ts`).
   Whether to restrict user content to paid endpoints is NEEDS_HUMAN item 22.
-- **Storage limitation:** Chat history is kept until the user deletes it. There is no automatic purge job yet, so this guide claims no fixed retention window (see NEEDS_HUMAN item 21).
+- **Storage limitation:** Chat history is kept until the user deletes it. Operational cost rows (`turn_costs`) are purged automatically once they are older than the retention window the job enforces: **365 days** (`TURN_COST_RETENTION_DAYS` in `src/lib/llm/turn-cost-retention.ts`). `GET /api/cron/purge-turn-costs` deletes one batch of at most 500 rows per run, records every run in `retention_runs` (deleted, refused, cutoff, truncation), and refuses to delete any row it cannot date. Consent, audit and financial ledgers are never touched by this job. This line states the window the code applies, not a promise; if the code changes, this number changes with it.
 - **Accuracy:** Each response cites at least one statute reference; outputs without citations are flagged for human review.
 
 ### 3.3 Right of objection / restriction

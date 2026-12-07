@@ -10,6 +10,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { resetDailyCredits, resetMonthlyCredits } from '@/src/lib/billing/reset-scheduler';
+import { purgeTurnCosts } from '@/src/lib/llm/turn-cost-retention';
 import { logger } from '@/src/lib/logger';
 
 export const runtime = 'nodejs';
@@ -48,6 +49,25 @@ export async function GET(req: NextRequest) {
     const msg = e instanceof Error ? e.message : 'unknown';
     logger.error({ event: 'cron_monthly_credits_reset_failed', error: msg });
     results.monthly = { ok: false, error: msg, usersReset: 0 };
+  }
+
+  // تقادم سجل التكلفة يعمل مع هذه المهمة اليومية نفسها، لا في مهمة ثامنة:
+  // خطة Vercel تحدّ عدد مهام cron، ومهمة لا تُشغَّل لا تصفّي شيئاً. فشل
+  // التصفير لا يُفشل تصفير الأرصدة، ويُبلَّغ عنه في نفس الرد.
+  try {
+    const purge = await purgeTurnCosts();
+    results.purge = {
+      ok: !purge.cause,
+      deleted: purge.deleted,
+      refused: purge.refused,
+      truncated: purge.truncated,
+      days: purge.days,
+      ...(purge.cause ? { error: purge.cause } : {}),
+    };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : 'unknown';
+    logger.error({ event: 'cron_purge_turn_costs_failed', error: msg });
+    results.purge = { ok: false, error: msg };
   }
 
   const durationMs = Date.now() - startedAt;
