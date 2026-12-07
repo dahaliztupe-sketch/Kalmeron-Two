@@ -20,6 +20,7 @@ import { toErrorDetails } from '@/src/lib/errors/to-message';
 import { runWithLearningContext } from '@/src/lib/learning/context';
 import { createSettlement, type Settlement } from '@/src/lib/billing/settlement';
 import { isTerminalEvent } from '@/src/lib/chat/stream-outcome';
+import { createAbortHandler } from '@/src/lib/chat/abort-settlement';
 import { startTurnCost, settleTurnCost } from '@/src/lib/llm/turn-cost';
 import { providerRefusal } from '@/src/lib/llm/provider-refusal';
 import {
@@ -426,27 +427,25 @@ export async function POST(req: NextRequest) {
     })();
   }, SERVER_DEADLINE_MS);
 
+  // A stop can reach us two ways: the stream's own cancel, or the request's
+  // abort signal when the client disconnects mid generation. Production showed
+  // the cancel path never fires (the answer is emitted as one delta after the
+  // graph finishes), so a visitor who pressed stop was charged and no
+  // `chat_aborted` line was written. Both signals now settle through one
+  // handler that logs which one fired.
+  const handleAbort = createAbortHandler({
+    deliveredChars: () => deliveredChars,
+    maxRefundableChars: ABORT_REFUND_MAX_DELIVERED_CHARS,
+    settleRefund,
+    settleKeep,
+    cleanup: () => clearTimeout(deadlineTimer),
+    log: (line) =>
+      log.info({ ...line, terminal: sentTerminal, settlement: settlement.outcome() }),
+  });
+
   const stream = new ReadableStream({
     async cancel() {
-      // The visitor closed the tab, or pressed stop, which aborts the same fetch.
-      // The charge is refunded even when text was already on screen: that is the
-      // product choice, not a claim that nothing was delivered. `deliveredChars`
-      // is logged so the cost of the choice is countable instead of assumed.
-      clearTimeout(deadlineTimer);
-      const refundable = deliveredChars <= ABORT_REFUND_MAX_DELIVERED_CHARS;
-      log.info({
-        msg: 'chat_aborted',
-        deliveredChars,
-        refundable,
-        terminal: sentTerminal,
-        settlement: settlement.outcome(),
-      });
-      if (refundable) {
-        await settleRefund('client_abort');
-      } else {
-        // قُرئ الجواب ثم أُوقف: الخصم يبقى. الرقم في السجل يقول كم مرة يحدث.
-        settleKeep();
-      }
+      await handleAbort('stream_cancel');
     },
     async start(controller) {
       streamController = controller;
@@ -695,6 +694,16 @@ export async function POST(req: NextRequest) {
       }
     },
   });
+
+  // Registered before the response is handed back, so a disconnect cannot be
+  // missed. `void` on purpose: the settlement must not block the close.
+  try {
+    req.signal?.addEventListener('abort', () => {
+      void handleAbort('request_signal');
+    });
+  } catch {
+    /* a runtime without an abort signal still has the stream cancel path */
+  }
 
   return new Response(stream, {
     headers: {

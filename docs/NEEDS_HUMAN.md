@@ -588,10 +588,16 @@ with a message that says the balance was not charged, `Retry-After: 30`, and a `
 carrying the reason. This changes what the customer sees, not what they get: the turn is still refused, as it
 was before. `test/charge-write-failure.test.ts` pins it, including that no stream opens on that path.
 
-The decision that is his: should a turn be refused when the wallet cannot be written, or served and the charge
-owed to be settled when the store comes back? Refusing is safe for the money and loses the customer's question
-during an outage. Serving and owing keeps the answer flowing and moves the risk to us: an outage becomes free
-service, and the debt has to be recorded somewhere that survives the same outage, which is a new collection and
-a new reconcile pass. Today's default is refusing.
+**Decided 2026-12-08, by the owner through main: refuse.** Keep what shipped. A turn is not served when the
+wallet cannot be written, the customer is told the balance was not touched, and the outage shows up as
+`chat_charge_failed` lines instead of an unnamed 500.
 
-Answering this decides the next change, not this one: the refusal is already what happened before, only named.
+Why refusing won: serving and owing would make an outage free service, and the debt would have to be recorded
+somewhere that survives the same outage, which is a new collection and a new reconcile pass. That is a real
+amount of machinery to add for an outage that has not happened yet.
+
+What is left is not a decision but a count: the log line exists and nothing reads it yet. The next reader of
+`chat_charge_failed` should be the status page or a daily tally, so "how often" stops being unknown.
+
+This question is closed. If the refusal turns out to cost more than it saves, that is a new question with
+numbers in front of it, not a reopening of this one.
