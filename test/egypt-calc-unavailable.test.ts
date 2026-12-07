@@ -51,6 +51,14 @@ describe("CalcUnavailableNotice", () => {
   });
 });
 
+describe("no second banner about the same thing", () => {
+  it("the global worker guard does not also warn on /egypt-calc", async () => {
+    const guard = await fs.readFile("components/workers/WorkerHealthGuard.tsx", "utf8");
+    expect(guard).not.toMatch(/pathPrefix:\s*"\/egypt-calc"/);
+    expect(guard).toContain("/egypt-calc is not listed on purpose");
+  });
+});
+
 describe("the page decides in one place", () => {
   it("renders the notice instead of the calculator, and the calculate button only in the calculator branch", async () => {
     const source = await fs.readFile("app/(dashboard)/egypt-calc/page.tsx", "utf8");
