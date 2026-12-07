@@ -48,3 +48,17 @@ def test_the_single_route_refuses_an_over_long_text() -> None:
     # EmbedIn pins max_length, so pydantic refuses it before the handler runs.
     res = client.post("/embed", json={"text": "x" * (main.MAX_TEXT_LEN + 1)})
     assert res.status_code == 422
+
+
+def test_fastembed_still_exposes_the_api_the_worker_calls() -> None:
+    # الترقية إلى 0.9.1 (لإغلاق تنبيهات pillow) لا يفحصها استيراد التطبيق،
+    # لأن fastembed يُستورد داخل الدالة. هذا الاختبار يقرأ الواجهة نفسها:
+    # الاسم موجود، والبناء يقبل model_name، والتضمين دالة.
+    import inspect
+
+    import fastembed
+    from fastembed import TextEmbedding
+
+    assert hasattr(fastembed, "TextEmbedding")
+    assert "model_name" in inspect.signature(TextEmbedding).parameters
+    assert callable(getattr(TextEmbedding, "embed", None))

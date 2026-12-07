@@ -4,7 +4,7 @@ fastapi==0.162.5
 starlette==1.7.0
 uvicorn[standard]==0.54.0
 pydantic==2.14.4
-fastembed==0.4.2
+fastembed==0.9.1
 numpy==1.26.4
 psutil==6.1.1
 # pytest >=8.4.0 fixes temporary-directory DoS (CVE-2025-47287); same pin as pdf-worker.
@@ -31,9 +31,11 @@ httpx==0.28.1
 #   certifi 2026.7.22 -> 2026.10.18 (PYSEC-2026-4320)
 #   h11 0.9.0 -> 0.16.0 (PYSEC-2026-348, CVSS 9.1). httpcore 1.0.9 يطلب
 #     h11>=0.16 بلا سقف، وuvicorn يطلب h11>=0.8، فالرقم داخل المدىين.
-#   pillow: لا يُثبَّت هنا. fastembed 0.4.2 يطلب pillow<11، فتثبيت 13 يجعل
-#     الملف غير قابل للتثبيت أصلاً. الطريق لإغلاق تنبيهات Pillow هو fastembed
-#     0.9.1 (pillow<14)، وهو ترقية تستحق حلقة مع اختبار الاستيراد هذا.
+#   pillow 10.4.0 -> 13.0.0: كانت fastembed 0.4.2 تطلب pillow<11، فحلّ pip
+#     نسخة 10.4.0 التي تحمل 54 تنبيهاً في OSV. رفعنا fastembed إلى 0.9.1
+#     (pillow<14) وأصبح تثبيت 13.0.0 ممكناً، ومعه اختبار يقرأ واجهة
+#     TextEmbedding حتى لا تمرّ الترقية بلا فحص.
+pillow==13.0.0
 anyio==4.14.2
 idna==3.15
 pygments==2.20.0
