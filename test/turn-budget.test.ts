@@ -6,6 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   councilEnabled,
+  DEFAULT_CREDITS_PER_TURN,
   councilTurnCost,
   memoryTurnStore,
   monthlyTurnBudget,
@@ -172,7 +173,7 @@ describe('رصيد الأسئلة الشهري', () => {
   });
 
   it('القيم من الإعدادات: الرصيد مشتق من أرصدة الخطط، واللجنة مغلقة افتراضياً', () => {
-    const expectedFree = Math.floor(Number(PLANS.free.monthlyCredits) / 5);
+    const expectedFree = Math.floor(Number(PLANS.free.monthlyCredits) / DEFAULT_CREDITS_PER_TURN);
     expect(monthlyTurnBudget('free', {})).toBe(expectedFree);
 
     // تجاوز صريح من الإعدادات يتقدّم على الافتراضي.
@@ -186,7 +187,8 @@ describe('رصيد الأسئلة الشهري', () => {
     expect(monthlyTurnBudget('starter', {})).toBe(246);
     expect(monthlyTurnBudget('pro', {})).toBe(493);
     expect(monthlyTurnBudget('founder', {})).toBe(1235);
-    expect(monthlyTurnBudget('free', {})).toBe(600);
+    // رصيد واحد = رسالة واحدة: 100 ÷ 1.
+    expect(monthlyTurnBudget('free', {})).toBe(100);
     // الإعدادات تسبق السقف المعلن.
     expect(monthlyTurnBudget('pro', { KALMERON_MONTHLY_TURNS_PRO: '9' })).toBe(9);
 
