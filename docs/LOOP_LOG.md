@@ -64,6 +64,8 @@ supersedes one, it gets its own line and says so.
 | 2026-12-07 22:37 | #560 | `7a48a0bb` | one log line, `chat_charge`, so a turn that reports success can be traced to the wallet it charged and the amount it took | the line itself, on production: the next paid turn logged its `userId`, `success: true` and `charged.monthly: 1`. It answered "did the charge run" and not "did the write survive", which is why #561 added the wallet delta | `git revert 7a48a0bb` |
 | 2026-12-07 22:46 | #561 | `b320f1fd` | a wallet with no `plan` field is no longer refilled to the monthly limit before every charge: the mismatch branch counted a missing field as a plan change, so the balance never went down and the plan's 100 a month was 100 a question | `test/wallet-delta.test.ts`, three cases; the missing-plan one fails on the old code with 99 instead of 96. `tsc` and `eslint` clean, full CI green. Not proven: that this is what his own account is doing, because no signed-in turn has run on this deploy | `git revert b320f1fd` |
 
+| 2026-12-07 23:41 | #563 | `83e24f58` | a charge that cannot be written refuses with a named 503 `billing_unavailable`, logs `chat_charge_failed`, and tells the customer the balance was not touched; before it, the same failure left the route as an unnamed 500 with nothing in the log | `test/charge-write-failure.test.ts`, three source-contract cases, plus `tsc`, `eslint` and the full CI. No request in production has hit that branch: nothing made Firestore fail, so the 503 is unexercised live | `git revert 83e24f58` |
+
 ## Adding a line
 
 - One line per pull request, appended at merge, in the order merged.
