@@ -219,28 +219,10 @@ export async function POST(req: NextRequest) {
 
   if (userId !== 'guest-system') {
     const creditManager = new CreditManager(userId);
-    // رصيد واحد = رسالة واحدة. الحد المعروض والمنفَّذ واحد: الشهري.
-    // `enforceDaily` يبقى مفعّلاً لكن دلوه يساوي الحد الشهري، فلا ينفّذ سقفاً
-    // ثانياً لم يعد معروضاً في أي سطح.
-    const creditResult = await creditManager.consumeCredits(1, 'Supervisor', geminiModel('flash'), 0, {
-      enforceDaily: true,
-    });
+    // رصيد واحد = رسالة واحدة، ودلو واحد: الشهري. لا دلو يومي يُستهلك هنا،
+    // لأن الرقم الذي يراه المستخدم هو الوحيد الذي يجوز أن يُخصم منه.
+    const creditResult = await creditManager.consumeCredits(1, 'Supervisor', geminiModel('flash'), 0);
     if (!creditResult.success) {
-      if (creditResult.reason === 'daily_cap') {
-        // ليس نفاد رصيد: الشهري كما هو، فلا شاشة ترقية. الرسالة تُعرض في الفقاعة
-        // نفسها التي كانت تعرض نفاد الأدوار، والمحفظة وحدها هي التي ترفض.
-        const resetNote = creditResult.resetsAt
-          ? ` يتجدّد رصيدك في ${creditResult.resetsAt.slice(0, 10)}.`
-          : '';
-        return new Response(
-          JSON.stringify({
-            code: 'daily_cap',
-            message: creditResult.message + resetNote,
-            resetsAt: creditResult.resetsAt,
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
-        );
-      }
       // تاريخ التجدّد من المحفظة نفسها، لا من تقويم شهر منفصل: الرقم الظاهر
       // والرفض والتاريخ يجب أن تحكي القصة نفسها.
       const resetNote = creditResult.resetsAt
