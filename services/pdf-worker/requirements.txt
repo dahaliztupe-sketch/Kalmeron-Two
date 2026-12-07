@@ -1,6 +1,9 @@
-fastapi==0.115.5
-uvicorn[standard]==0.32.1
-pydantic==2.9.2
+fastapi==0.162.5
+# starlette مثبّت صراحةً: قفزة fastapi هذه تنقله من 0.x إلى 1.x،
+# والرقم مكتوب هنا ليكون التغيير مرئياً وقابلاً للتراجع وحده.
+starlette==1.7.0
+uvicorn[standard]==0.54.0
+pydantic==2.14.4
 # pypdf >=5.1.0 fixes multiple DoS CVEs (large image sizes, trailer size, memory exhaustion)
 pypdf==7.2.0
 # python-multipart >=0.0.20 fixes ReDoS; >=0.0.21 fixes path-traversal (CVE-2025-50181)
