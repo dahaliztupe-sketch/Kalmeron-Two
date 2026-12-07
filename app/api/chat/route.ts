@@ -222,6 +222,16 @@ export async function POST(req: NextRequest) {
     // رصيد واحد = رسالة واحدة، ودلو واحد: الشهري. لا دلو يومي يُستهلك هنا،
     // لأن الرقم الذي يراه المستخدم هو الوحيد الذي يجوز أن يُخصم منه.
     const creditResult = await creditManager.consumeCredits(1, 'Supervisor', geminiModel('flash'), 0);
+    // سطر واحد يجيب السؤال الذي لا يجيبه أي شيء اليوم: هل دخلنا مسار الخصم،
+    // وماذا أعاد، وماذا خُصم فعلاً. بدونه لا يُفرَّق بين «لم يُستدعَ»، و«رمى
+    // فالتُقط في مكان آخر»، و«نجح بلا كتابة» — والثلاثة كلها تُقرأ كجواب مجاني.
+    log.info({
+      msg: 'chat_charge',
+      userId,
+      success: creditResult.success,
+      charged: creditResult.charged ?? null,
+      resetsAt: creditResult.resetsAt ?? null,
+    });
     if (!creditResult.success) {
       // تاريخ التجدّد من المحفظة نفسها، لا من تقويم شهر منفصل: الرقم الظاهر
       // والرفض والتاريخ يجب أن تحكي القصة نفسها.
