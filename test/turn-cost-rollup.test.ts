@@ -33,9 +33,12 @@ describe('aggregateTurnCosts', () => {
     expect(rollup.source).toBe('ledger');
     expect(rollup.turns).toBe(2);
     expect(rollup.costUsd).toBeCloseTo(0.05, 10);
-    expect(rollup.byModel.map((r) => r.model)).toEqual(['gpt-5', 'gemini-2.5-flash']);
-    expect(rollup.byModel[0]).toMatchObject({ costUsd: 0.02, calls: 1 });
-    expect(rollup.byModel[1]).toMatchObject({ costUsd: 0.03, calls: 2 });
+    // flash: 0.02 + 0.01 = 0.03 على دورين، gpt-5: 0.02 على دور واحد.
+    expect(rollup.byModel.map((r) => r.model)).toEqual(['gemini-2.5-flash', 'gpt-5']);
+    expect(rollup.byModel[0].costUsd).toBeCloseTo(0.03, 10);
+    expect(rollup.byModel[0].calls).toBe(2);
+    expect(rollup.byModel[1].costUsd).toBeCloseTo(0.02, 10);
+    expect(rollup.byModel[1].calls).toBe(1);
   });
 
   it('ignores turns outside the window instead of counting them', () => {
