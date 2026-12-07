@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getRecentAudit, getCostSnapshot, getCostByModel } from '@/src/lib/llm/gateway';
 import { adminAuth } from '@/src/lib/firebase-admin';
+import { readTurnCostRollup } from '@/src/lib/llm/turn-cost-rollup';
 
 export const runtime = 'nodejs';
 
@@ -28,12 +29,28 @@ export async function GET(req: NextRequest) {
   }
   const limit = Math.min(Number(req.nextUrl.searchParams.get('limit') || 100), 500);
   const summary = req.nextUrl.searchParams.get('summary');
+  // المجاميع من السجل الحقيقي (`turn_costs`)، لا من ذاكرة النسخة. الذاكرة
+  // تبدأ فارغة عند كل بداية باردة وتختلف بين النسخ، فلا تصلح لرقم "تكلفة اليوم".
+  const rollup = await readTurnCostRollup();
   if (summary === 'byModel') {
-    return NextResponse.json({ byModel: getCostByModel() });
+    return NextResponse.json({
+      byModel: rollup.byModel,
+      source: rollup.source,
+      turns: rollup.turns,
+      totalUsd: rollup.costUsd,
+      truncated: rollup.truncated,
+      tokensPerModel: rollup.tokensPerModel,
+      since: new Date(rollup.sinceMs).toISOString(),
+      until: new Date(rollup.untilMs).toISOString(),
+      ...(rollup.cause ? { cause: rollup.cause } : {}),
+      // للتشخيص فقط، وموسوم بأنه ذاكرة هذه النسخة لا مجموع اليوم.
+      instance: getCostByModel(),
+    });
   }
   return NextResponse.json({
     audit: getRecentAudit(limit),
     cost: getCostSnapshot(),
-    byModel: getCostByModel(),
+    byModel: rollup.byModel,
+    costLedger: rollup,
   });
 }
