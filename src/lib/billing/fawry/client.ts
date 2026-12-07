@@ -177,8 +177,8 @@ export function getFawryConfig() {
   };
 }
 
-export function isFawryConfigured(): boolean {
-  return fawryConfigProblem() === null;
+export function isFawryConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+  return fawryConfigProblem(env) === null;
 }
 
 /**
@@ -200,7 +200,8 @@ export function signatureMatches(expected: string, provided: string | null | und
  */
 export async function createCharge(input: ChargeInput): Promise<ChargeResult> {
   const cfg = getFawryConfig();
-  if (fawryConfigProblem() !== null) {
+  // الشرط الصريح هنا أيضاً: هو ما يضيّق الأنواع بعد الفحص، فلا يمرّ عنوان فارغ.
+  if (!cfg.merchantCode || !cfg.secureKey || !cfg.baseUrl || fawryConfigProblem() !== null) {
     return { ok: false, reason: 'fawry-not-configured' };
   }
 

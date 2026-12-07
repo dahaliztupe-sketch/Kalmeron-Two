@@ -77,7 +77,8 @@ export async function POST(req: NextRequest) {
     orderStatus: payload.orderStatus,
     paymentMethod: payload.paymentMethod,
     paymentRefrenceNumber: payload.paymentRefrenceNumber,
-    secureKey: cfg.secureKey,
+    // البوابة أعلاه تضمن وجود المفتاح؛ التأكيد هنا يضيّق النوع فقط.
+    secureKey: cfg.secureKey as string,
   });
   if (!signatureMatches(expected, payload.messageSignature)) {
     logger.warn({ msg: 'fawry_webhook_bad_signature', merchantRefNumber: payload.merchantRefNumber });
