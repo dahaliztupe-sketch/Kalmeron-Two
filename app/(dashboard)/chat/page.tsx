@@ -60,7 +60,7 @@ import { FAILURE_BODY, isFailureBubble } from "@/src/lib/chat/failure";
 
 import { Citation, ChatMessage, Conversation, SavedPrompt } from "@/src/lib/chat/page-types";
 import { COUNCIL_AGENTS, SLASH_COMMANDS, chipColorClasses, getDailyPrompts } from "@/src/lib/chat/page-data";
-import { ChatSidebar } from "@/components/chat/ChatSidebar";
+import { ChatSidebar, SavedPromptsPanel } from "@/components/chat/ChatSidebar";
 import { MessageBubble } from "@/components/chat/MessageParts";
 import { SlashCommandMenu } from "@/components/chat/ComposerParts";
 import { EmptyState } from "@/components/chat/ChatEmptyState";
