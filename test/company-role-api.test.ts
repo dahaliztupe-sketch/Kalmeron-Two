@@ -9,7 +9,7 @@ vi.mock("@/src/lib/firebase-admin", () => ({ adminAuth: { verifyIdToken: (t: str
 vi.mock("@/src/lib/security/rate-limit", () => ({ rateLimit: () => ({ success: true }), rateLimitResponse: () => new Response("rl", { status: 429 }) }));
 vi.mock("@/src/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 let guestAllowed = true;
-vi.mock("@/src/lib/plan/guest-cap", () => ({ consumeGuestQuota: async () => guestAllowed }));
+vi.mock("@/src/lib/plan/guest-cap", () => ({ consumeGuestQuota: async () => guestAllowed, guestIdentity: () => "test-identity" }));
 import { POST, maxDuration } from "@/app/api/company/role/route";
 import { logger } from "@/src/lib/logger";
 

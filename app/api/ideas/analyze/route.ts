@@ -7,7 +7,7 @@ import { adminAuth } from '@/src/lib/firebase-admin';
 import { logger } from '@/src/lib/logger';
 import { trackEventAsync } from '@/src/lib/analytics/track';
 import xss from 'xss';
-import { consumeGuestQuota } from '@/src/lib/plan/guest-cap';
+import { consumeGuestQuota, guestIdentity } from '@/src/lib/plan/guest-cap';
 import { withTransientRetry } from '@/src/lib/llm/transient-retry';
 import { buildPlanGrounding } from '@/src/lib/plan/grounding';
 import { companyStageFor, stageFromIntake, stageProgress } from '@/src/lib/company/founder-stage-gate';
@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
   }
 
   // Guests: bounded daily spend and the cheaper model. Signed-in users keep the pro model.
-  if (isGuest && !(await consumeGuestQuota())) {
+  if (isGuest && !(await consumeGuestQuota(new Date(), "plans", guestIdentity(request)))) {
     return NextResponse.json({ error: 'guest_cap', message: 'Daily free limit reached. Sign in to continue.' }, { status: 429 });
   }
   const model = founderModel(isGuest);
