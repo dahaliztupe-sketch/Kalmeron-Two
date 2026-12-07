@@ -459,9 +459,14 @@ Tests: `test/plan-transition.test.ts` covers the founder-to-free case, the recon
 display agreeing with the enforcer, an upgrade still topping up, and an unlimited plan left untouched. One
 existing reconcile test changed with it: it used to assert rollover was clamped.
 
-Open residual: the charge path's own plan-mismatch branch (`consumeCredits`) still uses `Math.max`. It only
-runs when the wallet's stored plan disagrees with the authoritative one, which the two write paths above now
-prevent, but it should use `planTransition` too the next time that code is touched.
+Open residual: closed on 2026-12-07 by `b320f1fd` (#561). The charge path's plan-mismatch branch in
+`consumeCredits` now uses `planTransition` for a real plan change, and the branch is gated on the stored plan
+being a known plan. That gate is the fix for a worse bug than the one this item was about: a wallet document
+with no `plan` field counted as a plan change on every single turn, so the balance was refilled to the plan
+limit before each charge and never went down. A test in `test/wallet-delta.test.ts` fails on the old code with
+97 -> 100 -> 99 and passes on the fix with 97 -> 96. What stays unproven: that this is the mechanism behind the
+production reading of 100 of 100 after a paid turn. The `chat_charge` wallet delta and the `credits_read` line
+shipped in the same commit are what settle that, on the next signed-in turn.
 
 ## 27. The wallet is the only gate (decided by him, 2026-12-07)
 
