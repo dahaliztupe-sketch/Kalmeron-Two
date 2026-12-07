@@ -21,6 +21,8 @@ supersedes one, it gets its own line and says so.
 | 2026-12-07 02:50 | #495 | `5d87ddaf` | Fawry: no staging default, constant-time signature comparison, tests for the signature builder, the webhook and the amount check | unit tests. No call was made to the Fawry sandbox, so the integration itself is still unproven | `git revert 5d87ddaf` |
 | 2026-12-07 02:56 | #496 | `88b6b415` | the daily health probe records which worker is missing and for how many days, on the existing probe-summary document | unit tests. The log line itself only exists in production logs, and the repo has no alert routing to carry it | `git revert 88b6b415` |
 | 2026-12-07 03:00 | #497 | `4b5300ca` | CI opens every public page and fails if one does not answer with a full HTML document or renders an error boundary | the e2e job. The first version was red on 24 healthy pages because it searched the raw response for error strings | `git revert 4b5300ca` |
+| 2026-12-07 03:05 | #498 | `28f7b554` | a loop log, one line per merged PR, with the twelve PRs of that night backfilled | the file itself and a green build | `git revert 28f7b554` |
+| 2026-12-07 03:12 | #499 | `e4443589` | the chat page split: thirteen presentational components, five data tables and five types moved out of `app/(dashboard)/chat/page.tsx`, which went from 2,285 to 1,246 lines | typecheck, lint, unit tests and the e2e job. Nothing opens the chat page signed in, so the rendering itself is unproven. Two imports were missing on the first two runs and CI, not I, found both | `git revert e4443589` |
 
 ## Adding a line
 
