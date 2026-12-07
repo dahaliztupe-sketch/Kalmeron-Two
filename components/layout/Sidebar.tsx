@@ -267,7 +267,7 @@ export function Sidebar() {
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-indigo-300 group-hover:text-indigo-200 transition-colors truncate">ترقية الخطة</p>
-            <p className="text-white/20 text-[10px] truncate">احصل على ٥× رسائل يومياً</p>
+            <p className="text-white/20 text-[10px] truncate">رصيد أكبر كل شهر</p>
           </div>
           <ChevronRight className="w-3 h-3 text-indigo-400/40 shrink-0 group-hover:text-indigo-300 transition-colors" />
         </Link>
