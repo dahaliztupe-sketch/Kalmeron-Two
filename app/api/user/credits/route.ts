@@ -136,6 +136,10 @@ export async function GET(req: NextRequest) {
         dailyResetAt: toIso(w?.dailyResetAt),
         monthlyResetAt: toIso(w?.monthlyResetAt),
         balanceSource: view.source,
+        // الرقم المخزَّن حين يختلف عن المعروض: السطح يقول ذلك بدل أن يخفي القصّ.
+        legacy: view.clamped,
+        storedMonthly: view.storedMonthly,
+        storedLimit: view.storedLimit,
         initialized: true,
       }),
       { headers: { 'Content-Type': 'application/json' } }
