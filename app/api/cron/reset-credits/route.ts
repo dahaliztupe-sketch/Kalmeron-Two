@@ -11,6 +11,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { resetDailyCredits, resetMonthlyCredits } from '@/src/lib/billing/reset-scheduler';
 import { purgeTurnCosts } from '@/src/lib/llm/turn-cost-retention';
+import { reconcileStaleWallets } from '@/src/lib/billing/reconcile-wallets';
 import { logger } from '@/src/lib/logger';
 
 export const runtime = 'nodejs';
@@ -68,6 +69,17 @@ export async function GET(req: NextRequest) {
     const msg = e instanceof Error ? e.message : 'unknown';
     logger.error({ event: 'cron_purge_turn_costs_failed', error: msg });
     results.purge = { ok: false, error: msg };
+  }
+
+  // تسوية المحافظ القديمة على السلم: تقصّ ولا تمنح، وتكرارها لا يغيّر شيئاً.
+  // محفظة أُنشئت قبل السلم تحمل 3,000؛ لا أحد دفع مقابلها فلا تُمنح.
+  try {
+    const reconcile = await reconcileStaleWallets();
+    results.reconcile = { ok: true, ...reconcile };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : 'unknown';
+    logger.error({ event: 'cron_reconcile_wallets_failed', error: msg });
+    results.reconcile = { ok: false, error: msg };
   }
 
   const durationMs = Date.now() - startedAt;

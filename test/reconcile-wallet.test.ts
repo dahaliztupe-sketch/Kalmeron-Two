@@ -38,3 +38,18 @@ describe('تسوية المحفظة على السلم', () => {
     expect(r.changed).toBe(false);
   });
 });
+
+describe('ما لا يُلمس', () => {
+  it('محفظة بلا حد (مؤسسات) لا تُصفَّر', () => {
+    const w = { unlimited: true, monthlyBalance: 50_000, monthlyLimit: 50_000 };
+    const r = reconcileWallet('enterprise', w);
+    expect(r.changed).toBe(false);
+    expect(r.after.monthlyBalance).toBe(50_000);
+  });
+
+  it('خطة بلا سلم رقمي لا تُلمس', () => {
+    const r = reconcileWallet('enterprise' as never, { monthlyBalance: 5, monthlyLimit: 5 });
+    expect(r.changed).toBe(false);
+    expect(r.after.monthlyLimit).toBe(5);
+  });
+});

@@ -72,9 +72,15 @@ export function formatCredits(value: number): string {
   return Math.round(value).toLocaleString("ar-EG-u-nu-latn");
 }
 
-/** «٤٥ / ٢٠٠» — مستخدم / حد، بهذا الترتيب دائماً. */
+/**
+ * «٤٥ / ٢٠٠» — مستخدم / حد، بهذا الترتيب دائماً.
+ *
+ * العزل ثنائي الاتجاه (U+2066 … U+2069) ليس تزييناً: داخل فقرة عربية يعكس
+ * المتصفح ترتيب الأرقام والفاصل فيظهر «200 / 45» بدل «45 / 200». ظهر هذا
+ * مرتين على الشاشة («3,000 / 125» ثم «100 / 60») والنص نفسه كان صحيحاً.
+ */
 export function formatCreditPair(used: number, limit: number): string {
-  return `${formatCredits(used)} / ${formatCredits(limit)}`;
+  return `\u2066${formatCredits(used)} / ${formatCredits(limit)}\u2069`;
 }
 
 /** نص الرصيد المتبقي كما يظهر في العدّاد والشريط: «١٢٣ رسالة اليوم». */
