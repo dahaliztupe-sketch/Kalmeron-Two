@@ -24,7 +24,9 @@ describe('تسوية المحفظة على السلم', () => {
   it('لا تمنح: رصيد أعلى من الحد ينزل إلى الحد', () => {
     const r = reconcileWallet('starter', { monthlyBalance: 9_000, rolledOverCredits: 9_000 });
     expect(r.after.monthlyBalance).toBe(PLANS.starter.monthlyCredits);
-    expect(r.after.rolledOverCredits).toBe(PLANS.starter.monthlyCredits);
+    // القاعدة تغيّرت في 2026-12-07: الترحيل يحمل الفائض المدفوع عند التخفيض،
+    // فقصّه عند حدّ الخطة كان سيمحوه في الليلة التالية. يُترك كما هو.
+    expect(r.after.rolledOverCredits).toBe(9_000);
   });
 
   it('التشغيل الثاني لا يغيّر شيئاً', () => {

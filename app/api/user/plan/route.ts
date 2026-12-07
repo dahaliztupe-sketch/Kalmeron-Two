@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { adminAuth, adminDb } from '@/src/lib/firebase-admin';
 import { PLANS, type PlanId, getPlan } from '@/src/lib/billing/plans';
+import { planTransition } from '@/src/lib/billing/plan-transition';
 import { Timestamp } from 'firebase-admin/firestore';
 import { toErrorMessage } from '@/src/lib/errors/to-message';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
@@ -98,7 +99,7 @@ export async function POST(req: NextRequest) {
     const walletRef = adminDb.collection('user_credits').doc(targetUid);
     const walletDoc = await walletRef.get();
     const wallet = walletDoc.data() as
-      | { dailyBalance?: number; monthlyBalance?: number }
+      | { dailyBalance?: number; monthlyBalance?: number; rolledOverCredits?: number }
       | undefined;
 
     if (!walletDoc.exists) {
@@ -118,14 +119,16 @@ export async function POST(req: NextRequest) {
         lastUpdated: now,
       });
     } else {
-      // عند الترقية: امنح الأرصدة الجديدة فوراً
+      // الترقية تملأ الحدّ الجديد، والتخفيض يترك الفائض في الترحيل بدل حرقه.
+      const transition = planTransition(planId, wallet ?? {});
       await walletRef.update({
         plan: plan.id,
-        dailyLimit: plan.dailyCredits,
-        monthlyLimit: plan.monthlyCredits,
-        unlimited: plan.unlimited,
-        dailyBalance: Math.max(wallet?.dailyBalance ?? 0, plan.dailyCredits),
-        monthlyBalance: Math.max(wallet?.monthlyBalance ?? 0, plan.monthlyCredits),
+        dailyLimit: transition.dailyLimit,
+        monthlyLimit: transition.monthlyLimit,
+        unlimited: transition.unlimited,
+        dailyBalance: transition.dailyBalance,
+        monthlyBalance: transition.monthlyBalance,
+        rolledOverCredits: transition.rolledOverCredits,
         lastUpdated: now,
       });
     }

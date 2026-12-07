@@ -441,3 +441,24 @@ If it is ever switched on, the constraint is recorded in `src/lib/referrals/mana
 to `rolledOverCredits`, never `monthlyBalance`, because the nightly wallet reconcile clamps
 `monthlyBalance` back to the plan limit and would erase a bonus within a day. It lands in the same
 change that turns the programme on.
+
+## 26. A plan change keeps paid credits, in rollover (decided by him, 2026-12-07)
+
+`applyPlanToUser` and the admin plan route used to write `Math.max(balance, newLimit)`. On an upgrade that
+tops the balance up, which is intended; on a downgrade it never lowered anything, so a founder with 5,000
+credits kept 5,000 against a free limit of 100, the screen showed 100/100 because it clamps the display,
+and the nightly reconcile then wrote 100 over the stored 5,000. Four thousand nine hundred credits someone
+paid for disappeared overnight with no message.
+
+He chose (ب) on 2026-12-07: the excess moves into `rolledOverCredits` at the plan change, so paid credits
+survive a downgrade. Implemented in `src/lib/billing/plan-transition.ts`, used by both writers
+(`src/lib/billing/apply-plan.ts` and `app/api/user/plan/route.ts`), with the reconcile changed so it no
+longer clamps rollover to the plan limit (clamping it would have eaten the moved credits the same night).
+
+Tests: `test/plan-transition.test.ts` covers the founder-to-free case, the reconcile that runs after it, the
+display agreeing with the enforcer, an upgrade still topping up, and an unlimited plan left untouched. One
+existing reconcile test changed with it: it used to assert rollover was clamped.
+
+Open residual: the charge path's own plan-mismatch branch (`consumeCredits`) still uses `Math.max`. It only
+runs when the wallet's stored plan disagrees with the authoritative one, which the two write paths above now
+prevent, but it should use `planTransition` too the next time that code is touched.
