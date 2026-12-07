@@ -264,8 +264,26 @@ export async function POST(req: NextRequest) {
 
   if (userId !== 'guest-system') {
     const creditManager = new CreditManager(userId);
-    const creditResult = await creditManager.consumeCredits(5, 'Supervisor', geminiModel('flash'));
+    // الحد اليومي يُنفَّذ هنا: صفحة الأسعار تعد بـ«200 رسالة يومياً»، و`enforceDaily`
+    // يجعل الرصيد اليومي يمنع فعلاً بدل أن يكمل الخصم من الشهري بصمت.
+    const creditResult = await creditManager.consumeCredits(5, 'Supervisor', geminiModel('flash'), 0, {
+      enforceDaily: true,
+    });
     if (!creditResult.success) {
+      if (creditResult.reason === 'daily_cap') {
+        // ليس نفاد رصيد: الشهري كما هو، فلا شاشة ترقية. الرسالة تُعرض في الفقاعة
+        // بنفس مسار `turn_budget_exhausted`. والدور المحجوز يُرجع: سؤال لم يُجب
+        // لا يُحسب على المستخدم مرتين.
+        await releaseReservedTurns('daily_cap');
+        return new Response(
+          JSON.stringify({
+            code: 'daily_cap',
+            message: creditResult.message,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      await releaseReservedTurns('credits_refused');
       return new Response(
         JSON.stringify({
           error: 'Insufficient credits',

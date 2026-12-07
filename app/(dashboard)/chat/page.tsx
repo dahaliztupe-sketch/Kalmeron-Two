@@ -1359,7 +1359,10 @@ const CHAT_IDLE_TIMEOUT_MS = 55_000;
       // بلا رصاصة خطأ حمراء ولا شاشة تعطّل.
       if (res.headers.get("content-type")?.includes("application/json")) {
         const capped = await res.clone().json().catch(() => null);
-        if (capped?.code === "turn_budget_exhausted" && typeof capped.message === "string") {
+        if (
+          (capped?.code === "turn_budget_exhausted" || capped?.code === "daily_cap") &&
+          typeof capped.message === "string"
+        ) {
           setMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId ? { ...m, content: capped.message, thinking: false } : m

@@ -2,6 +2,7 @@ import { adminDb } from '@/src/lib/firebase-admin';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { getPlan, type PlanId } from './plans';
 import { pickPlanId } from '@/src/lib/billing/plan-source';
+import { rollDailyBucket, dailyDecision, dailyCapMessage } from './daily-cap';
 
 /** Atomically increments today's usage_daily document for a user. */
 async function recordDailyUsage(userId: string, costUsd: number, tokens: number): Promise<void> {
@@ -148,9 +149,16 @@ export class CreditManager {
     model: string,
     /** Optional actual token count for accurate reporting */
     tokens = 0,
+    /**
+     * `enforceDaily` يحوّل الحد اليومي من رقم معروض إلى حد فعلي. يطلبه مسار
+     * الرسائل وحده، لأن صفحة الأسعار تعد بالرسائل اليومية لا بالتصدير.
+     */
+    options: { enforceDaily?: boolean } = {},
   ): Promise<{
     success: boolean;
     message: string;
+    /** سبب الرفض حين يكون الحد اليومي، ليرد المسار 429 لا 402. */
+    reason?: 'daily_cap';
     /** What the charge actually took, so a failure can be reversed exactly. */
     charged?: ChargedBreakdown;
   }> {
@@ -212,6 +220,48 @@ export class CreditManager {
         };
       }
 
+      // الدلو اليومي: نُدوّره أولاً إن مرّ وقته، ثم نقرر. بهذا لا يحبس حدٌّ
+      // يومي مستخدماً لأن cron التصفير تأخّر.
+      const bucket = rollDailyBucket(
+        {
+          dailyBalance: workingWallet.dailyBalance,
+          dailyLimit: workingWallet.dailyLimit,
+          dailyResetAtMs: workingWallet.dailyResetAt ? workingWallet.dailyResetAt.toMillis() : null,
+          unlimited: workingWallet.unlimited,
+        },
+        Date.now(),
+      );
+      if (bucket.rolled) {
+        workingWallet = {
+          ...workingWallet,
+          dailyBalance: bucket.dailyBalance,
+          dailyResetAt: Timestamp.fromMillis(bucket.dailyResetAtMs as number),
+        };
+      }
+      const daily = dailyDecision({
+        enforce: Boolean(options.enforceDaily),
+        unlimited: workingWallet.unlimited,
+        remaining: workingWallet.dailyBalance,
+        limit: workingWallet.dailyLimit,
+        amount,
+      });
+      if (!daily.allowed) {
+        if (createdNew) {
+          transaction.set(walletRef, workingWallet);
+        } else {
+          transaction.update(walletRef, {
+            dailyBalance: workingWallet.dailyBalance,
+            dailyResetAt: workingWallet.dailyResetAt,
+            lastUpdated: Timestamp.now(),
+          });
+        }
+        return {
+          success: false,
+          reason: 'daily_cap' as const,
+          message: dailyCapMessage(workingWallet.dailyLimit),
+        };
+      }
+
       let remaining = amount;
       let dailyConsumed = 0;
       let monthlyConsumed = 0;
@@ -270,6 +320,7 @@ export class CreditManager {
           monthlyLimit: updatedWallet.monthlyLimit,
           unlimited: updatedWallet.unlimited,
           dailyBalance: updatedWallet.dailyBalance,
+          dailyResetAt: updatedWallet.dailyResetAt,
           monthlyBalance: updatedWallet.monthlyBalance,
           rolledOverCredits: updatedWallet.rolledOverCredits,
           lifetimeConsumed: updatedWallet.lifetimeConsumed,
