@@ -7,7 +7,7 @@ import { BrandLogo } from "@/components/brand/BrandLogo";
 export const metadata: Metadata = {
   title: "الجودة والتقييم — كيف نقيس أداء كلميرون",
   description:
-    "نُجري تقييماً مستمرّاً على مجموعة بيانات ذهبية تضمّ +50 حالة (Router، أمان، حماية بيانات). نسبة النجاح والمنهجيّة عامّة وقابلة للتحقّق.",
+    "مجموعة بيانات ذهبية مفتوحة (Router، أمان، حماية بيانات) والمنهجيّة عامّة. الرقم المعروض خط أساس مُعلَن حتى يُوصَّل القياس الآلي.",
   alternates: { canonical: "/quality" },
 };
 
@@ -39,7 +39,7 @@ export default async function QualityPage() {
         {/* Hero */}
         <div className="text-center mb-14">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-emerald-500/30 bg-emerald-500/5 text-[11px] uppercase tracking-[0.2em] text-emerald-200 font-bold mb-5">
-            تقييم مستمرّ — شفّاف
+            تقييم شفّاف
           </div>
           <h1 className="font-display text-3xl md:text-5xl font-extrabold leading-tight mb-4">
             كيف نقيس <span className="brand-gradient-text">جودة كلميرون</span>
