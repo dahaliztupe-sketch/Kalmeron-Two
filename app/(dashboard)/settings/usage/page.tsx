@@ -169,24 +169,13 @@ export default function UsagePage() {
         ) : (
           <>
             {/* Wallet Stats */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <StatCard
-                label="الرصيد اليومي المتبقي"
-                value={view.unlimited ? "∞" : formatCredits(view.remainingToday)}
-                sub={`من ${formatCredits(view.limitToday)} رسالة`}
-                color="text-violet-300"
-              />
+            {/* رصيد واحد: الشهري. لا بطاقة يومية ولا حد يومي معروض. */}
+            <div className="grid grid-cols-2 gap-3">
               <StatCard
                 label="الرصيد الشهري المتبقي"
                 value={view.unlimited ? "∞" : formatCredits(view.remainingMonth)}
                 sub={`من ${formatCredits(view.limitMonth)} رسالة`}
                 color="text-cyan-300"
-              />
-              <StatCard
-                label="مستخدَم اليوم"
-                value={view.unlimited ? "—" : formatCredits(view.usedToday)}
-                sub="رسالة"
-                color="text-amber-300"
               />
               <StatCard
                 label="مستخدَم هذا الشهر"
@@ -203,7 +192,6 @@ export default function UsagePage() {
                   <Coins className="w-4 h-4 text-violet-400" />
                   استهلاك الرصيد
                 </h2>
-                <UsageBar label="الحد اليومي" used={view.usedToday} limit={view.limitToday} />
                 <UsageBar label="الحد الشهري" used={view.usedMonth} limit={view.limitMonth} />
               </div>
             )}
@@ -303,16 +291,10 @@ export default function UsagePage() {
                 <Calendar className="w-4 h-4 text-emerald-400" />
                 مواعيد التجديد
               </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="rounded-xl bg-white/[0.02] border border-white/[0.05] p-4">
                   <p className="text-xs text-neutral-400 mb-1">الباقة الحالية</p>
                   <p className="text-white font-bold">{wallet?.planName ?? "—"}</p>
-                </div>
-                <div className="rounded-xl bg-white/[0.02] border border-white/[0.05] p-4">
-                  <p className="text-xs text-neutral-400 mb-1">تجديد الرصيد اليومي</p>
-                  <p className="text-cyan-300 font-semibold text-sm">
-                    {formatResetDate(wallet?.dailyResetAt ?? null)}
-                  </p>
                 </div>
                 <div className="rounded-xl bg-white/[0.02] border border-white/[0.05] p-4">
                   <p className="text-xs text-neutral-400 mb-1">تجديد الرصيد الشهري</p>

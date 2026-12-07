@@ -107,8 +107,10 @@ export function BillingTab() {
   const nextPlanId = UPGRADE_ORDER[UPGRADE_ORDER.indexOf(currentPlan.id as PlanId) + 1];
   const nextPlan = nextPlanId ? PLANS[nextPlanId] : null;
 
+  // الرصيد المتاح = الشهري + المرحّل. لا جمع مع دلو يومي يساوي الشهري، كان
+  // يضاعف الرقم المعروض.
   const totalCredits = data
-    ? (data.unlimited ? Infinity : (data.dailyBalance + data.monthlyBalance + data.rolledOverCredits))
+    ? (data.unlimited ? Infinity : (data.monthlyBalance + data.rolledOverCredits))
     : 0;
 
   return (
@@ -191,13 +193,8 @@ export function BillingTab() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <BalanceCard
-                    label="الرصيد اليومي"
-                    value={data?.dailyBalance ?? 0}
-                    limit={data?.dailyLimit ?? currentPlan.dailyCredits}
-                    color="cyan"
-                  />
+                {/* الشهري هو الحد الوحيد، فلا بطاقة يومية. */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <BalanceCard
                     label="الرصيد الشهري"
                     value={data?.monthlyBalance ?? 0}

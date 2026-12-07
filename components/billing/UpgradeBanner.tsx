@@ -9,8 +9,8 @@ import { creditView } from "@/src/lib/billing/wallet-credits";
 
 interface UsageData {
   plan: string;
-  dailyBalance: number;
-  dailyLimit: number;
+  monthlyBalance: number;
+  monthlyLimit: number;
 }
 
 export function UpgradeBanner() {
@@ -32,8 +32,8 @@ export function UpgradeBanner() {
         const j = await res.json();
         setData({
           plan: j.plan || "free",
-          dailyBalance: j.dailyBalance ?? j.dailyLimit ?? 200,
-          dailyLimit: j.dailyLimit || 200,
+          monthlyBalance: j.monthlyBalance ?? j.monthlyLimit ?? 0,
+          monthlyLimit: j.monthlyLimit || 0,
         });
       } catch { /* silent */ }
     };
@@ -47,9 +47,9 @@ export function UpgradeBanner() {
   }
 
   // النسبة من نفس المصدر الذي تقرأ منه شاشة الاستخدام والعدّاد.
-  const usedPct = creditView(data).usedTodayPct;
+  const usedPct = creditView(data).usedMonthPct;
 
-  const show = !dismissed && data && data.plan === "free" && data.dailyLimit > 0 && usedPct > 80;
+  const show = !dismissed && data && data.plan === "free" && data.monthlyLimit > 0 && usedPct > 80;
   const safeUsedPct = Number.isFinite(usedPct) ? Math.max(0, Math.min(100, usedPct)) : 0;
 
   return (
@@ -67,7 +67,7 @@ export function UpgradeBanner() {
           <p className="flex-1 text-sm text-neutral-300 leading-snug">
             استخدمت{" "}
             <span className="font-bold text-white">{safeUsedPct}%</span>{" "}
-            من رصيدك اليومي —{" "}
+            من رصيدك الشهري —{" "}
             <Link href="/pricing" className="text-violet-300 font-semibold hover:underline">
               رقّي خطتك الآن
             </Link>{" "}

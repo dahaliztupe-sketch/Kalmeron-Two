@@ -317,7 +317,7 @@ export const COMPARISONS: Comparison[] = [
       { feature: 'العربية', kalmeron: 'yes', competitor: 'partial' },
     ],
     pricingComparison: [
-      { plan: 'Free', kalmeron: '200 رسالة', competitor: '50 messages/day' },
+      { plan: 'Free', kalmeron: '100 رسالة شهرياً', competitor: '50 messages/day' },
       { plan: 'Pro', kalmeron: 'لم يُحدد بعد', competitor: '$25' },
     ],
     verdictAr: 'استخدمهما معاً. Lovable لبناء MVP سريع، كلميرون لتشغيل الشركة بعدها.',

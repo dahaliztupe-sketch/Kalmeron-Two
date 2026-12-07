@@ -99,11 +99,13 @@ describe('wiring', () => {
     expect(route).toContain("releaseReservedTurns('daily_cap')");
   });
 
-  it('the daily limits shown on the pricing page are the ones the wallet enforces', () => {
-    // الحد اليومي المعروض لكل خطة موجود في المحفظة؛ لا رقم معروض بلا مصدر.
+  it('the daily bucket can never bind before the monthly limit', () => {
+    // لم يعد هناك حد يومي معروض، فدلو اليوم يساوي الحد الشهري: لا يمكن أن يمنع
+    // رسالة كان الشهري سيسمح بها.
     for (const plan of Object.values(PLANS)) {
       expect(typeof plan.dailyCredits).toBe('number');
+      expect(plan.dailyCredits, plan.id).toBeGreaterThanOrEqual(plan.monthlyCredits);
     }
-    expect(PLANS.free.dailyCredits).toBe(200);
+    expect(PLANS.free.dailyCredits).toBe(100);
   });
 });

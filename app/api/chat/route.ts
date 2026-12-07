@@ -278,9 +278,10 @@ export async function POST(req: NextRequest) {
 
   if (userId !== 'guest-system') {
     const creditManager = new CreditManager(userId);
-    // الحد اليومي يُنفَّذ هنا: صفحة الأسعار تعد بـ«200 رسالة يومياً»، و`enforceDaily`
-    // يجعل الرصيد اليومي يمنع فعلاً بدل أن يكمل الخصم من الشهري بصمت.
-    const creditResult = await creditManager.consumeCredits(5, 'Supervisor', geminiModel('flash'), 0, {
+    // رصيد واحد = رسالة واحدة. الحد المعروض والمنفَّذ واحد: الشهري.
+    // `enforceDaily` يبقى مفعّلاً لكن دلوه يساوي الحد الشهري، فلا ينفّذ سقفاً
+    // ثانياً لم يعد معروضاً في أي سطح.
+    const creditResult = await creditManager.consumeCredits(1, 'Supervisor', geminiModel('flash'), 0, {
       enforceDaily: true,
     });
     if (!creditResult.success) {

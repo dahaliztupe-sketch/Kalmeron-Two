@@ -12,8 +12,11 @@
  */
 import { PLANS, type PlanId } from '@/src/lib/billing/plans';
 
-/** سعر الدور الواحد بالأرصدة — نفس الرقم الذي يخصمه مسار المحادثة اليوم. */
-export const DEFAULT_CREDITS_PER_TURN = 5;
+/**
+ * سعر الدور الواحد بالأرصدة — نفس الرقم الذي يخصمه مسار المحادثة اليوم.
+ * رصيد واحد = رسالة واحدة، وهو الوحدة التي تعرضها كل الأسطح.
+ */
+export const DEFAULT_CREDITS_PER_TURN = 1;
 
 /** عدد الأدوار التي يستهلكها دور لجنة واحدة حين تُفعَّل اللجنة. */
 export const DEFAULT_COUNCIL_TURN_COST = 3;
@@ -43,7 +46,7 @@ function envNumber(env: Record<string, string | undefined>, name: string): numbe
  * سقف الأدوار الشهري المعلن للخطط المدفوعة، قرار صاحب المنتج:
  * 246 للمبتدئ (199 ج.م)، 493 للمحترف (399 ج.م)، 1235 للمؤسس (999 ج.م).
  * هذه أرقام سقف لا أسعار ولا أرصدة: أسعار الخطط وأرصدتها لم تُلمس.
- * الخطة المجانية ليست في القرار، فتبقى مشتقة كما كانت (3000 ÷ 5 = 600).
+ * الخطة المجانية ليست في القرار، فتبقى مشتقة من رصيدها (100 ÷ 1 = 100).
  */
 export const MONTHLY_TURN_DEFAULTS: Partial<Record<PlanId, number>> = {
   starter: 246,

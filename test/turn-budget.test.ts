@@ -186,7 +186,8 @@ describe('رصيد الأسئلة الشهري', () => {
     expect(monthlyTurnBudget('starter', {})).toBe(246);
     expect(monthlyTurnBudget('pro', {})).toBe(493);
     expect(monthlyTurnBudget('founder', {})).toBe(1235);
-    expect(monthlyTurnBudget('free', {})).toBe(600);
+    // رصيد واحد = رسالة واحدة: 100 ÷ 1.
+    expect(monthlyTurnBudget('free', {})).toBe(100);
     // الإعدادات تسبق السقف المعلن.
     expect(monthlyTurnBudget('pro', { KALMERON_MONTHLY_TURNS_PRO: '9' })).toBe(9);
 
