@@ -112,7 +112,9 @@ describe('رصيد الأسئلة الشهري', () => {
     expect(calls).toBe(2);
     expect(await memoryTurnStore.read(userId, turnPeriod(now).key)).toBe(1);
 
-    // مخزن معطّل تماماً: يُسمح بالدور (فشل مفتوح) لكن يُعلَن أنه مُنقص العدّ.
+    // مخزن معطّل تماماً: الدور يكلّف شيئاً. يُعدّ في ذاكرة النسخة ويُعلَن
+    // التدهور، بدل أن يمرّ بلا عدّ (الإعفاء الصامت جعل كل بداية باردة سقفاً
+    // غير مُنفَّذ — تقرير التدقيق، البند 2).
     const broken: TurnStore = {
       async read() {
         throw new Error('store_down');
@@ -124,9 +126,20 @@ describe('رصيد الأسئلة الشهري', () => {
     const degraded = await reserveTurns({ userId, turns: 1, limit: LIMIT, store: broken, now });
     expect(degraded.allowed).toBe(true);
     expect(degraded.degraded).toBe(true);
-    expect(degraded.store).toBe('none');
+    expect(degraded.store).toBe('memory');
+    // العدّاد في الذاكرة زاد فعلاً: ١ من الدور السابق + ١ من المتدهور.
+    expect(await memoryTurnStore.read(userId, turnPeriod(now).key)).toBe(2);
     // السبب يُسجَّل كما هو، فيقول السطر أي خطأ حدث لا مجرد "تعذّر".
     expect(degraded.degradedCause).toContain('store_down');
+
+    // وبعد بلوغ السقف في الذاكرة، المخزن المعطّل نفسه يرفض: التدهور لا يعفي.
+    const cappedUser = `test-degraded-cap-${process.pid}-${Math.random().toString(36).slice(2)}`;
+    let last = await reserveTurns({ userId: cappedUser, turns: 1, limit: 1, store: broken, now });
+    expect(last.allowed).toBe(true);
+    last = await reserveTurns({ userId: cappedUser, turns: 1, limit: 1, store: broken, now });
+    expect(last.allowed).toBe(false);
+    expect(last.store).toBe('memory');
+    expect(last.degraded).toBe(true);
 
     // وعند تعذّر العدّاد تقول قراءة العرض إن الرقم غير متاح بدل أن تعرض رصيداً كاملاً.
     const shown = await readTurnBalance({ userId, limit: LIMIT, store: broken, now });
