@@ -12,6 +12,11 @@
  * wallet. The dashboard copy now says so; wiring the grant is a decision about
  * granting value, not a cleanup.
  *
+ * When it is wired, the amount goes to `rolledOverCredits`, never to
+ * `monthlyBalance`: the nightly wallet reconcile clamps monthlyBalance back to
+ * the plan limit, so a bonus parked there is erased within a day. And it lands
+ * in the same change that turns the programme on, not before.
+ *
  * Storage: Firestore collection `referrals` keyed by referee uid.
  * Code generation: deterministic-ish (uid hash) so each user has one stable code.
  */
