@@ -12,7 +12,9 @@ import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/src/lib/utils";
 import { useTranslations } from "next-intl";
-import { useWorkersHealth, isWorkerUp } from "@/src/hooks/useWorkersHealth";
+import { useWorkersHealth } from "@/src/hooks/useWorkersHealth";
+import { egyptCalcAvailable } from "@/src/lib/egypt-calc/availability";
+import { CalcUnavailableNotice } from "@/components/egypt-calc/CalcUnavailableNotice";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 
 const fmt = (n: number) =>
@@ -130,7 +132,7 @@ export default function EgyptCalcPage() {
   const t = useTranslations("EgyptCalc");
   const TABS = TAB_META.map(m => ({ ...m, label: t(`tabs.${m.id}`) }));
   const workers = useWorkersHealth();
-  const calcUnavailable = !isWorkerUp(workers, "egyptCalc");
+  const calcUnavailable = !egyptCalcAvailable(workers);
   const [tab, setTab] = useState<CalcTab>("income-tax");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -219,12 +221,6 @@ export default function EgyptCalcPage() {
           </p>
         </div>
 
-        {calcUnavailable && (
-          <div className="mb-6 rounded-2xl border border-amber-400/30 bg-amber-400/[0.06] px-5 py-3 text-sm text-amber-100">
-            حاسبة الضرائب والتأمينات المصرية غير متاحة الآن: خدمة الحساب لم تُنشر بعد، وكل الأرقام في هذه الصفحة تأتي منها. لن نعرض تقديراً من عندنا.
-          </div>
-        )}
-
         <div className="flex flex-wrap gap-2 mb-6">
           {TABS.map(t => {
             const Icon = t.icon;
@@ -247,6 +243,9 @@ export default function EgyptCalcPage() {
           })}
         </div>
 
+        {calcUnavailable ? (
+          <CalcUnavailableNotice />
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
           <div className="md:col-span-2 glass-panel rounded-2xl p-5 space-y-4">
             <div className={cn(
@@ -722,6 +721,8 @@ export default function EgyptCalcPage() {
             </AnimatePresence>
           </div>
         </div>
+
+        )}
 
         <div className="mt-8 glass-panel rounded-2xl p-5">
           <p className="text-xs text-text-secondary/60 text-center leading-relaxed">
