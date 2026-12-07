@@ -60,7 +60,7 @@ describe('the same number reads the same on all three surfaces', () => {
     // النسبة التي يبني عليها شريط الترويج قراره
     const bannerPct = view.usedTodayPct;
 
-    expect(bar).toBe('100 / 200');
+    expect(bar).toBe('\u2066100 / 200\u2069');
     expect(counterTitle).toBe(bar);
     expect(bannerPct).toBe(50);
     expect(formatCredits(view.remainingToday)).toBe('100');
@@ -69,7 +69,7 @@ describe('the same number reads the same on all three surfaces', () => {
 
   it('formats digits once, in one style, whatever the surface', () => {
     expect(formatCredits(3000)).toBe('3,000');
-    expect(formatCreditPair(100, 200)).toBe('100 / 200');
+    expect(formatCreditPair(100, 200)).toBe('\u2066100 / 200\u2069');
   });
 });
 
@@ -96,5 +96,24 @@ describe('no surface derives credits from cost any more', () => {
   it('the banner no longer does its own percentage arithmetic', () => {
     const source = readFileSync(files[2]!, 'utf8');
     expect(source).not.toMatch(/dailyLimit\s*-\s*data\.dailyBalance/);
+  });
+});
+
+describe('ترتيب الرقم: المستخدم أولاً، معزولاً عن اتجاه الفقرة', () => {
+  it('السلسلة تبدأ بعزل LTR وتنتهي بإغلاقه', () => {
+    const s = formatCreditPair(60, 100);
+    expect(s.startsWith('\u2066')).toBe(true);
+    expect(s.endsWith('\u2069')).toBe(true);
+  });
+
+  it('المستخدم قبل الحد داخل العزل — لا يعكسه اتجاه الصفحة', () => {
+    const inner = formatCreditPair(60, 100).slice(1, -1);
+    expect(inner).toBe('60 / 100');
+    expect(inner.indexOf('60')).toBeLessThan(inner.indexOf('100'));
+  });
+
+  it('العدّاد وشريط الاستخدام يستخدمان نفس الصيغة', () => {
+    const page = readFileSync('app/(dashboard)/settings/usage/page.tsx', 'utf8');
+    expect(page).toContain('formatCreditPair(');
   });
 });

@@ -12,6 +12,7 @@ import { PLANS, type PlanId } from '@/src/lib/billing/plans';
 
 export interface WalletShape {
   plan?: string;
+  unlimited?: boolean;
   dailyBalance?: number;
   dailyLimit?: number;
   monthlyBalance?: number;
@@ -33,8 +34,32 @@ function clamp(value: number, max: number): number {
   return Math.min(Math.max(0, Math.round(value)), max);
 }
 
+/** الخطط التي لها سلم رقمي. المؤسسات بلا حد، فلا تُلمس. */
+const LADDER: PlanId[] = ['free', 'starter', 'pro', 'founder'];
+
 export function reconcileWallet(planId: PlanId, wallet: WalletShape): ReconcileResult {
-  const plan = PLANS[planId] ?? PLANS.free;
+  const before = {
+    monthlyLimit: wallet.monthlyLimit,
+    monthlyBalance: wallet.monthlyBalance,
+    dailyLimit: wallet.dailyLimit,
+    dailyBalance: wallet.dailyBalance,
+    rolledOverCredits: wallet.rolledOverCredits,
+  };
+  const plan = PLANS[planId];
+  // بلا سلم (مؤسسات) أو محفظة بلا حد: لا شيء يُقصّ. التصفير هنا كان سيمحو رصيداً.
+  if (!plan || plan.unlimited || wallet.unlimited || !LADDER.includes(planId)) {
+    return {
+      changed: false,
+      before,
+      after: {
+        monthlyLimit: num(wallet.monthlyLimit),
+        monthlyBalance: num(wallet.monthlyBalance),
+        dailyLimit: num(wallet.dailyLimit),
+        dailyBalance: num(wallet.dailyBalance),
+        rolledOverCredits: num(wallet.rolledOverCredits),
+      },
+    };
+  }
   const monthlyLimit = num(plan.monthlyCredits);
   const dailyLimit = num(plan.dailyCredits);
   const after = {
@@ -43,13 +68,6 @@ export function reconcileWallet(planId: PlanId, wallet: WalletShape): ReconcileR
     dailyLimit,
     dailyBalance: clamp(num(wallet.dailyBalance), dailyLimit),
     rolledOverCredits: clamp(num(wallet.rolledOverCredits), monthlyLimit),
-  };
-  const before = {
-    monthlyLimit: wallet.monthlyLimit,
-    monthlyBalance: wallet.monthlyBalance,
-    dailyLimit: wallet.dailyLimit,
-    dailyBalance: wallet.dailyBalance,
-    rolledOverCredits: wallet.rolledOverCredits,
   };
   const changed =
     num(before.monthlyLimit) !== after.monthlyLimit ||
