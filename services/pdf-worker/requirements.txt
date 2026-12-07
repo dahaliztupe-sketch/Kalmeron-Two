@@ -45,3 +45,10 @@ pytest==9.2.0
 httpx==0.28.1
 # certifi: pulled in by httpx; versions before 2026.10.18 are flagged by OSV (PYSEC-2026-4320)
 certifi==2026.11.20
+
+# ── Pinned transitive fixes (OSV, 2026-12-07) ───────────────────────────────
+# تأتي تبعاً لـ fastapi/uvicorn/httpx بلا سقف، فيحلّ pip نسخة يحملها OSV.
+#   anyio 4.9.0 -> 4.14.2 (PYSEC-2026-4024, PYSEC-2026-4025)
+#   idna 3.9.0 -> 3.15 (PYSEC-2026-215)
+anyio==4.14.2
+idna==3.15
