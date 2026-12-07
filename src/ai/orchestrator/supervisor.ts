@@ -1,4 +1,8 @@
-import { AgentFailureError, classifyCouncilOutcome } from '@/src/ai/panel/outcome';
+import {
+  AgentFailureError,
+  classifyCouncilOutcome,
+  classifyDirectOutcome,
+} from '@/src/ai/panel/outcome';
 import { StateGraph, Annotation, MemorySaver, END } from '@langchain/langgraph';
 import { BaseMessage, HumanMessage, AIMessage } from '@langchain/core/messages';
 import { MODELS } from '@/src/lib/gemini';
@@ -116,6 +120,7 @@ async function withCouncil(opts: {
   // الجواب الوحيد في الدور هو النداء الوحيد بلا سطر.
   if (!COUNCIL_ENABLED) {
     if (opts.draft && opts.fallbackIsAnswer) return opts.draft;
+    let directError: unknown;
     try {
       const { result } = await safeGenerateText(
         {
@@ -133,10 +138,21 @@ async function withCouncil(opts: {
       );
       const text = typeof result.text === 'string' ? result.text.trim() : '';
       if (text) return text;
-    } catch {
-      /* يسقط إلى الاحتياطي أدناه */
+    } catch (e) {
+      directError = e;
     }
-    return opts.draft || opts.fallback || '';
+    // نص الاعتذار ليس جواباً: الدور ينتهي بحدث error مع استرداد، لا بـ done مع
+    // خصم. المسودة أو المخرج البديل المعلن جوابان حقيقيان، فيبقى الدور محسوباً.
+    // الخطأ الأصلي يُرمى كما هو (لا يُلفّ) حتى يبقى تصنيف رفض المزوّد ممكناً
+    // في المسار، فيصل المستخدم سبب النفاد لا رسالة فنية عامة.
+    const directOutcome = classifyDirectOutcome({
+      text: '',
+      draft: opts.draft,
+      fallback: opts.fallback,
+      fallbackIsAnswer: opts.fallbackIsAnswer,
+    });
+    if (directOutcome.kind === 'answer') return directOutcome.text;
+    throw directError ?? new AgentFailureError(opts.agentName, directOutcome.reason);
   }
   const { markdown, result, error } = await runCouncilSafe({
     agentName: opts.agentName,

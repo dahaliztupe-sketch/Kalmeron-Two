@@ -7,7 +7,7 @@
  */
 
 export type CouncilOutcome =
-  | { kind: 'answer'; text: string; source: 'council' | 'draft' | 'fallback' }
+  | { kind: 'answer'; text: string; source: 'council' | 'direct' | 'draft' | 'fallback' }
   | { kind: 'failure'; reason: string };
 
 export interface CouncilOutcomeInput {
@@ -32,6 +32,34 @@ export function classifyCouncilOutcome(input: CouncilOutcomeInput): CouncilOutco
     return { kind: 'answer', text: input.fallback, source: 'fallback' };
   }
   return { kind: 'failure', reason: input.error || 'council_no_result' };
+}
+
+export interface DirectOutcomeInput {
+  /** النص الذي أعاده النداء المباشر، فارغاً إن فشل أو عاد خالياً */
+  text?: string;
+  /** مسودة الوكيل: جواب حقيقي ولو فشل النداء المباشر — نجاح جزئي يُحتسب */
+  draft?: string;
+  /** مخرج بديل جاهز */
+  fallback?: string;
+  /** true فقط عندما يكون fallback جواباً حقيقياً (وليس اعتذاراً) */
+  fallbackIsAnswer?: boolean;
+}
+
+/**
+ * تصنيف مخرج النداء المباشر (المجلس مغلق). نفس العقد: نص الاعتذار ليس جواباً.
+ * المسودة أو المخرج البديل المعلن جوابان حقيقيان ولو فشل النداء، فلا يُردّ
+ * دورٌ فيه نجاح جزئي. ولا شيء غير ذلك = فشل، ليُسترد الدور.
+ */
+export function classifyDirectOutcome(input: DirectOutcomeInput): CouncilOutcome {
+  const text = (input.text ?? '').trim();
+  if (text) return { kind: 'answer', text, source: 'direct' };
+  const draft = (input.draft ?? '').trim();
+  if (draft) return { kind: 'answer', text: draft, source: 'draft' };
+  const fallback = input.fallback ?? '';
+  if (input.fallbackIsAnswer && fallback.trim()) {
+    return { kind: 'answer', text: fallback, source: 'fallback' };
+  }
+  return { kind: 'failure', reason: 'direct_no_answer' };
 }
 
 /** خطأ يعني أن الدور فشل فعلاً ويجب أن ينتهي باسترداد. */
