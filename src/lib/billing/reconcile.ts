@@ -67,7 +67,10 @@ export function reconcileWallet(planId: PlanId, wallet: WalletShape): ReconcileR
     monthlyBalance: clamp(num(wallet.monthlyBalance), monthlyLimit),
     dailyLimit,
     dailyBalance: clamp(num(wallet.dailyBalance), dailyLimit),
-    rolledOverCredits: clamp(num(wallet.rolledOverCredits), monthlyLimit),
+    // الترحيل لا يُقصّ عند حدّ الخطة: صار يحمل الفائض المدفوع عند التخفيض
+    // (قرار صاحب المنتج، 2026-12-07). قصّه هنا كان سيمحو ما دفعه المستخدم في
+    // الليلة التالية للتخفيض مباشرة.
+    rolledOverCredits: Math.max(0, Math.round(num(wallet.rolledOverCredits))),
   };
   const changed =
     num(before.monthlyLimit) !== after.monthlyLimit ||

@@ -6,6 +6,7 @@
 import { adminDb } from '@/src/lib/firebase-admin';
 import { Timestamp } from 'firebase-admin/firestore';
 import { getPlan, type PlanId } from '@/src/lib/billing/plans';
+import { planTransition } from '@/src/lib/billing/plan-transition';
 
 export async function applyPlanToUser(userId: string, planId: PlanId): Promise<void> {
   const plan = getPlan(planId);
@@ -36,15 +37,19 @@ export async function applyPlanToUser(userId: string, planId: PlanId): Promise<v
     });
   } else {
     const wallet = walletDoc.data() as
-      | { dailyBalance?: number; monthlyBalance?: number }
+      | { dailyBalance?: number; monthlyBalance?: number; rolledOverCredits?: number }
       | undefined;
+    // الفائض فوق حدّ الخطة الجديدة ينتقل إلى الترحيل، فلا يمحو التخفيض رصيداً
+    // دُفع ثمنه. القاعدة موثّقة في src/lib/billing/plan-transition.ts.
+    const transition = planTransition(planId, wallet ?? {});
     batch.update(walletRef, {
       plan: plan.id,
-      dailyLimit: plan.dailyCredits,
-      monthlyLimit: plan.monthlyCredits,
-      unlimited: plan.unlimited,
-      dailyBalance: Math.max(wallet?.dailyBalance ?? 0, plan.dailyCredits),
-      monthlyBalance: Math.max(wallet?.monthlyBalance ?? 0, plan.monthlyCredits),
+      dailyLimit: transition.dailyLimit,
+      monthlyLimit: transition.monthlyLimit,
+      unlimited: transition.unlimited,
+      dailyBalance: transition.dailyBalance,
+      monthlyBalance: transition.monthlyBalance,
+      rolledOverCredits: transition.rolledOverCredits,
       lastUpdated: now,
     });
   }
