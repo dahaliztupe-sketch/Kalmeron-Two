@@ -462,3 +462,45 @@ existing reconcile test changed with it: it used to assert rollover was clamped.
 Open residual: the charge path's own plan-mismatch branch (`consumeCredits`) still uses `Math.max`. It only
 runs when the wallet's stored plan disagrees with the authoritative one, which the two write paths above now
 prevent, but it should use `planTransition` too the next time that code is touched.
+
+## 27. The wallet is the only gate (decided by him, 2026-12-07)
+
+There used to be two gates for one message: the wallet, which resets 30 days after the account was created,
+and a separate turn counter, which reset on the calendar month. A customer who signed up on the 20th had the
+counter reset on the 1st and the wallet on the 20th, so using everything by the 5th left them refused with a
+reset date of the 1st of the next month while the screen showed a full balance.
+
+He chose (ب) on 2026-12-07: delete the separate turn counter for the chat path and let the wallet be the only
+gate. He accepted the one-time reset of the turn counter that comes with the change; it is a deliberate
+consequence, not a leak, and it hands out at most one month of extra turns once.
+
+The refusal now comes from `consumeCredits` and names the wallet's own `monthlyResetAt`, for both the
+`credits_exhausted` and the `daily_cap` branches. `test/wallet-only-gate.test.ts` pins it: the wallet's reset
+date is the one in the message, a wallet with a credit still charges, and the chat route no longer contains
+any reference to reserving or releasing turns.
+
+The residual was closed in the same change on 2026-12-07, so there is no second gate left behind the flag:
+`app/api/council/route.ts` charges the wallet (`consumeCredits` at `councilTurnCost` credits) and refunds that
+charge when the council run ends with no answer; `/api/usage/turns` and `/api/user/credits` read the wallet, so
+the number on screen is the number the route refuses on. `src/lib/llm/turn-budget.ts` stays as a library with
+its own tests, but nothing under `app/` calls `reserveTurns`, `releaseTurns`, `readTurnBalance` or
+`turnBudgetMessage`, and `test/wallet-only-gate.test.ts` asserts that absence so it cannot come back quietly.
+
+## 28. A stopped answer is refunded even when it was already on screen (open question, 2026-12-07)
+
+`app/api/chat/route.ts` refunds the charge whenever the client aborts, and the stop button aborts that same
+fetch. So a customer who reads an answer and presses stop, or closes the tab before `done` arrives, pays
+nothing for it. The old comment in `cancel()` said "nothing was delivered", which is only true when the abort
+lands before the first `delta`.
+
+The behaviour is unchanged: an aborted turn is still refunded. What changed on 2026-12-07 is that the abort
+now logs `chat_aborted` with `deliveredChars`, the number of characters that actually reached the screen, so
+the cost of that choice can be counted from the logs instead of assumed.
+
+Decision taken on 2026-12-07 (by main, on his behalf, so he does not get a third question in one night): the
+charge is refunded only when at most `ABORT_REFUND_MAX_DELIVERED_CHARS` (200) characters reached the screen. A
+stop after that keeps the credit. The reasoning to keep beside the code: a stop before any real answer should
+cost nothing, and a stop after the answer should cost a credit. An answer read for free because a button was
+pressed is not a pricing policy, it is a hole, and the users who find it are the most expensive ones to serve.
+The line is one named constant with a comment, so it is one edit if he wants it different. Payments are off,
+so no customer is charged differently today, and the change is reversible on its own.

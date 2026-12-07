@@ -5,13 +5,9 @@ import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import { adminAuth } from '@/src/lib/firebase-admin';
 import { logger } from '@/src/lib/logger';
 import { resolvePlanId } from '@/src/lib/billing/authoritative-plan';
-import {
-  councilEnabled,
-  councilTurnCost,
-  releaseTurns,
-  reserveTurns,
-  turnBudgetMessage,
-} from '@/src/lib/llm/turn-budget';
+import { councilEnabled, councilTurnCost } from '@/src/lib/llm/turn-budget';
+import { CreditManager, type ChargedBreakdown } from '@/src/lib/billing/credit-manager';
+import { geminiModel } from '@/src/lib/model-ids';
 
 export const runtime = 'nodejs';
 
@@ -78,46 +74,53 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // دور اللجنة يُحجز بعدد أدواره من الإعدادات، لا دوراً واحداً.
+  // دور اللجنة يكلف عدة أرصدة (councilTurnCost). المحفظة وحدها هي التي ترفض:
+  // نفس رمز الرد ونفس تاريخ التجدّد الذي يرفض به مسار المحادثة، فلا رقمان
+  // لشيء واحد. الخصم مؤقت: يُرجع كاملاً إن انتهى المجلس بلا جواب.
+  let councilCharge: { manager: CreditManager; charged: ChargedBreakdown } | null = null;
   if (!isGuest) {
     const plan = await resolvePlanId(userId);
-    const turns = councilTurnCost();
-    const reservation = await reserveTurns({ userId, turns, planId: plan.planId });
+    const credits = councilTurnCost();
+    const creditManager = new CreditManager(userId);
+    const creditResult = await creditManager.consumeCredits(credits, 'Council', geminiModel('flash'), 0, {
+      enforceDaily: true,
+    });
     logger.info({
-      msg: 'council_turn_budget',
+      msg: 'council_credits',
       userId,
       plan: plan.planId,
-      turns,
-      allowed: reservation.allowed,
-      used: reservation.used,
-      limit: reservation.limit,
-      period: reservation.period,
-      store: reservation.store,
+      credits,
+      allowed: creditResult.success,
+      reason: creditResult.reason,
+      resetsAt: creditResult.resetsAt,
     });
-    if (reservation.degraded) {
-      logger.error({
-        msg: 'turn_budget_degraded',
-        userId,
-        plan: plan.planId,
-        turns,
-        limit: reservation.limit,
-        period: reservation.period,
-        reason: 'store_unavailable_after_retry',
-        cause: reservation.degradedCause,
-      });
-    }
-    if (!reservation.allowed) {
+    if (!creditResult.success) {
+      // تاريخ التجدّد من المحفظة نفسها، لا من تقويم شهر منفصل.
+      const resetNote = creditResult.resetsAt
+        ? ` يتجدّد رصيدك في ${creditResult.resetsAt.slice(0, 10)}.`
+        : '';
+      if (creditResult.reason === 'daily_cap') {
+        return NextResponse.json(
+          {
+            code: 'daily_cap',
+            message: creditResult.message + resetNote,
+            resetsAt: creditResult.resetsAt,
+          },
+          { status: 200 },
+        );
+      }
       return NextResponse.json(
         {
-          code: 'turn_budget_exhausted',
-          message: turnBudgetMessage(reservation),
-          limit: reservation.limit,
-          remaining: 0,
-          resetsAt: reservation.resetsAt,
+          error: 'Insufficient credits',
+          code: 'credits_exhausted',
+          message: creditResult.message + resetNote,
+          resetsAt: creditResult.resetsAt,
+          suggestion: 'ترقية الحساب أو شراء أرصدة إضافية من صفحة الفوترة.',
         },
-        { status: 200 },
+        { status: 402 },
       );
     }
+    if (creditResult.charged) councilCharge = { manager: creditManager, charged: creditResult.charged };
   }
 
   let payload: unknown;
@@ -147,15 +150,19 @@ export async function POST(req: NextRequest) {
   });
 
   if (error && !result) {
-    // مجلس فشل بلا جواب: تُرجع أدواره المحجوزة، فلا يُحسب على المستخدم شيء.
-    if (!isGuest) {
-      const released = await releaseTurns({ userId, turns: councilTurnCost() });
-      logger.info({
-        msg: released.released ? 'council_turn_budget_released' : 'council_turn_budget_release_failed',
-        userId,
-        turns: councilTurnCost(),
-        cause: released.cause,
-      });
+    // مجلس فشل بلا جواب: يُرجع ما خُصم، فلا يُحسب على المستخدم مجلس لم يجبه.
+    if (councilCharge) {
+      try {
+        await councilCharge.manager.refundCredits(councilCharge.charged, 'council_failed');
+        logger.info({ msg: 'council_credits_refunded', userId, credits: councilTurnCost() });
+      } catch (refundError) {
+        logger.error({
+          msg: 'council_credits_refund_failed',
+          userId,
+          credits: councilTurnCost(),
+          cause: refundError instanceof Error ? refundError.message : String(refundError),
+        });
+      }
     }
     return NextResponse.json({ markdown, error }, { status: 502 });
   }

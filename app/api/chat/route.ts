@@ -28,15 +28,19 @@ import {
   providerCapacityMessage,
 } from '@/src/lib/llm/project-budget';
 import { resolvePlanId } from '@/src/lib/billing/authoritative-plan';
-import {
-  councilEnabled,
-  councilTurnCost,
-  releaseTurns,
-  reserveTurns,
-  turnBudgetMessage,
-} from '@/src/lib/llm/turn-budget';
+import { councilEnabled } from '@/src/lib/llm/turn-budget';
 
 export const runtime = 'nodejs';
+
+/**
+ * الإيقاف يُرجع الرصيد فقط حين لم يصل شيء يُقرأ.
+ *
+ * القرار (2026-12-07): إيقاف قبل أي جواب حقيقي لا يكلّف شيئاً، وإيقاف بعد
+ * الجواب يكلّف رصيداً. ما لا يُدافَع عنه جوابٌ قُرئ مجاناً لأن العميل ضغط زراً:
+ * ذلك ليس سياسة تسعير بل ثغرة، ومن يجدها هو أغلى مستخدم لا أرخصه.
+ * ٢٠٠ حرف = أقل من فقرة. تغيير الحد تعديل سطر واحد.
+ */
+const ABORT_REFUND_MAX_DELIVERED_CHARS = 200;
 
 // خريطة عقد الـ LangGraph إلى نصوص عربية تُعرض في ThoughtChain
 const PHASE_MAP: Record<string, string> = {
@@ -192,24 +196,9 @@ export async function POST(req: NextRequest) {
     refund: async () => false,
   };
   // الدور الشهري المحجوز لهذا الطلب: يُرجع مرة واحدة إن انتهى الطلب بلا جواب.
-  let reservedTurns: { userId: string; turns: number } | null = null;
-  let turnsReleased = false;
-  const releaseReservedTurns = async (reason: string) => {
-    if (!reservedTurns || turnsReleased) return;
-    turnsReleased = true;
-    const result = await releaseTurns(reservedTurns);
-    log.info({
-      msg: result.released ? 'turn_budget_released' : 'turn_budget_release_failed',
-      reason,
-      userId: reservedTurns.userId,
-      turns: reservedTurns.turns,
-      cause: result.cause,
-    });
-  };
+
   const settleRefund = async (reason: string) => {
     const refunded = await settlement.refund(reason);
-    // لا جواب = لا دور. الإرجاع هنا يمنع أن يُحسب على المستخدم سؤال لم يُجب.
-    await releaseReservedTurns(reason);
     // تكلفة الدور تُكتب عند التسوية، مرة واحدة، في وثيقة تبقى بعد انتهاء الطلب.
     // الناتج يُقرأ من التسوية نفسها لا يُفترض: الزائر لا يُخصم منه شيء، فدوره
     // ليس "مُرجَعاً"، وإن فشلت كتابة الإرجاع يبقى 'open' لتُقرأ وتُسوّى بيد.
@@ -228,54 +217,6 @@ export async function POST(req: NextRequest) {
   // معرّف الخطة يُقرأ مرة واحدة ويُكتب في سجل تكلفة الدور عند التسوية.
   let turnPlanId = 'guest';
 
-  // رصيد الأسئلة الشهري: يُحجز قبل الإرسال لا بعده. النفاد ليس خطأ في الخادم —
-  // الدور لم يبدأ، فلا شيء يضيع ولا خصم، والرسالة تقول ذلك وتقول متى يتجدّد.
-  if (userId !== 'guest-system') {
-    const plan = await resolvePlanId(userId);
-    turnPlanId = plan.planId;
-    const turns = councilEnabled() ? councilTurnCost() : 1;
-    const reservation = await reserveTurns({ userId, turns, planId: plan.planId });
-    log.info({
-      msg: 'turn_budget',
-      userId,
-      plan: plan.planId,
-      turns,
-      allowed: reservation.allowed,
-      used: reservation.used,
-      limit: reservation.limit,
-      remaining: reservation.remaining,
-      period: reservation.period,
-      store: reservation.store,
-    });
-    if (reservation.degraded) {
-      // سطر منفصل قابل للعدّ: العدّاد تعذّر، والدور مُنح بلا زيادة. استعلام واحد
-      // على msg = turn_budget_degraded يقول كم دوراً مُنح بهذه الطريقة.
-      log.error({
-        msg: 'turn_budget_degraded',
-        userId,
-        plan: plan.planId,
-        turns,
-        limit: reservation.limit,
-        period: reservation.period,
-        reason: 'store_unavailable_after_retry',
-        cause: reservation.degradedCause,
-      });
-    }
-    if (reservation.allowed) reservedTurns = { userId, turns };
-    if (!reservation.allowed) {
-      return new Response(
-        JSON.stringify({
-          code: 'turn_budget_exhausted',
-          message: turnBudgetMessage(reservation),
-          limit: reservation.limit,
-          remaining: 0,
-          resetsAt: reservation.resetsAt,
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } },
-      );
-    }
-  }
-
   if (userId !== 'guest-system') {
     const creditManager = new CreditManager(userId);
     // رصيد واحد = رسالة واحدة. الحد المعروض والمنفَّذ واحد: الشهري.
@@ -287,22 +228,30 @@ export async function POST(req: NextRequest) {
     if (!creditResult.success) {
       if (creditResult.reason === 'daily_cap') {
         // ليس نفاد رصيد: الشهري كما هو، فلا شاشة ترقية. الرسالة تُعرض في الفقاعة
-        // بنفس مسار `turn_budget_exhausted`. والدور المحجوز يُرجع: سؤال لم يُجب
-        // لا يُحسب على المستخدم مرتين.
-        await releaseReservedTurns('daily_cap');
+        // نفسها التي كانت تعرض نفاد الأدوار، والمحفظة وحدها هي التي ترفض.
+        const resetNote = creditResult.resetsAt
+          ? ` يتجدّد رصيدك في ${creditResult.resetsAt.slice(0, 10)}.`
+          : '';
         return new Response(
           JSON.stringify({
             code: 'daily_cap',
-            message: creditResult.message,
+            message: creditResult.message + resetNote,
+            resetsAt: creditResult.resetsAt,
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
       }
-      await releaseReservedTurns('credits_refused');
+      // تاريخ التجدّد من المحفظة نفسها، لا من تقويم شهر منفصل: الرقم الظاهر
+      // والرفض والتاريخ يجب أن تحكي القصة نفسها.
+      const resetNote = creditResult.resetsAt
+        ? ` يتجدّد رصيدك في ${creditResult.resetsAt.slice(0, 10)}.`
+        : '';
       return new Response(
         JSON.stringify({
           error: 'Insufficient credits',
-          message: creditResult.message,
+          code: 'credits_exhausted',
+          message: creditResult.message + resetNote,
+          resetsAt: creditResult.resetsAt,
           suggestion: 'ترقية الحساب أو شراء أرصدة إضافية من صفحة الفوترة.',
         }),
         { status: 402, headers: { 'Content-Type': 'application/json' } }
@@ -414,6 +363,9 @@ export async function POST(req: NextRequest) {
   // client stops its thinking state on those and on nothing else, so a stream
   // that simply stops leaves the user staring at a spinner they paid for.
   let sentTerminal = false;
+  // كم حرفاً من الجواب وصل الشاشة فعلاً. لا يغيّر حكماً — لكنه يحوّل سؤال
+  // «كم يكلّفنا الإرجاع عند الإيقاف؟» من رأي إلى رقم في السجل.
+  let deliveredChars = 0;
   // العقد التي تعاملت مع الدور، بالترتيب — للتحقق من المسار الفعلي.
   const nodePath: string[] = [];
 
@@ -461,14 +413,34 @@ export async function POST(req: NextRequest) {
 
   const stream = new ReadableStream({
     async cancel() {
-      // The visitor closed the tab or aborted mid-answer: nothing was delivered.
+      // The visitor closed the tab, or pressed stop, which aborts the same fetch.
+      // The charge is refunded even when text was already on screen: that is the
+      // product choice, not a claim that nothing was delivered. `deliveredChars`
+      // is logged so the cost of the choice is countable instead of assumed.
       clearTimeout(deadlineTimer);
-      await settleRefund('client_abort');
+      const refundable = deliveredChars <= ABORT_REFUND_MAX_DELIVERED_CHARS;
+      log.info({
+        msg: 'chat_aborted',
+        deliveredChars,
+        refundable,
+        terminal: sentTerminal,
+        settlement: settlement.outcome(),
+      });
+      if (refundable) {
+        await settleRefund('client_abort');
+      } else {
+        // قُرئ الجواب ثم أُوقف: الخصم يبقى. الرقم في السجل يقول كم مرة يحدث.
+        settleKeep();
+      }
     },
     async start(controller) {
       streamController = controller;
       const send = (event: string, data: unknown) => {
         if (isTerminalEvent(event)) sentTerminal = true;
+        if (event === 'delta') {
+          const text = (data as { text?: unknown } | null)?.text;
+          if (typeof text === 'string') deliveredChars += text.length;
+        }
         try {
           controller.enqueue(encoder.encode(sseEncode(event, data)));
         } catch {

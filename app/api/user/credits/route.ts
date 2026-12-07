@@ -2,8 +2,7 @@ import { NextRequest } from 'next/server';
 import { adminAuth, adminDb } from '@/src/lib/firebase-admin';
 import { getPlan, type PlanId } from '@/src/lib/billing/plans';
 import { pickPlanId } from '@/src/lib/billing/plan-source';
-import { balanceView, type TurnBalanceLike } from '@/src/lib/billing/balance-view';
-import { readTurnBalance } from '@/src/lib/llm/turn-budget';
+import { balanceView } from '@/src/lib/billing/balance-view';
 import { toErrorMessage } from '@/src/lib/errors/to-message';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import type { Timestamp } from 'firebase-admin/firestore';
@@ -100,15 +99,10 @@ export async function GET(req: NextRequest) {
         }
       | undefined;
     const planFromWallet = getPlan(userPlanId);
-    // الحد من الإعداد وحده، والمتبقي من العدّاد الذي يحجز منه الخادم — نفس
-    // الرقم الذي يعرضه عدّاد المحادثة. راجع src/lib/billing/balance-view.ts.
-    let turns: TurnBalanceLike | null = null;
-    try {
-      turns = await readTurnBalance({ userId, planId: userPlanId });
-    } catch {
-      turns = null;
-    }
-    const view = balanceView(userPlanId, turns, w);
+    // الحد من الإعداد وحده، والمتبقي من المحفظة وحدها — نفس الرقم الذي يرفض
+    // به المسار، لا من عدّاد ثانٍ له تقويم شهر مختلف.
+    // راجع src/lib/billing/balance-view.ts.
+    const view = balanceView(userPlanId, null, w);
     const total = planFromWallet.unlimited ? -1 : view.total;
     return new Response(
       JSON.stringify({
@@ -123,7 +117,7 @@ export async function GET(req: NextRequest) {
         unlimited: !!w?.unlimited || planFromWallet.unlimited,
         total,
         dailyResetAt: toIso(w?.dailyResetAt),
-        monthlyResetAt: turns?.resetsAt ?? toIso(w?.monthlyResetAt),
+        monthlyResetAt: toIso(w?.monthlyResetAt),
         balanceSource: view.source,
         initialized: true,
       }),

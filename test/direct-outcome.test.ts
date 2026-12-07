@@ -71,8 +71,10 @@ describe('المسار: الفشل يُرمى ويُسترد، ولا يُعاد
     expect(supervisor).toContain('directError = e;');
   });
 
-  it('الخطأ في المسار ينتهي باسترداد الحجز، لا بخصم', () => {
+  it('الخطأ في المسار ينتهي باسترداد الخصم من المحفظة، لا بخصم', () => {
     expect(route).toContain("await settleRefund('stream_error')");
-    expect(route).toContain('releaseReservedTurns(reason)');
+    // بعد قرار 2026-12-07 لا عدّاد أدوار يُرجع: الردّ من المحفظة نفسها.
+    expect(route).toContain('refundCredits(charged, reason)');
+    expect(route).not.toContain('releaseReservedTurns(reason)');
   });
 });

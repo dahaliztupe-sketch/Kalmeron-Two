@@ -174,6 +174,8 @@ export class CreditManager {
     reason?: 'daily_cap';
     /** What the charge actually took, so a failure can be reversed exactly. */
     charged?: ChargedBreakdown;
+    /** متى يتجدّد الرصيد، من `monthlyResetAt` في المحفظة. */
+    resetsAt?: string;
   }> {
     const walletRef = adminDb.collection('user_credits').doc(this.userId);
     const planId = await getUserPlanId(this.userId);
@@ -268,10 +270,14 @@ export class CreditManager {
             lastUpdated: Timestamp.now(),
           });
         }
+        const resetMs = workingWallet.monthlyResetAt ? workingWallet.monthlyResetAt.toMillis() : null;
         return {
           success: false,
           reason: 'daily_cap' as const,
           message: dailyCapMessage(workingWallet.dailyLimit),
+          // الدلو اليومي مساوٍ للحدّ الشهري في كل الخطط، فالرفض هنا هو نفاد
+          // المحفظة؛ تاريخ التجدّد يُقرأ من المحفظة لا من تقويم آخر.
+          resetsAt: resetMs ? new Date(resetMs).toISOString() : undefined,
         };
       }
 
@@ -309,9 +315,13 @@ export class CreditManager {
           workingWallet.dailyBalance +
           workingWallet.monthlyBalance +
           workingWallet.rolledOverCredits;
+        // تاريخ تجدّد الرصيد من المحفظة نفسها، لا من تقويم منفصل: رسالة الرفض
+        // يجب أن تشير إلى اليوم الذي يُعاد فيه الرصيد فعلاً.
+        const resetMs = workingWallet.monthlyResetAt ? workingWallet.monthlyResetAt.toMillis() : null;
         return {
           success: false,
           message: `رصيدك غير كافٍ. تحتاج ${amount} رصيدًا، والمتبقي لديك ${total} رصيدًا.`,
+          resetsAt: resetMs ? new Date(resetMs).toISOString() : undefined,
         };
       }
 
