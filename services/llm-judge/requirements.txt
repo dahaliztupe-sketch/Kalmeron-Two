@@ -3,6 +3,8 @@ uvicorn[standard]==0.32.1
 pydantic==2.9.2
 httpx==0.28.1
 psutil==6.1.1
+# pytest >=8.4.0 fixes temporary-directory DoS (CVE-2025-47287); same pin as pdf-worker.
+pytest==9.2.0
 
 # ── Pinned transitive fixes (OSV, 2026-12-07) ───────────────────────────────
 # هذه الحزم تأتي تبعاً لـ fastapi/uvicorn/httpx، فبلا تثبيت صريح يحلّ pip
