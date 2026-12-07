@@ -12,6 +12,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Timestamp } from 'firebase-admin/firestore';
 import { adminDb } from '@/src/lib/firebase-admin';
 import { logger } from '@/src/lib/logger';
+import {
+  logWorkerAvailability,
+  summariseWorkers,
+  type WorkerState,
+} from '@/src/lib/workers/availability-log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -103,6 +108,15 @@ async function writeSummary(
     ].slice(-HISTORY_LIMIT);
 
     const checks = (payload as { checks?: Record<string, string> } | null)?.checks ?? {};
+
+    // إشارة العمال: ما يقيسه /api/health يُصبح سطراً قابلاً للعدّ ووثيقة تحمل
+    // أول وقت رصد لكل حالة. الحالة العامة لا تتغيّر؛ هذا سطر إضافي، لأن
+    // pdfWorker: not_deployed لم يكن يظهر في أي مكان إلا لمن فتح /status.
+    const prevWorkers = prev.exists
+      ? ((prev.data() as { workers?: Record<string, WorkerState> }).workers ?? null)
+      : null;
+    const workerSummary = summariseWorkers(checks, prevWorkers, now.toMillis());
+    logWorkerAvailability(workerSummary.down);
     const spanMinutes = history.length > 1
       ? Math.round((history[history.length - 1].t - history[0].t) / 60_000)
       : 0;
@@ -116,6 +130,8 @@ async function writeSummary(
       // A single measurement is not an uptime percentage. Only report one once
       // there is more than one probe to compare.
       uptimePct: history.length > 1 ? (okCount / history.length) * 100 : null,
+      workers: workerSummary.next,
+      downWorkers: workerSummary.down.map((w) => w.name),
       windowMinutes: spanMinutes > 0 ? spanMinutes : null,
       history,
     });
