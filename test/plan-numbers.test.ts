@@ -8,7 +8,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { PLANS, MAIN_PLAN_ORDER } from '@/src/lib/billing/plans';
+import { PLANS, MAIN_PLAN_ORDER, type PlanId } from '@/src/lib/billing/plans';
 import { monthlyTurnBudget } from '@/src/lib/llm/turn-budget';
 
 /** السلم المعلن: رصيد واحد = رسالة واحدة. */
@@ -16,13 +16,13 @@ const LADDER = { free: 100, starter: 246, pro: 493, founder: 1235 } as const;
 
 describe('السلم والأرقام المنفَّذة', () => {
   it('الرصيد الشهري في الإعداد هو السلم المعلن', () => {
-    for (const [planId, messages] of Object.entries(LADDER)) {
-      expect(PLANS[planId as keyof typeof LADDER].monthlyCredits, planId).toBe(messages);
+    for (const [planId, messages] of Object.entries(LADDER) as [PlanId, number][]) {
+      expect(PLANS[planId].monthlyCredits, planId).toBe(messages);
     }
   });
 
   it('المنفَّذ (سقف الأدوار) يساوي المعروض، بلا مشتقات', () => {
-    for (const [planId, messages] of Object.entries(LADDER)) {
+    for (const [planId, messages] of Object.entries(LADDER) as [PlanId, number][]) {
       expect(monthlyTurnBudget(planId, {}), planId).toBe(messages);
     }
   });
