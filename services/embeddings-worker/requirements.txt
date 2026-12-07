@@ -6,6 +6,8 @@ numpy==1.26.4
 psutil==6.1.1
 # pytest >=8.4.0 fixes temporary-directory DoS (CVE-2025-47287); same pin as pdf-worker.
 pytest==9.2.0
+# TestClient in tests/test_app.py needs httpx; same pin as pdf-worker and llm-judge.
+httpx==0.28.1
 
 # ── Optional extras ─────────────────────────────────────────────────────
 # Sentence-Transformers backend (Arabic-specialised models such as
