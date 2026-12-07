@@ -1,6 +1,9 @@
-fastapi==0.115.5
-uvicorn[standard]==0.32.1
-pydantic==2.9.2
+fastapi==0.162.5
+# starlette مثبّت صراحةً: قفزة fastapi هذه تنقله من 0.x إلى 1.x،
+# والرقم مكتوب هنا ليكون التغيير مرئياً وقابلاً للتراجع وحده.
+starlette==1.7.0
+uvicorn[standard]==0.54.0
+pydantic==2.14.4
 httpx==0.28.1
 psutil==6.1.1
 # pytest >=8.4.0 fixes temporary-directory DoS (CVE-2025-47287); same pin as pdf-worker.
