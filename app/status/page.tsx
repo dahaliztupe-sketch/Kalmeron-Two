@@ -1,3 +1,4 @@
+import { uptimeLabel } from '@/src/lib/status/uptime-label';
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -25,6 +26,8 @@ interface ProbeSummary {
   checks?: Record<string, string>;
   windowMinutes?: number;
   uptimePct?: number;
+  samples?: number;
+  okSamples?: number;
   /** Set when the summary came from a check run while rendering, not the cron. */
   live?: boolean;
   /** ISO timestamp of a live check. */
@@ -177,6 +180,7 @@ function stateAr(state: string): string {
 export default async function StatusPage() {
   const stored = await loadSummary();
   const summary = stored ?? (await liveSummary());
+  const uptime = uptimeLabel(summary ?? {});
   // No summary means the scheduled probe has not reported yet — usually because
   // CRON_SECRET was just added. That is "nothing measured", not "degraded": the
   // page used to open on an amber "some services are running slowly" badge that
@@ -217,10 +221,8 @@ export default async function StatusPage() {
 
         <div className={`rounded-2xl border p-6 mb-8 ${pillColor(overall)}`}>
           <div className="text-2xl font-bold">{headlineAr}</div>
-          {typeof summary?.uptimePct === 'number' && typeof summary.windowMinutes === 'number' && (
-            <div className="text-sm mt-2 opacity-80">
-              نسبة الجاهزية خلال آخر {summary.windowMinutes} دقيقة: {summary.uptimePct.toFixed(2)}%
-            </div>
+          {uptime && (
+            <div className="text-sm mt-2 opacity-80">{uptime}</div>
           )}
         </div>
 
