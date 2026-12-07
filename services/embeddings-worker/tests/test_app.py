@@ -36,8 +36,15 @@ def test_health_answers_before_the_model_is_loaded() -> None:
     assert body["status"] in ("ok", "warming_up")
 
 
-def test_an_over_long_text_is_refused_by_the_route() -> None:
-    # The route exists and validates before any model call: this is the
-    # signature a version jump breaks first.
-    res = client.post("/embed", json={"texts": ["x" * (main.MAX_TEXT_LEN + 1)]})
+def test_the_batch_route_refuses_an_over_long_text() -> None:
+    # The route validates before any model call: this is the signature a
+    # version jump breaks first. /embed takes one text, /embed/batch a list.
+    res = client.post("/embed/batch", json={"texts": ["x" * (main.MAX_TEXT_LEN + 1)]})
     assert res.status_code == 400
+    assert "MAX_TEXT_LEN" in res.json()["detail"]
+
+
+def test_the_single_route_refuses_an_over_long_text() -> None:
+    # EmbedIn pins max_length, so pydantic refuses it before the handler runs.
+    res = client.post("/embed", json={"text": "x" * (main.MAX_TEXT_LEN + 1)})
+    assert res.status_code == 422
