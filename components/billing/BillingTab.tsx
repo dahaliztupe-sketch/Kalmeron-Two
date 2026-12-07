@@ -22,6 +22,9 @@ type CreditsResp = {
   monthlyLimit: number;
   unlimited: boolean;
   total: number;
+  legacy?: boolean;
+  storedMonthly?: number | null;
+  storedLimit?: number | null;
 };
 
 type Transaction = {
@@ -209,6 +212,14 @@ export function BillingTab() {
                     hideRatio
                   />
                 </div>
+
+                {data?.legacy && (
+                  <p className="text-xs text-amber-400/90 leading-relaxed">
+                    المعروض أعلاه هو حدّ خطتك الحالية. محفظتك تحتفظ بـ{fmt(data.storedMonthly ?? 0)} رصيداً
+                    على سلّم سابق (حدّه {fmt(data.storedLimit ?? 0)})، ولم تُحوَّل إلى السلّم الحالي بعد،
+                    فلا يبدو الرصيد وكأنه يتحرّك.
+                  </p>
+                )}
 
                 {nextPlan && (
                   <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 flex items-center justify-between gap-3">

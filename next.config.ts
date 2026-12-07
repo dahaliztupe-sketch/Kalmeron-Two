@@ -84,7 +84,7 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_BASE_URL: resolvedBaseUrl,
     NEXT_PUBLIC_APP_URL: resolvedBaseUrl,
   },
-  serverExternalPackages: ['pdf-parse', '@napi-rs/canvas'],
+  serverExternalPackages: ['pdf-parse', '@napi-rs/canvas', 'unzipper'],
   async redirects() {
     return [
       // ── Public pages → consolidated ──────────────────────────────
