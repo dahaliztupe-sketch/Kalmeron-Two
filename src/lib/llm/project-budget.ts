@@ -32,6 +32,13 @@ export interface ProjectBudget {
   /** بداية اليوم التالي بتوقيت UTC، وهو وقت عودة السقف. */
   resetsAt: Date;
   store: 'firestore' | 'memory' | 'none';
+  /**
+   * true حين تعذّر المخزن الحقيقي فحُسب الطلب في الذاكرة. الطلب يكلّف شيئاً
+   * دائماً: العدّاد المحلي يزيد، وقد يبلغ السقف فيُرفض. ما لم يعد يحدث هو أن
+   * يمرّ طلب بلا عدّ إطلاقاً.
+   */
+  degraded?: boolean;
+  degradedCause?: string;
 }
 
 const LEDGER_TIMEOUT_MS = 400;
@@ -94,9 +101,17 @@ export async function takeProjectRequest(opts: {
     }
     await withDeadline(store.increment(day), LEDGER_TIMEOUT_MS);
     return { allowed: true, used: used + 1, cap, resetsAt, store: label };
-  } catch {
-    // تعذّر العدّ: نسمح بالنداء بدل تعطيل المنتج، ونعلن أن المخزن غاب.
-    return { allowed: true, used: 0, cap, resetsAt, store: 'none' };
+  } catch (err) {
+    // تعذّر المخزن الحقيقي: لا نُعفي الطلب (الإعفاء الصامت هو كيف يصير كل
+    // بداية باردة سقفاً غير مُنفَّذ)، بل نعدّه في الذاكرة ونعلن التدهور.
+    // العدّاد المحلي لا يرى بقية النسخ، لكنه يكلّف شيئاً ويستطيع الرفض.
+    const cause = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+    const used = await memoryProjectStore.read(day);
+    if (used >= cap) {
+      return { allowed: false, used, cap, resetsAt, store: 'memory', degraded: true, degradedCause: cause };
+    }
+    await memoryProjectStore.increment(day);
+    return { allowed: true, used: used + 1, cap, resetsAt, store: 'memory', degraded: true, degradedCause: cause };
   }
 }
 

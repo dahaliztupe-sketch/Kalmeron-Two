@@ -435,6 +435,18 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
   if (!projectBudget.allowed) {
     throw new ProjectCapacityError(projectBudget.resetsAt, projectBudget.used, projectBudget.cap);
   }
+  if (projectBudget.degraded) {
+    // العدّ في الذاكرة لا في Firestore: الطلب يكلّف شيئاً، لكن الرقم لا يرى
+    // بقية النسخ. يُسجَّل ليكون قابلاً للعدّ بدل أن يمرّ صامتاً.
+    logger.warn({
+      msg: 'project_budget_degraded',
+      kind: 'text',
+      agent: ctx.agent,
+      used: projectBudget.used,
+      cap: projectBudget.cap,
+      cause: projectBudget.degradedCause,
+    });
+  }
   // حجز مسبق للنداء على النموذج المكلف: مستخدم واحد لا يستهلك يوم الجميع.
   const reservation = await reserveModelCall({ userId, modelId, lighterModelId: MODEL_IDS.FLASH });
   if (reservation.downgraded) {
@@ -658,6 +670,16 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
   const projectBudgetObject = await takeProjectRequest();
   if (!projectBudgetObject.allowed) {
     throw new ProjectCapacityError(projectBudgetObject.resetsAt, projectBudgetObject.used, projectBudgetObject.cap);
+  }
+  if (projectBudgetObject.degraded) {
+    logger.warn({
+      msg: 'project_budget_degraded',
+      kind: 'object',
+      agent: ctx.agent,
+      used: projectBudgetObject.used,
+      cap: projectBudgetObject.cap,
+      cause: projectBudgetObject.degradedCause,
+    });
   }
   const reservation = await reserveModelCall({ userId, modelId, lighterModelId: MODEL_IDS.FLASH });
   if (reservation.downgraded) {

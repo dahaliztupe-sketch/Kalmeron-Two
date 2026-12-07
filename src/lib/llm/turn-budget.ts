@@ -231,16 +231,33 @@ export async function reserveTurns(opts: {
   } catch (e) {
     cause = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
   }
+  // تعذّر المخزن بعد محاولتين: لا نُعفي الدور. نعدّه في الذاكرة لهذه النسخة
+  // ونعلن التدهور، فيكلّف الدور شيئاً ويستطيع الرفض عند بلوغ السقف. الإعفاء
+  // الصامت كان يجعل كل بداية باردة سقفاً غير مُنفَّذ.
+  const memoryUsed = await memoryTurnStore.read(opts.userId, period.key);
+  const degraded = { degraded: true, degradedCause: cause } as const;
+  if (limit <= 0 || memoryUsed + turns > limit) {
+    return {
+      allowed: false,
+      used: memoryUsed,
+      limit,
+      remaining: Math.max(0, limit - memoryUsed),
+      period: period.key,
+      resetsAt: period.resetsAt,
+      store: 'memory',
+      ...degraded,
+    };
+  }
+  await memoryTurnStore.increment(opts.userId, period.key, turns);
   return {
     allowed: true,
-    used: 0,
+    used: memoryUsed,
     limit,
-    remaining: limit,
+    remaining: Math.max(0, limit - (memoryUsed + turns)),
     period: period.key,
     resetsAt: period.resetsAt,
-    store: 'none',
-    degraded: true,
-    degradedCause: cause,
+    store: 'memory',
+    ...degraded,
   };
 }
 
