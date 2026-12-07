@@ -34,24 +34,36 @@ const PUBLIC_PAGES = [
   '/agents',
 ] as const;
 
-/** نص حدود الخطأ: ظهوره يعني أن الصفحة انهارت ولو ردّت 200. */
-const ERROR_BOUNDARY = /Application error|Internal Server Error|__NEXT_ERROR|حدث خطأ غير متوقع/;
+/**
+ * نص حدود الخطأ كما يُرى، لا كما يُرسل.
+ *
+ * الفحص الأول بحث عن هذه الكلمات في جسم الرد فسقط على كل الصفحات: Next يحمل
+ * نصوص حدود الخطأ داخل حِزم الـRSC والـJS، فالكلمة موجودة في صفحة سليمة.
+ * القاعدة الآن: الرد يجب أن يكون HTML كاملاً (200 و<!DOCTYPE و</html>)، ونص
+ * الخطأ يُفحص حيث يُرى فعلاً، في DOM صفحة مفتوحة بمتصفح.
+ */
+const VISIBLE_ERROR = /Application error|Internal Server Error|حدث خطأ غير متوقع/;
 
 test.describe('public pages', () => {
   for (const path of PUBLIC_PAGES) {
-    test(`${path} opens for a visitor`, async ({ request }) => {
+    test(`${path} answers with a full HTML document`, async ({ request }) => {
       const res = await request.get(path);
       expect(res.status(), `${path} returned ${res.status()}`).toBe(200);
       const body = await res.text();
-      expect(body).toMatch(/<html/i);
-      expect(body).not.toMatch(ERROR_BOUNDARY);
+      expect(body).toMatch(/^<!DOCTYPE html>/i);
+      expect(body).toMatch(/<\/html>/i);
     });
   }
 
-  test('a public page carries a real title', async ({ page }) => {
-    await page.goto('/pricing');
-    const title = await page.title();
-    expect(title.trim().length).toBeGreaterThan(0);
-    expect(title).not.toMatch(ERROR_BOUNDARY);
-  });
+  for (const path of ['/', '/pricing', '/free-tools/cash-runway']) {
+    test(`${path} renders without an error boundary`, async ({ page }) => {
+      await page.goto(path);
+      const title = await page.title();
+      expect(title.trim().length).toBeGreaterThan(0);
+      // النص المرئي فقط: getByText لا يرى حِزم RSC ولا نصوص السكربتات.
+      await expect(page.getByText(VISIBLE_ERROR)).toHaveCount(0);
+      const text = (await page.locator('body').innerText()).trim();
+      expect(text.length).toBeGreaterThan(200);
+    });
+  }
 });
