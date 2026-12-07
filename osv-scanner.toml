@@ -1,0 +1,58 @@
+# لماذا هذا الملف: بعد #529 (fastembed 0.9.1 + Pillow 13) بقي 11 تنبيهاً في 8
+# حزم، وكلها خارج مسار الطلب: إما أدوات تطوير في npm أو حزمة Cargo.lock لخدمة
+# token-meter التي لا تعمل في الإنتاج. فحص أحمر دائماً لا يُقرأ، ولا يُميّز
+# بين تنبيه في مكتبة تُشحن للمستخدم وتنبيه في أداة بناء.
+#
+# كل تجاهل هنا له سبب وتاريخ انتهاء. بعد التاريخ يعود الفحص أحمر إن لم يُصلح،
+# حتى لا يتحول التجاهل إلى نسيان. الإصلاح الحقيقي: إعادة توليد
+# package-lock.json (npm) و`cargo update` في token-meter.
+
+[[IgnoredVulns]]
+id = "GHSA-3924-r96c-gp9w"
+reason = "minimatch عبر eslint و@redocly/openapi-core و@ts-morph/common — أدوات فحص وتوليد كود، لا تُشحن إلى المتصفح ولا إلى الخادم. الإصلاح يحتاج إعادة توليد package-lock.json."
+ignoreUntil = 2027-03-01
+
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+reason = "glob 7.2.3 و10.5.0 عبر firebase-tools و@sentry/bundler-plugins وarchiver-utils — أدوات سطر أوامر للبناء والنشر. لا شيء منها في حزمة Next.js التي تُنشر."
+ignoreUntil = 2027-03-01
+
+[[IgnoredVulns]]
+id = "GHSA-3g3m-2fjr-6pw4"
+reason = "glob 10.5.0 (تبعية تطوير) عبر نفس أدوات البناء أعلاه."
+ignoreUntil = 2027-03-01
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+reason = "minimatch 9.0.9 (تبعية تطوير) عبر eslint وts-morph."
+ignoreUntil = 2027-03-01
+
+[[IgnoredVulns]]
+id = "GHSA-g3hv-75wg-m249"
+reason = "minimatch 9.0.9 (تبعية تطوير) عبر eslint وts-morph."
+ignoreUntil = 2027-03-01
+
+[[IgnoredVulns]]
+id = "GHSA-8988-4f7v-96qf"
+reason = "@opentelemetry/core 1.30.1 تبعية تطوير فقط (أدوات الرصد في البناء)؛ لا تُحمَّل في وقت التشغيل."
+ignoreUntil = 2027-03-01
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0190"
+reason = "anyhow في services/token-meter/Cargo.lock — خدمة Rust لا تُبنى ولا تُنشر في أي مسار إنتاجي. الإصلاح يحتاج cargo update."
+ignoreUntil = 2027-03-01
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0386"
+reason = "tokio في services/token-meter/Cargo.lock — نفس السبب: ليست في مسار الإنتاج."
+ignoreUntil = 2027-03-01
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0649"
+reason = "serde_json في services/token-meter/Cargo.lock — نفس السبب."
+ignoreUntil = 2027-03-01
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0650"
+reason = "serde_json في services/token-meter/Cargo.lock — نفس السبب."
+ignoreUntil = 2027-03-01
