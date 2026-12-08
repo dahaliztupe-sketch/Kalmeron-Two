@@ -87,4 +87,9 @@ describe('the flag reaches the document the check reads', () => {
   it('is written onto the cost document', () => {
     expect(cost).toContain('...(acc.probe ? { probe: true } : {}),');
   });
+
+  it('survives the reader that maps documents to audit rows', () => {
+    const auditSrc = fs.readFileSync(path.join(process.cwd(), 'src/lib/llm/turn-cost-audit.ts'), 'utf8');
+    expect(auditSrc).toContain('probe: data.probe,');
+  });
 });
