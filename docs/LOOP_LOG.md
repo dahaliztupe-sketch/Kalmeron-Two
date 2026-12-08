@@ -81,6 +81,8 @@ supersedes one, it gets its own line and says so.
 
 | 2026-12-08 07:00 | #579 | `bb4d80e6` | the first terminal state of a turn wins: `settleTurnRecord` moves `open` to kept or refunded in a transaction and never overwrites a refund, and both settlement paths read the record first so one cannot refund what the other refunded, or stamp kept over a wallet that was given back | production, QA account, one turn stopped 3 seconds in: `credits_refunded` reason client_abort, then `turn_settled_after_abort` when the request finished 5 seconds later, and `credits_read` back at 2864 after the charge took it to 2863. Locally 23 tests, typecheck and lint | `git revert bb4d80e6` |
 
+| 2026-12-08 08:05 | #581 | `2b9e13b9` | the delivered count keeps up with the answer: the record was written once on the first chunk and never again, so a turn whose answer had streamed in several chunks still looked refundable to a stop. One more write, at the moment the running total crosses the 200-character limit; the change can only make a refund less likely | production, QA account, two stopped turns at 7 and 12 seconds: both refunded, which was correct because the answer had not delivered 200 characters by then, and both wallets returned to 2864. The too_late branch itself is not reachable from the UI, and that is stated rather than claimed. Locally 22 tests, typecheck and lint | `git revert 2b9e13b9` |
+
 ## Adding a line
 
 - One line per pull request, appended at merge, in the order merged.
