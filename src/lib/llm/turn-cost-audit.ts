@@ -143,12 +143,14 @@ export function auditDay(
   const staleMs = openOlderThanMinutes * 60_000;
 
   for (const doc of docs) {
+    // الفجوة تُقاس من أدوار الفحص أيضاً: هي توقيت لا حكم، ودور الفحص هو العينة
+    // المضبوطة الوحيدة. تُقرأ قبل الاستثناء، ويبقى الاستثناء على الأرقام والشروط.
+    const gap = Number(doc.openToChargeMs);
+    if (Number.isFinite(gap) && gap >= 0) gaps.push(gap);
     if (doc.probe === true) {
       probeTurns += 1;
       continue;
     }
-    const gap = Number(doc.openToChargeMs);
-    if (Number.isFinite(gap) && gap >= 0) gaps.push(gap);
     const settled = typeof doc.settledAt === 'string' ? Date.parse(doc.settledAt) : NaN;
     if (!Number.isFinite(settled)) {
       openTurns += 1;

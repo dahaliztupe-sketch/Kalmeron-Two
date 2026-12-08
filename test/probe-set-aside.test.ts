@@ -106,6 +106,17 @@ describe('the gap between the record write and the charge note is measured, not 
     expect(result.chargeGap?.maxMs).toBe(900);
   });
 
+  it('measures the gap on probe turns too, without counting them as users', () => {
+    const { audit, result } = run([
+      { ...probeDoc, id: 'p-gap', openToChargeMs: 700 },
+      userDoc('g5', { openToChargeMs: 400 }),
+    ]);
+    expect(audit.probeTurns).toBe(1);
+    expect(audit.turns).toBe(1);
+    expect(audit.chargeGap).toEqual({ turns: 2, minMs: 400, p50Ms: 700, maxMs: 700 });
+    expect(result.chargeGap?.turns).toBe(2);
+  });
+
   it('says nothing when no turn carries a measurement', () => {
     const { result } = run([userDoc('g4')]);
     expect(result.chargeGap).toBeUndefined();
