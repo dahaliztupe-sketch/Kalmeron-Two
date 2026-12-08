@@ -197,3 +197,76 @@ export async function reconcileStaleWallets(
   logger.info({ event: 'wallet_reconcile', ...summary });
   return summary;
 }
+
+/**
+ * The same counts as `reconcileStaleWallets`, with no way to write.
+ *
+ * The nightly job can clamp every wallet it touches, so anything that only wants
+ * to show what it *would* do must not go through it: one caller forgetting
+ * `dryRun: true` is every user's balance. This twin has no batch, no commit and
+ * no migrate path at all - the safety is structural, not a flag that has to be
+ * passed correctly. It logs nothing either, so a page that refreshes does not
+ * fill the runtime log with reconcile lines that look like the nightly run.
+ */
+export async function summarizeStaleWallets(
+  opts: { pageSize?: number; maxPages?: number } = {},
+): Promise<ReconcileSummary> {
+  const pageSize = opts.pageSize ?? 200;
+  const maxPages = opts.maxPages ?? 25;
+  const summary: ReconcileSummary = {
+    scanned: 0,
+    changed: 0,
+    clamped: 0,
+    written: 0,
+    wouldWrite: 0,
+    migrated: 0,
+    dryRun: true,
+    pages: 0,
+    legacy: { wallets: 0, credits: 0, activeWallets: 0, sample: [] },
+  };
+  let last: QueryDocumentSnapshot | null = null;
+
+  for (let page = 0; page < maxPages; page += 1) {
+    let q = adminDb.collection('user_credits').orderBy('__name__').limit(pageSize);
+    if (last) q = q.startAfter(last);
+    const snap = await q.get();
+    if (snap.empty) break;
+
+    for (const doc of snap.docs) {
+      summary.scanned += 1;
+      last = doc;
+      const wallet = (doc.data() ?? {}) as WalletShape;
+      const planId = (typeof wallet.plan === 'string' ? wallet.plan : 'free') as PlanId;
+      const result = reconcileWallet(planId, wallet);
+
+      const storedLimit = num(wallet.monthlyLimit);
+      const storedMonthly = num(wallet.monthlyBalance);
+      if (!wallet.unlimited && storedMonthly > 0 && !isCurrentLimit(storedLimit)) {
+        summary.legacy.wallets += 1;
+        summary.legacy.credits += storedMonthly;
+        if (num((wallet as { lifetimeConsumed?: number }).lifetimeConsumed) > 0) {
+          summary.legacy.activeWallets += 1;
+        }
+        if (summary.legacy.sample.length < 5) {
+          summary.legacy.sample.push({
+            plan: planId,
+            storedLimit,
+            storedMonthly,
+            rescaledMonthly: rescaleMonthly(storedMonthly, storedLimit, result.after.monthlyLimit),
+            shownMonthly: result.after.monthlyBalance,
+          });
+        }
+      }
+
+      if (!result.changed) continue;
+      summary.changed += 1;
+      if (storedMonthly > result.after.monthlyBalance) summary.clamped += 1;
+      summary.wouldWrite += 1;
+    }
+
+    summary.pages += 1;
+    if (snap.size < pageSize) break;
+  }
+
+  return summary;
+}
