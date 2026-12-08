@@ -154,11 +154,15 @@ export async function POST(req: NextRequest) {
   // tests that assert auth precedence).
   const authHeader = req.headers.get('Authorization');
   let userId = 'guest-system';
+  // حساب الاختبار يُعلن نفسه في رمزه: العلامة تأتي من الهوية لا من متغيّر بيئة
+  // قد يكون غائباً عن نطاق هذا المسار.
+  let tokenProbe = false;
   if (authHeader?.startsWith('Bearer ')) {
     const token = authHeader.split(' ')[1];
     try {
       const decoded = await adminAuth.verifyIdToken(token!);
       userId = decoded.uid;
+      tokenProbe = decoded.probe === true;
     } catch {
       log.warn({ msg: 'Invalid token, rejecting request' });
       return new Response(
@@ -286,9 +290,10 @@ export async function POST(req: NextRequest) {
   // الدور المفتوح على حساب الاختبار يُعلَّم في الوثيقة نفسها، فيستطيع فحص
   // الاتساق أن يستثني أدوار الفحص ويقول ذلك في نتيجته. لا شيء آخر يُعلَّم.
   const qaUid = (process.env.QA_TEST_UID || '').trim();
+  const isProbe = tokenProbe || (qaUid !== '' && userId === qaUid);
   await openTurn(turnId, userId, undefined, {
     chargePending: userId !== 'guest-system',
-    probe: qaUid !== '' && userId === qaUid,
+    probe: isProbe,
   });
 
   if (userId !== 'guest-system') {
@@ -409,7 +414,7 @@ export async function POST(req: NextRequest) {
     mode: councilEnabled() ? 'specialist' : 'plain',
     // نفس العلم الذي كُتب على وثيقة الدور: بدونه يقرأ فحص الاتساق وثيقة تكلفة
     // بلا علامة فيحسب دور الفحص على أنه مستخدم حقيقي.
-    probe: qaUid !== '' && userId === qaUid,
+    probe: isProbe,
   });
   // اللقطة الأولى: الوثيقة تُكتب الآن بناتج `open` وتكلفة صفر، قبل أي عمل
   // نموذج. بلا هذا السطر لا يُكتب شيء قبل التسوية، فدور يقتله المنصّة (مهلة،
