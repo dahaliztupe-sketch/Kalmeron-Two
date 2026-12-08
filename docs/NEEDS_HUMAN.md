@@ -510,6 +510,20 @@ pressed is not a pricing policy, it is a hole, and the users who find it are the
 The line is one named constant with a comment, so it is one edit if he wants it different. Payments are off,
 so no customer is charged differently today, and the change is reversible on its own.
 
+**Correction, 2026-12-08 (read-only, production evidence): the rule above never runs.** The refund lives in the
+stream's `cancel()` callback, and that callback is not called when a visitor disconnects mid generation. Timed on
+production: the phase event arrives at 1.0s, then the whole answer arrives as one `delta` together with `done` at
+6.2s, so there is no partial answer to stop. Aborting at 1.96s and again at 4.8s left the wallet charged each time
+(2,867 -> 2,866, 2,866 -> 2,865) with no `chat_aborted` line and no `chat_timing` line at all, which says the
+invocation is torn down with the disconnect. #569 wired the request's abort signal into the same handler and
+production disproved that too, so it was reverted in #570.
+
+The decision itself is untouched: a stop before the answer should cost nothing, a stop after it costs a credit.
+What is missing is a mechanism. The next attempt has to declare the stop from the client in a request of its own,
+because only a fresh request reaches a live instance: `POST /api/chat/abort` with the turn's requestId, refunding
+while the turn's record is still open. The 200-character threshold cannot be evaluated after the fact unless the
+turn record carries how much was delivered, so that record has to be written when the turn starts.
+
 ## 29. One credit model, five writers, and a day of fixing the previous fix (read-only finding, 2026-12-07)
 
 The day's loop log shows the shape plainly. One decision, "one credit is one message" (#514, 10:02), produced
@@ -601,3 +615,18 @@ What is left is not a decision but a count: the log line exists and nothing read
 
 This question is closed. If the refusal turns out to cost more than it saves, that is a new question with
 numbers in front of it, not a reopening of this one.
+
+## 34. A failing test in CI hides its own name (read-only finding, 2026-12-08)
+
+When a Vitest assertion fails, the run also crashes inside the reporter: `TypeError: Map.groupBy is not a
+function or its return value is not iterable`, thrown from `vitest/dist/chunks/cli-api.js` while it prints the
+failure summary. The failing test's name never reaches the log, and the step that would name it finds no
+`test-results.xml` ("the run died before writing results"), so it exits 0 and says nothing.
+
+Found the hard way tonight: #569's first CI run showed `Vitest: failure` with no test name, and the failing test
+(`test/chat-timeout-contract.test.ts`, asserting a string that had moved to another file) was only found by
+running the suites locally. The cost is not the red build, it is that the red build does not say what broke,
+which is exactly the failure mode this repo keeps producing.
+
+Cheap fixes, any of them: pin the runner's Node to the version the reporter expects, upgrade Vitest, or force a
+plain reporter (`--reporter=basic`) so a failure prints even when the fancy one throws. Not done tonight.
