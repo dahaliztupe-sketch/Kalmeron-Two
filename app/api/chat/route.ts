@@ -20,6 +20,7 @@ import { toErrorDetails } from '@/src/lib/errors/to-message';
 import { runWithLearningContext } from '@/src/lib/learning/context';
 import { createSettlement, type Settlement } from '@/src/lib/billing/settlement';
 import { isTerminalEvent } from '@/src/lib/chat/stream-outcome';
+import { openTurn, noteDeliveredChars, settleTurnRecord } from '@/src/lib/chat/turn-registry';
 import { startTurnCost, settleTurnCost } from '@/src/lib/llm/turn-cost';
 import { providerRefusal } from '@/src/lib/llm/provider-refusal';
 import {
@@ -199,6 +200,7 @@ export async function POST(req: NextRequest) {
 
   const settleRefund = async (reason: string) => {
     const refunded = await settlement.refund(reason);
+    if (refunded) void settleTurnRecord(requestId, 'refunded');
     // تكلفة الدور تُكتب عند التسوية، مرة واحدة، في وثيقة تبقى بعد انتهاء الطلب.
     // الناتج يُقرأ من التسوية نفسها لا يُفترض: الزائر لا يُخصم منه شيء، فدوره
     // ليس "مُرجَعاً"، وإن فشلت كتابة الإرجاع يبقى 'open' لتُقرأ وتُسوّى بيد.
@@ -211,6 +213,7 @@ export async function POST(req: NextRequest) {
   };
   const settleKeep = () => {
     settlement.keep();
+    void settleTurnRecord(requestId, 'kept');
     void settleTurnCost(requestId, { outcome: 'kept' });
   };
 
@@ -276,6 +279,13 @@ export async function POST(req: NextRequest) {
     // `done` event; every other ending (model error, deadline, visitor closing
     // the tab) refunds it, because the user got nothing for it.
     const charged = creditResult.charged;
+    // The turn is written down while it runs, because a stop cannot be seen from
+    // inside this request: the invocation is torn down when the client
+    // disconnects (measured 2026-12-08). A separate request, /api/chat/abort,
+    // reads this record to decide whether a stop refunds. Best-effort on
+    // purpose: a missing record makes a stop `not_found`, never a refund of
+    // something we cannot see.
+    await openTurn(requestId, userId, charged ?? undefined);
     // Throws on a failed write so the settlement can retry it and can tell a
     // real refund from a lost one. `onFailure` logs what a human needs to
     // reconcile the credit by hand.
@@ -381,6 +391,9 @@ export async function POST(req: NextRequest) {
   // كم حرفاً من الجواب وصل الشاشة فعلاً. لا يغيّر حكماً — لكنه يحوّل سؤال
   // «كم يكلّفنا الإرجاع عند الإيقاف؟» من رأي إلى رقم في السجل.
   let deliveredChars = 0;
+  // Written once, on the first delta: the only moment the answer starts existing
+  // for the reader, and the number the abort endpoint needs.
+  let deliveryNoted = false;
   // العقد التي تعاملت مع الدور، بالترتيب — للتحقق من المسار الفعلي.
   const nodePath: string[] = [];
 
@@ -454,7 +467,13 @@ export async function POST(req: NextRequest) {
         if (isTerminalEvent(event)) sentTerminal = true;
         if (event === 'delta') {
           const text = (data as { text?: unknown } | null)?.text;
-          if (typeof text === 'string') deliveredChars += text.length;
+          if (typeof text === 'string') {
+            deliveredChars += text.length;
+            if (!deliveryNoted) {
+              deliveryNoted = true;
+              void noteDeliveredChars(requestId, deliveredChars);
+            }
+          }
         }
         try {
           controller.enqueue(encoder.encode(sseEncode(event, data)));

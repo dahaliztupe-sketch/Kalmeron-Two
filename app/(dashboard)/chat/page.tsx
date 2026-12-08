@@ -115,6 +115,8 @@ const CHAT_IDLE_TIMEOUT_MS = 55_000;
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  // The id of the turn in flight, so a stop can be declared in its own request.
+  const turnIdRef = useRef<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // ── Fetch user profile stage ─────────────────────────────────────────────
@@ -285,11 +287,20 @@ const CHAT_IDLE_TIMEOUT_MS = 55_000;
 
     try {
       const token = user ? await user.getIdToken().catch(() => null) : null;
+      // Sent as X-Request-ID so the client knows the id of this turn: the stop
+      // has to be declared in a request of its own, because the chat request is
+      // torn down on disconnect and cannot settle its own charge.
+      const turnId =
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `turn-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      turnIdRef.current = turnId;
       const res = await fetch("/api/chat", {
         method: "POST",
         signal: controller.signal,
         headers: {
           "Content-Type": "application/json",
+          "X-Request-ID": turnId,
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
@@ -631,12 +642,30 @@ const CHAT_IDLE_TIMEOUT_MS = 55_000;
   };
 
   const stopGenerating = useCallback(() => {
+    const turnId = turnIdRef.current;
+    turnIdRef.current = null;
     abortRef.current?.abort();
     abortRef.current = null;
+    // Declare the stop in its own request. The chat request is torn down when
+    // this aborts, so the server cannot see the stop from inside it; the refund
+    // is decided by /api/chat/abort reading the record written at charge time.
+    if (turnId && user) {
+      void user
+        .getIdToken()
+        .then((t) =>
+          fetch("/api/chat/abort", {
+            method: "POST",
+            keepalive: true,
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${t}` },
+            body: JSON.stringify({ requestId: turnId }),
+          }),
+        )
+        .catch(() => {});
+    }
     setIsLoading(false);
     setActivePhases([]);
     setMessages((prev) => { void saveChatToFirestore(prev); return prev; });
-  }, [saveChatToFirestore]);
+  }, [saveChatToFirestore, user]);
 
   const exportConversation = useCallback(() => {
     if (messages.length === 0) { toast.error("لا توجد رسائل للتصدير"); return; }

@@ -630,3 +630,34 @@ which is exactly the failure mode this repo keeps producing.
 
 Cheap fixes, any of them: pin the runner's Node to the version the reporter expects, upgrade Vitest, or force a
 plain reporter (`--reporter=basic`) so a failure prints even when the fancy one throws. Not done tonight.
+
+Fixed the same night by #572 (the Vitest job runs on Node 22). Proof, not assumption: a throwaway PR (#574)
+carried one deliberately failing test, the Vitest job failed, and its log named the file, the test, the
+assertion (`expected 1 to be 2`) and the totals (`1 failed | 1125 passed`). The probe PR was closed unmerged and
+its branch deleted.
+
+## 35. Four schedules in the dashboard that nothing in this repo creates (named unknown, 2026-12-08)
+
+Vercel's Schedules page lists four schedules for this project: `cleanup` (every hour), `daily-digest` (daily at
+09:00), `trial-reminder` (once on Mar 3) and `sitemap-refresh` (Mondays). If a balance ever moves on its own,
+this is the first thing to rule out, so here is everything known about them, and the one thing that is not.
+
+What is known:
+- They are not in the repo. `vercel.json` has a `crons` array of seven legacy Cron Jobs with different names and
+  no `schedules` key, and nothing in the code creates a schedule: there is no `@vercel/schedules`, no
+  `@vercel/queue`, and no SDK call anywhere.
+- Per Vercel's own docs, a `path` or `function` target can only exist if it is declared in the project
+  configuration, so by that rule these can only be queue-topic schedules, and this project has no queue consumer.
+- The dashboard cannot load them: all four detail pages return "Unable to load this schedule. Please try again."
+  on reload, and each says "No runs in this time range" for the last 12 hours.
+- Nothing appears in the runtime log at their fire times (03:30 EET checked directly). That is weak evidence on
+  its own, because Vercel cron delivery ran late twice that night (reset-credits 16 minutes late, health-probe 28
+  minutes late) and because a target that logs nothing leaves no line.
+- Schedules and legacy Cron Jobs can both be active at once; the migration docs say keeping both makes a route
+  run twice per occurrence. That is not happening here as far as the log shows.
+
+What is not known: the target of any of the four. The dashboard will not show it, the beta's schedules API
+rejects every parameter set tried, and there is no Vercel token in the vault for `vercel schedules list`.
+
+Decision (main, 2026-12-08): leave them, do not delete. A dashboard write on something we cannot identify is
+worse than the mystery. If a wallet ever moves without a charge behind it, start here.
