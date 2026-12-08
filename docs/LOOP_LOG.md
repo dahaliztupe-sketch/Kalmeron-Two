@@ -72,6 +72,9 @@ supersedes one, it gets its own line and says so.
 | 2026-12-08 01:48 | #569 | `933e3f0e` | a stop reaches the server through one handler wired to both the stream cancel and the request's abort signal, and the log names which signal fired | five behavioural tests on the decision, plus the PR's CI. Production disproved it within the hour: an abort mid generation left the wallet charged with no `chat_aborted` and no `chat_timing`, so the invocation dies with the disconnect | `git revert 933e3f0e` (done in #570) |
 | 2026-12-08 01:54 | #570 | `93d150c5` | the revert of #569, because it changed nothing on production | the production check that failed it, and `/api/version` read back as 93d150c5 after the redeploy | `git revert 93d150c5` |
 
+| 2026-12-08 03:50 | #572 | `2a1960f6` | the Vitest job runs on Node 22, so a failing test names itself instead of dying inside the reporter (`Map.groupBy is not a function`) and leaving a red build with no test name | a throwaway PR (#574) with one deliberately failing test: the job failed and its log named the file, the test, the assertion (`expected 1 to be 2`) and the totals (`1 failed, 1125 passed`). The probe PR was closed unmerged | `git revert 2a1960f6` |
+| 2026-12-08 04:04 | #573 | `7b5264e6` | a stop is declared by the client in its own request, and refunds from a record written at charge time (`chat_turns`), because the invocation dies with the disconnect and cannot settle its own charge | eight behavioural tests on the claim, the repo's own route-inventory test, and all checks green. Production then disproved the wiring: the stop posted a turn id the record was never written under (`chat_abort_no_refund`, `verdict: not_found`) and the wallet stayed down a credit | `git revert 7b5264e6` |
+
 ## Adding a line
 
 - One line per pull request, appended at merge, in the order merged.
