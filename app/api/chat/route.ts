@@ -196,6 +196,24 @@ export async function POST(req: NextRequest) {
 
   mark('rate_limit');
 
+  // The empty-message check sits here, before any charge, on purpose. It used to
+  // sit after the wallet was debited, so a message that sanitised to nothing
+  // (`"   "`, `<b></b>`) was rejected with 400 "Message cannot be empty" while
+  // the credit stayed taken: one charge for a request that produced no answer,
+  // plus an open turn record nothing would ever settle. The composer blocks an
+  // empty send, but a deep link (?q=%20) and any API caller do not, so this is a
+  // reachable path, not a theoretical one. Measured on production 2026-12-08:
+  // storedMonthly 2864 -> 2863 with no refund line.
+  const lastMessage = messages?.[messages.length - 1];
+  const rawContent = lastMessage?.content || '';
+  const cleanMessage = xss(rawContent);
+  if (!cleanMessage.trim()) {
+    return new Response(JSON.stringify({ error: 'Message cannot be empty.' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
   // Settled exactly once per request: kept on success, refunded on any other
   // ending. Declared here because the stream closure below is what settles it.
   // A guest has nothing charged, so the default settlement is already settled
@@ -358,15 +376,6 @@ export async function POST(req: NextRequest) {
     mode: councilEnabled() ? 'specialist' : 'plain',
   });
 
-  const lastMessage = messages?.[messages.length - 1];
-  const rawContent = lastMessage?.content || '';
-  const cleanMessage = xss(rawContent);
-  if (!cleanMessage.trim()) {
-    return new Response(JSON.stringify({ error: 'Message cannot be empty.' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
 
   // PII redaction قبل تمرير المحتوى لأي LLM (audit + privacy).
   const langchainMessages: Array<HumanMessage | SystemMessage> = messages.map((m) =>
