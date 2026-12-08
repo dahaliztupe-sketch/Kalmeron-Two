@@ -34,6 +34,16 @@ export interface TurnRecord {
   charged: ChargedBreakdown;
   status: TurnStatus;
   deliveredChars: number;
+  /**
+   * الدور مفتوح ولم يُسجَّل خصمه بعد.
+   *
+   * السبب (2026-12-08): الوثيقة كانت تُكتب بعد الخصم، فإيقاف في الثانية الأولى
+   * كان يجيب `not_found` لأن لا وثيقة بعد. صارت تُكتب قبله، وهذه العلامة تقول
+   * إن الخصم لم يُعرف بعد، فلا يُقرأ الغياب «لا شيء خُصم».
+   */
+  chargePending?: boolean;
+  /** لماذا لم يُخصم شيء: فشل الدفع أو رصيد غير كافٍ. */
+  chargeFailed?: string;
   createdAt: string;
   settledAt?: string;
   refundReason?: string;
@@ -73,6 +83,7 @@ export async function openTurn(
   // يُنشئ رصيداً من الهواء، لكنه يحرّك محفظة الزائر إن وُجدت. والاتجاه الآمن
   // دائماً أن نقول «لا شيء» حين لا نعرف: ردّ لا يقع خير من ردّ على خصم لم يحدث.
   charged: ChargedBreakdown = { daily: 0, monthly: 0, rollover: 0, unlimited: false },
+  opts: { chargePending?: boolean } = {},
 ): Promise<boolean> {
   try {
     const adminDb = await db();
@@ -87,6 +98,7 @@ export async function openTurn(
           status: 'open' satisfies TurnStatus,
           deliveredChars: 0,
           createdAt: new Date().toISOString(),
+          ...(opts.chargePending ? { chargePending: true } : {}),
         },
         { merge: true },
       );
@@ -98,6 +110,70 @@ export async function openTurn(
       error: e instanceof Error ? e.message : 'unknown',
     });
     return false;
+  }
+}
+
+/**
+ * الخصم وصل بعد أن كُتبت الوثيقة: يُثبَّت عليها ويُرفع العلم.
+ *
+ * `charged` غائب يعني أن الخصم رجع بلا تفصيل (خطة `unlimited` مثلاً): الوثيقة
+ * تقول «لا شيء» صريحاً، لأن الطلب عاد ولم يخصم شيئاً.
+ */
+export async function noteTurnCharge(
+  requestId: string,
+  charged?: ChargedBreakdown,
+): Promise<boolean> {
+  try {
+    const adminDb = await db();
+    await adminDb
+      .collection(CHAT_TURNS_COLLECTION)
+      .doc(requestId)
+      .set(
+        {
+          chargePending: false,
+          ...(charged
+            ? { charged }
+            : { charged: { daily: 0, monthly: 0, rollover: 0, unlimited: false } }),
+        },
+        { merge: true },
+      );
+    return true;
+  } catch (e) {
+    logger.warn({
+      msg: 'chat_turn_charge_note_failed',
+      requestId,
+      error: e instanceof Error ? e.message : 'unknown',
+    });
+    return false;
+  }
+}
+
+/**
+ * الخصم لم يقع: الوثيقة تقول ذلك وتُغلق، فلا تُقرأ دوراً مفتوحاً ولا دوراً
+ * مسروقاً منه شيء.
+ */
+export async function noteChargeFailed(requestId: string, cause: string): Promise<void> {
+  try {
+    const adminDb = await db();
+    await adminDb
+      .collection(CHAT_TURNS_COLLECTION)
+      .doc(requestId)
+      .set(
+        {
+          chargePending: false,
+          chargeFailed: cause,
+          status: 'kept' satisfies TurnStatus,
+          settledAt: new Date().toISOString(),
+          refundReason: null,
+        },
+        { merge: true },
+      );
+  } catch (e) {
+    logger.warn({
+      msg: 'chat_turn_charge_failed_note_failed',
+      requestId,
+      error: e instanceof Error ? e.message : 'unknown',
+    });
   }
 }
 
@@ -220,8 +296,9 @@ export async function claimAbort(requestId: string, userId: string): Promise<Abo
       if (data.status !== 'open') return { verdict: 'already_settled' };
       const delivered = typeof data.deliveredChars === 'number' ? data.deliveredChars : 0;
       if (delivered > ABORT_REFUND_MAX_DELIVERED_CHARS) return { verdict: 'too_late' };
-      // سجل قديم بلا تفصيل: لا يُطالب بردّ على رقم لم يُكتب، ولا يُغلق كـ«لا شيء».
-      if (!data.charged) return { verdict: 'charge_unknown' };
+      // الخصم لم يُسجَّل بعد، أو سجل قديم بلا تفصيل: لا يُطالب بردّ على رقم لم
+      // يُكتب، ولا يُغلق كـ«لا شيء».
+      if (data.chargePending === true || !data.charged) return { verdict: 'charge_unknown' };
       tx.set(
         ref,
         {

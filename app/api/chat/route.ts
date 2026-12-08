@@ -21,7 +21,14 @@ import { runWithLearningContext } from '@/src/lib/learning/context';
 import { createSettlement, type Settlement } from '@/src/lib/billing/settlement';
 import { refundLogFields } from '@/src/lib/chat/refund-log';
 import { isTerminalEvent } from '@/src/lib/chat/stream-outcome';
-import { openTurn, noteDeliveredChars, settleTurnRecord, readTurnStatus } from '@/src/lib/chat/turn-registry';
+import {
+  openTurn,
+  noteTurnCharge,
+  noteChargeFailed,
+  noteDeliveredChars,
+  settleTurnRecord,
+  readTurnStatus,
+} from '@/src/lib/chat/turn-registry';
 import { startTurnCost, settleTurnCost, snapshotTurnCost } from '@/src/lib/llm/turn-cost';
 import { providerRefusal } from '@/src/lib/llm/provider-refusal';
 import {
@@ -272,6 +279,14 @@ export async function POST(req: NextRequest) {
   // معرّف الخطة يُقرأ مرة واحدة ويُكتب في سجل تكلفة الدور عند التسوية.
   let turnPlanId = 'guest';
 
+  // الوثيقة تُكتب قبل الخصم لا بعده (2026-12-08): إيقاف في الثانية الأولى كان
+  // يجيب `not_found` لأن الوثيقة لم تكن قد كُتبت بعد، فيبقى الدور بلا ردّ حتى
+  // تصل المغسلة. الآن توجد وثيقة دائماً، وعلم `chargePending` يقول إن خصمها لم
+  // يُعرف بعد، فلا يُقرأ غيابه «لا شيء خُصم».
+  await openTurn(turnId, userId, undefined, {
+    chargePending: userId !== 'guest-system',
+  });
+
   if (userId !== 'guest-system') {
     const creditManager = new CreditManager(userId);
     // رصيد واحد = رسالة واحدة، ودلو واحد: الشهري. لا دلو يومي يُستهلك هنا،
@@ -285,6 +300,7 @@ export async function POST(req: NextRequest) {
       // مفهومة وسطراً في السجل بدل 500 بلا اسم. القرار الأوسع — نخدم ونُدين
       // أم نرفض — مكتوب في NEEDS_HUMAN مع هذا الرفض كخيار افتراضي.
       log.error({ msg: 'chat_charge_failed', userId, err: (e as Error)?.message });
+      await noteChargeFailed(turnId, 'billing_unavailable');
       return new Response(
         JSON.stringify({
           error: 'billing_unavailable',
@@ -313,6 +329,7 @@ export async function POST(req: NextRequest) {
     if (!creditResult.success) {
       // تاريخ التجدّد من المحفظة نفسها، لا من تقويم شهر منفصل: الرقم الظاهر
       // والرفض والتاريخ يجب أن تحكي القصة نفسها.
+      await noteChargeFailed(turnId, 'credits_exhausted');
       const resetNote = creditResult.resetsAt
         ? ` يتجدّد رصيدك في ${creditResult.resetsAt.slice(0, 10)}.`
         : '';
@@ -337,7 +354,7 @@ export async function POST(req: NextRequest) {
     // reads this record to decide whether a stop refunds. Best-effort on
     // purpose: a missing record makes a stop `not_found`, never a refund of
     // something we cannot see.
-    await openTurn(turnId, userId, charged ?? undefined);
+    await noteTurnCharge(turnId, charged ?? undefined);
     // The line that makes an id mismatch visible in the runtime log instead of
     // showing up later as a stop that quietly refunds nothing.
     log.info({
