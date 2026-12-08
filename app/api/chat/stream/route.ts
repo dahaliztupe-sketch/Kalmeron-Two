@@ -25,6 +25,12 @@ import { resolvePlanId } from '@/src/lib/billing/authoritative-plan';
 import { readUsage } from '@/src/lib/llm/pricing';
 import { costFieldsFor } from '@/src/lib/llm/cost-line';
 import { peekTurnCost, recordTurnCostLine, settleTurnCost, snapshotTurnCost, startTurnCost } from '@/src/lib/llm/turn-cost';
+import {
+  ABORT_REFUND_MAX_DELIVERED_CHARS,
+  noteDeliveredChars,
+  openTurn,
+  settleTurnRecord,
+} from '@/src/lib/chat/turn-registry';
 import { rateLimitAgent, rateLimitResponse } from '@/src/lib/security/rate-limit';
 
 export const runtime = 'nodejs';
@@ -133,8 +139,33 @@ export async function POST(req: NextRequest) {
   // أخرى في onFinish بالمجموع الحقيقي والناتج kept.
   const turnId = req.headers.get('X-Request-ID') || crypto.randomUUID();
   const plan = await resolvePlanId(auth.uid).catch(() => null);
+  // الدور يُكتب في `chat_turns` كما في مسار المحادثة. بلا هذا السطر لا يعرف
+  // زر الإيقاف هذا الدور (يردّ `not_found` فلا يردّ شيئاً)، ولا تراه المغسلة،
+  // فيبقى سطره في `turn_costs` مفتوحاً إلى الأبد. المسار المدفوع هو مسار الواجهة
+  // الأساسي، فالفجوة كانت في المسار الأكثر استخداماً لا في حافة (2026-12-08).
+  await openTurn(turnId, auth.uid, charge.charged ?? undefined);
   startTurnCost({ turnId, userId: auth.uid, planId: plan?.planId, mode: 'stream' });
   await snapshotTurnCost(turnId);
+
+  // ما وصل الشاشة فعلاً: زر الإيقاف يقرأ هذا الرقم ليقرّر الردّ، فلو بقي صفراً
+  // لاستُرجع دور سُلّم جوابه كاملاً. نكتب عند أول مقطع، ثم مرة أخرى حين يتجاوز
+  // الحدّ، كما يفعل مسار المحادثة حرفياً.
+  let deliveredChars = 0;
+  let deliveryNoted = false;
+  let deliveryPastLimit = false;
+  const noteDelivery = (length: number) => {
+    if (length <= 0) return;
+    deliveredChars += length;
+    if (!deliveryNoted) {
+      deliveryNoted = true;
+      void noteDeliveredChars(turnId, deliveredChars);
+      return;
+    }
+    if (!deliveryPastLimit && deliveredChars > ABORT_REFUND_MAX_DELIVERED_CHARS) {
+      deliveryPastLimit = true;
+      void noteDeliveredChars(turnId, deliveredChars);
+    }
+  };
 
   // الدفق المقطوع: العميل أغلق الاتصال قبل أن يصل `onFinish`، فلا يبلّغ المزوّد
   // عن رموز، وتبقى الوثيقة مفتوحة بتكلفة صفر. الخصم يبقى (حكم هذا المسار
@@ -158,6 +189,9 @@ export async function POST(req: NextRequest) {
           costKnown: snapshot.lines > 0,
         });
         void settleTurnCost(turnId, { outcome: 'abandoned' });
+        // الخصم يبقى في هذا الحكم، فالسجل يقول `kept`. ولو سبق الإيقاف نفسه
+        // وسجّل `refunded`، فالكتابة الأولى هي التي تبقى ولا تُقلَب هنا.
+        void settleTurnRecord(turnId, 'kept');
       },
       { once: true },
     );
@@ -171,6 +205,9 @@ export async function POST(req: NextRequest) {
         body.system ??
         'أنت مساعد كلميرون الذكي. أجب بالعربية الفصحى الواضحة بشكل موجز ومفيد.',
       messages: await convertToModelMessages(messages),
+      onChunk: ({ chunk }) => {
+        if (chunk.type === 'text-delta') noteDelivery(chunk.text.length);
+      },
       onFinish: async (event) => {
         // معرّف النموذج من المزوّد نفسه حين يذكره، وإلا فالنموذج الذي اخترناه.
         const modelId = event.response?.modelId || chosen.id;
@@ -185,7 +222,15 @@ export async function POST(req: NextRequest) {
           ...cost,
         });
         recordTurnCostLine({ agent: 'stream', userId: auth.uid, model: modelId, ...cost });
-        await settleTurnCost(turnId, { outcome: 'kept' });
+        // السجل أولاً: إيقاف سبق هذه اللحظة ردّ المحفظة، فلا يجوز أن يقول سطر
+        // التكلفة إن الخصم وقع. نفس حكم `settleKeep` في مسار المحادثة.
+        const recordStatus = await settleTurnRecord(turnId, 'kept');
+        await settleTurnCost(
+          turnId,
+          recordStatus === 'refunded'
+            ? { outcome: 'refunded', refundReason: 'client_abort' }
+            : { outcome: 'kept' },
+        );
         // يُقرأ ما كُتب لا ما حُسب: نفس الوثيقة التي وصلت Firestore.
         const written = peekTurnCost(turnId);
         logger.info({ msg: 'turn_cost_settled', turnId, userId: auth.uid, doc: written });
@@ -198,6 +243,7 @@ export async function POST(req: NextRequest) {
           error: error instanceof Error ? error.message : String(error),
         });
         // الخصم يبقى (الحكم المعلن لهذا المسار)، والوثيقة تقول ذلك صراحة.
+        void settleTurnRecord(turnId, 'kept');
         await settleTurnCost(turnId, { outcome: 'kept' });
       },
     });
@@ -215,6 +261,7 @@ export async function POST(req: NextRequest) {
         });
       }
     }
+    await settleTurnRecord(turnId, 'refunded');
     await settleTurnCost(turnId, { outcome: 'refunded', refundReason: 'stream_failed' });
     logger.error({ event: 'stream_start_failed', userId: auth.uid, error: e instanceof Error ? e.message : 'unknown' });
     return NextResponse.json({ error: 'stream_failed' }, { status: 502 });
