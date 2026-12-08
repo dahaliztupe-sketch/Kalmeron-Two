@@ -661,3 +661,26 @@ rejects every parameter set tried, and there is no Vercel token in the vault for
 
 Decision (main, 2026-12-08): leave them, do not delete. A dashboard write on something we cannot identify is
 worse than the mystery. If a wallet ever moves without a charge behind it, start here.
+
+## 36. The stop button's answer claimed a refund when nothing moved (decided by main's backlog, 2026-12-09)
+
+`POST /api/chat/abort` returned `{ refunded: true, verdict: "refund" }` whenever the claim
+allowed a refund, and the wallet had not always moved: a turn that recorded no charge, and
+a plan that does not count credits, both came back as `refunded: true`. The question was
+put to him on 2026-12-08 ("should the response stop saying refunded when nothing moved")
+and had no answer, so it was carried as backlog rather than as a blocker.
+
+Before: `{ refunded: true, verdict: "refund" }`, one body for four different outcomes.
+After: the same two fields with the same values, plus `refundVerdict` naming the case,
+`moved` carrying what the wallet actually gave back, and one sentence. Nothing that reads
+the old fields changes behaviour; the client ignores the body entirely today, so this is
+for whoever reads the endpoint next and for the tests.
+
+The sentence is the part that could be shown to a person, so it is the part that matters:
+"refunded 1 credit" only when a credit moved, "nothing to refund: the turn recorded no
+charge" when the record held zeros, "cannot say: this turn's charge was not recorded" when
+the record has no charge detail at all.
+
+Reversible on its own: one new file (`src/lib/chat/abort-response.ts`) and four call sites.
+If he wants `refunded: false` when nothing moved instead, that is the same four lines, and
+it changes what a client reads, which is why it was not done unasked.

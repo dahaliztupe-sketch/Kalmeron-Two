@@ -112,6 +112,28 @@ with its own log line and a fifth consistency condition.
 - Test-only: the clamped row (`amount: 0, requestedAmount: 1`), the missing-wallet row, and
   the `charge_unknown` branch. No turn in production today lacks a `charged` field.
 
+### 11. The stop's answer says what moved - #630
+
+`POST /api/chat/abort` answered `{ refunded, verdict }`, and `refunded: true` came back
+for every case where the claim allowed a refund - including the two where the wallet did
+not move: a turn that recorded no charge, and a plan that does not count credits. A client
+reading that body could not tell "one credit came back" from "nothing stood to be
+refunded", the same false claim the log line made before `refundLogFields`.
+
+The body now carries `refundVerdict` (`refunded_credit`, `nothing_to_refund`,
+`unlimited_plan`, `wallet_missing`, `no_refund`, `charge_unknown`, `error`), `moved`
+(`daily`, `monthly`, `rollover`, `total`) taken from the wallet's own return value, and one
+sentence. `refunded` keeps its old meaning and its old values, so anything already reading
+it changes nothing.
+
+- Production-observed: not yet. The change deploys in this batch, and the two readings
+  that would fill this line are a stopped QA turn answering `refundVerdict:
+  "refunded_credit"` with `moved.total: 1`, and a second stop on the same turn answering
+  `"no_refund"` with verdict `already_settled`. They are recorded in a follow-up commit
+  when read, or corrected if the deploy answers something else.
+- Test-only for now: all seven bodies, one test each, plus a contract test that refuses a
+  non-zero `moved` on any verdict other than `refunded_credit`.
+
 ## What is still not observed anywhere
 
 - The `wallet_missing` and `charge_unknown` anomalies: test-only. Both need a data state

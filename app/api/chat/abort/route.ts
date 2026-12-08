@@ -19,6 +19,12 @@ import { createRequestLogger } from '@/src/lib/logger';
 import { releaseAbortClaim } from '@/src/lib/chat/turn-registry';
 import { claimAbortWithWait } from '@/src/lib/chat/abort-wait';
 import { refundLogFields } from '@/src/lib/chat/refund-log';
+import {
+  abortChargeUnknownBody,
+  abortErrorBody,
+  abortNoRefundBody,
+  abortRefundBody,
+} from '@/src/lib/chat/abort-response';
 import { mirrorTurnCostOutcome } from '@/src/lib/llm/turn-cost';
 import { rateLimitAgent, rateLimitResponse } from '@/src/lib/security/rate-limit';
 
@@ -82,14 +88,14 @@ export async function POST(req: NextRequest) {
         error: e instanceof Error ? e.message : 'unknown',
       });
     }
-    return NextResponse.json({ refunded: false, verdict });
+    return NextResponse.json(abortChargeUnknownBody());
   }
 
   if (verdict !== 'refund') {
     // Nothing moves. `too_late` and `already_settled` are the normal answers for
     // a stop after the answer arrived or a second press of the same button.
     log.info({ msg: 'chat_abort_no_refund', verdict, turnId, userId });
-    return NextResponse.json({ refunded: false, verdict });
+    return NextResponse.json(abortNoRefundBody(verdict));
   }
 
   try {
@@ -124,7 +130,9 @@ export async function POST(req: NextRequest) {
         error: e instanceof Error ? e.message : 'unknown',
       });
     }
-    return NextResponse.json({ refunded: true, verdict });
+    // `refunded: true` alone used to cover both "a credit came back" and "nothing
+    // stood to be refunded". The body now carries what moved and which case it was.
+    return NextResponse.json(abortRefundBody(refund));
   } catch (e) {
     // The claim said "refunded" and the wallet did not move. Put the record back
     // so the state on disk does not claim a refund that never happened.
@@ -136,6 +144,6 @@ export async function POST(req: NextRequest) {
       turnId,
       error: e instanceof Error ? e.message : 'unknown',
     });
-    return NextResponse.json({ refunded: false, verdict: 'error' }, { status: 503 });
+    return NextResponse.json(abortErrorBody(), { status: 503 });
   }
 }
