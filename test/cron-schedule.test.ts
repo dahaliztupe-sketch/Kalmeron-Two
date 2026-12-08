@@ -22,6 +22,8 @@ const INTENTIONALLY_UNSCHEDULED: Record<string, string> = {
     "runs inside /api/cron/reset-credits, because Vercel's plan caps how many cron jobs a project may declare and this project already declares seven; the standalone route exists for a manual or external run",
   "/api/cron/turn-cost-day":
     "a read-only day audit, called by hand when a day of turn_costs is reconciled against the llm_call lines; it writes nothing, so scheduling it would add an eighth job to a capped plan for no gain",
+  "/api/cron/sweep-chat-turns":
+    "closes chat turns left open by a client that walked away; the nightly reset-credits run calls the same function, and this route exists for a manual run and for the proof, so it does not need its own schedule",
   "/api/cron/qa-token":
     "temporary proof harness (2026-12-08): mints a Firebase custom token for one configured test uid so signed-in paths can be proved without the owner's account; it must never run on a schedule, and it goes away when email sign-in ships",
   "/api/cron/wallet-migrate":
