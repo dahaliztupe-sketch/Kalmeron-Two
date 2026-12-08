@@ -45,7 +45,10 @@ describe('a stop finds the record it is stopping', () => {
   });
 
   it('writes the record, the delivered count and the settlement under that one id', () => {
-    expect(route).toContain('await openTurn(turnId, userId, charged ?? undefined);');
+    // Since 2026-12-08 the record is written before the charge, so a stop in the
+    // first second finds it; the charge is noted onto the same id afterwards.
+    expect(route).toContain('await openTurn(turnId, userId, undefined, {');
+    expect(route).toContain('await noteTurnCharge(turnId, charged ?? undefined);');
     expect(route).toContain("void settleTurnRecord(turnId, 'refunded');");
     expect(route).toContain("const status = await settleTurnRecord(turnId, 'kept');");
     expect(route).toContain('void noteDeliveredChars(turnId, deliveredChars);');

@@ -101,8 +101,9 @@ export async function sweepStaleChatTurns(opts: SweepOptions = {}): Promise<Swee
     // نفس مقارنة `claimAbort`: الرد حتى 200 محرف.
     const branch = sweepBranch(delivered);
     // سجل قديم بلا تفصيل خصم: نفترض أنه لم يُخصم شيء، فلا نطلب ردّاً على محفظة.
-    // سجل بلا تفصيل خصم: الغياب ليس دليل «لا شيء»، فيُعامل كجهل لا كصفر.
-    const chargeKnown = record.charged !== undefined;
+    // سجل بلا تفصيل خصم، أو خصمه لم يُسجَّل بعد: الغياب ليس دليل «لا شيء»،
+    // فيُعامل كجهل لا كصفر.
+    const chargeKnown = record.charged !== undefined && record.chargePending !== true;
     const charged: ChargedBreakdown =
       record.charged ?? { daily: 0, monthly: 0, rollover: 0, unlimited: false };
     const userId = typeof record.userId === 'string' ? record.userId : '';
