@@ -75,6 +75,8 @@ supersedes one, it gets its own line and says so.
 | 2026-12-08 03:50 | #572 | `2a1960f6` | the Vitest job runs on Node 22, so a failing test names itself instead of dying inside the reporter (`Map.groupBy is not a function`) and leaving a red build with no test name | a throwaway PR (#574) with one deliberately failing test: the job failed and its log named the file, the test, the assertion (`expected 1 to be 2`) and the totals (`1 failed, 1125 passed`). The probe PR was closed unmerged | `git revert 2a1960f6` |
 | 2026-12-08 04:04 | #573 | `7b5264e6` | a stop is declared by the client in its own request, and refunds from a record written at charge time (`chat_turns`), because the invocation dies with the disconnect and cannot settle its own charge | eight behavioural tests on the claim, the repo's own route-inventory test, and all checks green. Production then disproved the wiring: the stop posted a turn id the record was never written under (`chat_abort_no_refund`, `verdict: not_found`) and the wallet stayed down a credit | `git revert 7b5264e6` |
 
+| 2026-12-08 04:42 | #575 | `97f53a1d` | one turn id for the record and the stop: the id is read from the request body as well as the header and the body wins, all three writes use it, and a `turn_open` line records the id and where it came from, so an id mismatch shows up in the log instead of in a wallet | production, QA account, one turn stopped 3 seconds in: `turn_open` with `idSource: body`, `credits_refunded` reason `client_abort`, and `credits_read` back at 2864 after the charge took it to 2863. Locally 15 tests, typecheck and lint | `git revert 97f53a1d` |
+
 ## Adding a line
 
 - One line per pull request, appended at merge, in the order merged.
