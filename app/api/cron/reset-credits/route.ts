@@ -13,7 +13,7 @@ import { resetMonthlyCredits } from '@/src/lib/billing/reset-scheduler';
 import { purgeTurnCosts } from '@/src/lib/llm/turn-cost-retention';
 import { purgeTurnRecords } from '@/src/lib/llm/turn-record-retention';
 import { reconcileStaleWallets } from '@/src/lib/billing/reconcile-wallets';
-import { sweepStaleChatTurns, reconcileClosedTurns } from '@/src/lib/chat/turn-sweeper';
+import { sweepStaleChatTurns, reconcileClosedTurns, sweepOrphanLedgerTurns } from '@/src/lib/chat/turn-sweeper';
 import { logger } from '@/src/lib/logger';
 
 export const runtime = 'nodejs';
@@ -125,6 +125,17 @@ export async function GET(req: NextRequest) {
     const msg = e instanceof Error ? e.message : 'unknown';
     logger.error({ event: 'cron_reconcile_closed_turns_failed', error: msg });
     results.chatTurnReconcile = { ok: false, error: msg };
+  }
+
+  // صفّ تكلفة بلا وثيقة دور: لا يعرف عنه زر الإيقاف ولا المغسلة شيئاً. يُغلق
+  // `kept` بعد المهلة، بلا حركة مال، وبسطر سجل يقول إن الوثيقة كانت وحيدة.
+  try {
+    const orphans = await sweepOrphanLedgerTurns();
+    results.chatTurnOrphans = { ok: true, ...orphans };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : 'unknown';
+    logger.error({ event: 'cron_sweep_orphan_turns_failed', error: msg });
+    results.chatTurnOrphans = { ok: false, error: msg };
   }
 
   const durationMs = Date.now() - startedAt;

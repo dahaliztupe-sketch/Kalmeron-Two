@@ -210,6 +210,102 @@ export interface ReconcileResult {
   truncated: boolean;
 }
 
+/**
+ * صفّ سجل بلا وثيقة دور: لا يعرف زر الإيقاف عنه شيئاً ولا المغسلة، فيبقى مفتوحاً
+ * إلى الأبد ويُعدّ في تدقيق اليوم دوراً مهجوراً. القاعدة التي طلبها صاحب المنتج
+ * (2026-12-08): لا يبقى صفّ مفتوحاً بعد المهلة. الإغلاق هنا `kept` لأن الخصم
+ * وقع وبقي؛ لا يُردّ شيء ولا يُخصم شيء.
+ *
+ * هذا استثناء حقيقي حين لا يكون اختباراً: وثيقة تكلفة بلا وثيقة دور تعني مساراً
+ * خصم ولم يسجّل دوره. لذلك يُسجَّل الإغلاق بسطر خاص به يقول ذلك صراحة.
+ */
+export function shouldCloseOrphanTurn(args: {
+  hasChatTurn: boolean;
+  outcome: unknown;
+  startedAtMs: number;
+  nowMs: number;
+  timeoutMinutes: number;
+}): boolean {
+  if (args.hasChatTurn) return false;
+  if (args.outcome !== 'open') return false;
+  if (!Number.isFinite(args.startedAtMs)) return false;
+  return args.nowMs - args.startedAtMs >= args.timeoutMinutes * 60_000;
+}
+
+export interface OrphanResult {
+  scanned: number;
+  closed: number;
+  failed: number;
+  truncated: boolean;
+}
+
+export async function sweepOrphanLedgerTurns(
+  opts: { limit?: number; nowMs?: number } = {},
+): Promise<OrphanResult> {
+  const limit = opts.limit ?? 200;
+  const nowMs = opts.nowMs ?? Date.now();
+  const result: OrphanResult = { scanned: 0, closed: 0, failed: 0, truncated: false };
+
+  const snap = await adminDb
+    .collection('turn_costs')
+    .where('outcome', '==', 'open')
+    .limit(limit)
+    .get();
+  result.scanned = snap.size;
+  result.truncated = snap.size >= limit;
+  if (snap.size === 0) return result;
+
+  const refs = snap.docs.map((d) => adminDb.collection(CHAT_TURNS_COLLECTION).doc(d.id));
+  const turns = await adminDb.getAll(...refs);
+
+  for (let i = 0; i < snap.docs.length; i += 1) {
+    const doc = snap.docs[i];
+    const data = doc.data() as {
+      outcome?: unknown;
+      startedAt?: unknown;
+      settledAt?: unknown;
+      costUsd?: unknown;
+    };
+    const startedAtMs = Date.parse(
+      typeof data.startedAt === 'string'
+        ? data.startedAt
+        : typeof data.settledAt === 'string'
+          ? data.settledAt
+          : '',
+    );
+    const close = shouldCloseOrphanTurn({
+      hasChatTurn: Boolean(turns[i]?.exists),
+      outcome: data.outcome ?? 'open',
+      startedAtMs,
+      nowMs,
+      timeoutMinutes: STALE_TURN_TIMEOUT_MINUTES,
+    });
+    if (!close) continue;
+
+    try {
+      await mirrorTurnCostOutcome(doc.id, 'kept', { nowMs, swept: true });
+      result.closed += 1;
+      logger.warn({
+        msg: 'chat_turn_orphan_closed',
+        requestId: doc.id,
+        reason: 'no_chat_turns_record',
+        ageMs: nowMs - startedAtMs,
+        costUsd: typeof data.costUsd === 'number' ? data.costUsd : null,
+        timeoutMinutes: STALE_TURN_TIMEOUT_MINUTES,
+      });
+    } catch (e) {
+      result.failed += 1;
+      logger.warn({
+        msg: 'chat_turn_orphan_close_failed',
+        requestId: doc.id,
+        error: e instanceof Error ? e.message : 'unknown',
+      });
+    }
+  }
+
+  return result;
+}
+
 export async function reconcileClosedTurns(
   opts: { limit?: number; nowMs?: number } = {},
 ): Promise<ReconcileResult> {

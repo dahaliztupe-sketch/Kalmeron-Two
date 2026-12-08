@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
-import { sweepBranch, STALE_TURN_TIMEOUT_MINUTES, needsLedgerReconcile } from '@/src/lib/chat/turn-sweeper';
+import { sweepBranch, STALE_TURN_TIMEOUT_MINUTES, needsLedgerReconcile, shouldCloseOrphanTurn } from '@/src/lib/chat/turn-sweeper';
 
 /**
  * المغسلة تُغلق أدواراً بقي `open`، وقاعدتها هي قاعدة زر الإيقاف لا قاعدة
@@ -71,6 +71,55 @@ describe('needsLedgerReconcile', () => {
   it('never touches a turn that is not closed', () => {
     expect(needsLedgerReconcile('open', 'open')).toBe(false);
     expect(needsLedgerReconcile('open', undefined)).toBe(false);
+  });
+});
+
+/**
+ * صفّ تكلفة بلا وثيقة دور: الخصم وقع ولا شيء يعرف عنه. يُغلق `kept` بعد المهلة
+ * بلا حركة مال، وبسطر سجل يقول إن الوثيقة كانت وحيدة.
+ */
+describe('shouldCloseOrphanTurn', () => {
+  const base = {
+    hasChatTurn: false,
+    outcome: 'open',
+    startedAtMs: 0,
+    nowMs: 16 * 60_000,
+    timeoutMinutes: 15,
+  };
+
+  it('closes an aged open ledger row that has no turn record', () => {
+    expect(shouldCloseOrphanTurn(base)).toBe(true);
+  });
+
+  it('never touches a row whose turn record exists', () => {
+    expect(shouldCloseOrphanTurn({ ...base, hasChatTurn: true })).toBe(false);
+  });
+
+  it('never touches a row that is already settled', () => {
+    expect(shouldCloseOrphanTurn({ ...base, outcome: 'kept' })).toBe(false);
+    expect(shouldCloseOrphanTurn({ ...base, outcome: 'refunded' })).toBe(false);
+  });
+
+  it('leaves a young row alone', () => {
+    expect(shouldCloseOrphanTurn({ ...base, nowMs: 60_000 })).toBe(false);
+  });
+
+  it('skips a row it cannot age', () => {
+    expect(shouldCloseOrphanTurn({ ...base, startedAtMs: Number.NaN })).toBe(false);
+  });
+});
+
+describe('orphan close', () => {
+  const source = fs.readFileSync('src/lib/chat/turn-sweeper.ts', 'utf8');
+
+  it('logs its own line saying the turn record was missing', () => {
+    expect(source).toContain("msg: 'chat_turn_orphan_closed'");
+    expect(source).toContain("reason: 'no_chat_turns_record'");
+  });
+
+  it('moves no money', () => {
+    const orphanBlock = source.slice(source.indexOf('sweepOrphanLedgerTurns'));
+    expect(orphanBlock).not.toMatch(/refundCredits|chargeCredits/);
   });
 });
 

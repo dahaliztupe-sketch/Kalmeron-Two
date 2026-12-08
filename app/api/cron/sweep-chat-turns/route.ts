@@ -9,7 +9,7 @@
  * الدالة نفسها، وهذا المسار للنداء اليدوي وللإثبات.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { sweepStaleChatTurns, reconcileClosedTurns } from '@/src/lib/chat/turn-sweeper';
+import { sweepStaleChatTurns, reconcileClosedTurns, sweepOrphanLedgerTurns } from '@/src/lib/chat/turn-sweeper';
 import { logger } from '@/src/lib/logger';
 
 export const runtime = 'nodejs';
@@ -37,7 +37,18 @@ export async function POST(req: NextRequest) {
       reconciled = { error: e instanceof Error ? e.message : 'unknown' };
       logger.warn({ msg: 'chat_turn_reconcile_failed', ...(reconciled as object) });
     }
-    return NextResponse.json({ ...result, reconciled }, { headers: { 'Cache-Control': 'no-store' } });
+    let orphans: unknown = null;
+    try {
+      orphans = await sweepOrphanLedgerTurns();
+      logger.info({ msg: 'chat_turn_orphans', ...(orphans as object) });
+    } catch (e) {
+      orphans = { error: e instanceof Error ? e.message : 'unknown' };
+      logger.warn({ msg: 'chat_turn_orphans_failed', ...(orphans as object) });
+    }
+    return NextResponse.json(
+      { ...result, reconciled, orphans },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
   } catch (e) {
     const message = e instanceof Error ? e.message : 'unknown';
     logger.error({ msg: 'chat_turn_sweep_failed', error: message });
