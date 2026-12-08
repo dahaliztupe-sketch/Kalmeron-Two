@@ -40,7 +40,8 @@ export type ConsistencyCheckName =
   | 'parts-sum-to-whole'
   | 'one-outcome-per-turn'
   | 'no-turn-open-past-timeout'
-  | 'no-refund-that-moved-nothing';
+  | 'no-refund-that-moved-nothing'
+  | 'no-refund-against-unknown-charge';
 
 export interface ConsistencyCheck {
   name: ConsistencyCheckName;
@@ -170,14 +171,31 @@ function noTurnOpenPastTimeout(audit: DayAudit, timeoutMinutes: number): Consist
  * بذاتها، ويفحصها تدقيق اليوم. الوثيقة تحمل `refundAnomaly`، وهذا الشرط يعدّها.
  */
 function noRefundThatMovedNothing(audit: DayAudit): ConsistencyCheck {
-  const ok = audit.refundAnomalies === 0;
+  const ok = audit.walletMissingAnomalies === 0;
   return {
     name: 'no-refund-that-moved-nothing',
     ok,
     detail: ok
       ? 'no turn recorded a refund against a missing wallet'
-      : `${audit.refundAnomalies} turn(s) asked for a refund with no wallet document`,
-    numbers: { refundAnomalies: audit.refundAnomalies },
+      : `${audit.walletMissingAnomalies} turn(s) asked for a refund with no wallet document`,
+    numbers: { walletMissingAnomalies: audit.walletMissingAnomalies },
+  };
+}
+
+/**
+ * دور مسجَّل بلا تفصيل خصم: «لا شيء خُصم» ادّعاء لا دليل عليه.
+ *
+ * قرار صاحب المنتج (2026-12-08 22:13): الغياب يُقرأ جهلاً لا صفراً، وله شرطه.
+ */
+function noRefundAgainstUnknownCharge(audit: DayAudit): ConsistencyCheck {
+  const ok = audit.chargeUnknownAnomalies === 0;
+  return {
+    name: 'no-refund-against-unknown-charge',
+    ok,
+    detail: ok
+      ? 'no turn settled a refund without a recorded charge breakdown'
+      : `${audit.chargeUnknownAnomalies} turn(s) had no recorded charge breakdown`,
+    numbers: { chargeUnknownAnomalies: audit.chargeUnknownAnomalies },
   };
 }
 
@@ -209,6 +227,7 @@ export function checkDayConsistency(
     oneOutcomePerTurn(docs),
     noTurnOpenPastTimeout(audit, timeoutMinutes),
     noRefundThatMovedNothing(audit),
+    noRefundAgainstUnknownCharge(audit),
   ];
   const failed = checks.filter((c) => !c.ok).map((c) => c.name);
   return {

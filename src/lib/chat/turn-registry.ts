@@ -46,7 +46,14 @@ export type AbortVerdict =
   | 'already_settled'
   | 'not_found'
   | 'foreign'
-  | 'error';
+  | 'error'
+  /**
+   * الدور مسجَّل بلا تفصيل خصم، فلا نعرف إن كان عليه خصم.
+   *
+   * «لا شيء خُصم» ادّعاء يحتاج دليلاً، والغياب ليس دليلاً. فلا يُردّ شيء ولا
+   * يُقال إن شيئاً لم يُخصم: يُعلن الجهل ويُكتب على الوثيقة ليقرأه فحص الاتساق.
+   */
+  | 'charge_unknown';
 
 async function db() {
   const { adminDb } = await import('@/src/lib/firebase-admin');
@@ -213,6 +220,8 @@ export async function claimAbort(requestId: string, userId: string): Promise<Abo
       if (data.status !== 'open') return { verdict: 'already_settled' };
       const delivered = typeof data.deliveredChars === 'number' ? data.deliveredChars : 0;
       if (delivered > ABORT_REFUND_MAX_DELIVERED_CHARS) return { verdict: 'too_late' };
+      // سجل قديم بلا تفصيل: لا يُطالب بردّ على رقم لم يُكتب، ولا يُغلق كـ«لا شيء».
+      if (!data.charged) return { verdict: 'charge_unknown' };
       tx.set(
         ref,
         {

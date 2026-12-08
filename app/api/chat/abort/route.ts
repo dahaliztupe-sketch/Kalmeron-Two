@@ -52,6 +52,26 @@ export async function POST(req: NextRequest) {
   const claim = await claimAbort(turnId, userId);
   const verdict = claim.verdict;
 
+  if (verdict === 'charge_unknown') {
+    // لا نُردّ على تفصيل لم يُسجَّل، ولا نقول «لا شيء خُصم»: نقول إننا لا نعرف.
+    // الخلل يُكتب على وثيقة الدور، فيراه فحص الاتساق بدل أن يبقى في سطر سجل.
+    log.error({ msg: 'credits_refund_charge_unknown', reason: 'client_abort', userId, turnId });
+    try {
+      await mirrorTurnCostOutcome(turnId, 'refunded', {
+        refundReason: 'client_abort',
+        refundAnomaly: 'charge_unknown',
+      });
+    } catch (e) {
+      log.warn({
+        msg: 'turn_cost_mirror_failed',
+        reason: 'client_abort',
+        turnId,
+        error: e instanceof Error ? e.message : 'unknown',
+      });
+    }
+    return NextResponse.json({ refunded: false, verdict });
+  }
+
   if (verdict !== 'refund') {
     // Nothing moves. `too_late` and `already_settled` are the normal answers for
     // a stop after the answer arrived or a second press of the same button.

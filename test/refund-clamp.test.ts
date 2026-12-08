@@ -75,6 +75,44 @@ describe('refundCredits', () => {
     expect(state.wallet.monthlyBalance).toBe(41);
   });
 
+  it('records what landed in the row, not what was requested', async () => {
+    // الرصيد عند السقف: الطلب رسالة شهرياً، والحركة صفر. الصفّ يقول صفراً
+    // ويحفظ الطلب في حقل مستقل، فلا يقرأ محاسب زيادة لم تدخل.
+    const { CreditManager } = await import('@/src/lib/billing/credit-manager');
+    const result = await new CreditManager('u1').refundCredits(
+      { daily: 0, monthly: 1, rollover: 0, unlimited: false } as never,
+      'test',
+    );
+    expect(result.outcome).toBe('moved');
+    expect(result.moved.amount).toBe(0);
+    expect(state.tx[0].amount).toBe(0);
+    expect(state.tx[0].monthlyRefunded).toBe(0);
+    expect(state.tx[0].requestedAmount).toBe(1);
+  });
+
+  it('records the moved credit when the wallet has room', async () => {
+    state.wallet = { ...baseWallet, monthlyBalance: 40, dailyBalance: 40 };
+    const { CreditManager } = await import('@/src/lib/billing/credit-manager');
+    const result = await new CreditManager('u1').refundCredits(
+      { daily: 0, monthly: 1, rollover: 0, unlimited: false } as never,
+      'test',
+    );
+    expect(result.moved.amount).toBe(1);
+    expect(state.tx[0].amount).toBe(1);
+    expect(state.tx[0].requestedAmount).toBe(1);
+  });
+
+  it('reports a missing wallet as its own outcome instead of a zero refund', async () => {
+    state.wallet = null;
+    const { CreditManager } = await import('@/src/lib/billing/credit-manager');
+    const result = await new CreditManager('u1').refundCredits(
+      { daily: 0, monthly: 1, rollover: 0, unlimited: false } as never,
+      'test',
+    );
+    expect(result.outcome).toBe('wallet_missing');
+    expect(state.tx.length).toBe(0);
+  });
+
   it('leaves rollover uncapped, because rollover is meant to accumulate', async () => {
     state.wallet = { ...baseWallet, rolledOverCredits: 500 };
     const { CreditManager } = await import('@/src/lib/billing/credit-manager');
