@@ -120,7 +120,9 @@ with its own log line and a fifth consistency condition.
   balance, so every "moved" claim rests on the transaction committing, not on reading the
   balance afterwards. The day audit is the closest thing to a second opinion, and it reads
   the ledger, not the wallet.
-- `lifetimeConsumed` still decreases by the requested amount even when the plan caps clamp
-  the refund, so a clamped refund leaves that counter lower than the wallet. It is a stored
-  figure, so changing it is a money-path decision rather than an observational one, and it
-  is unchanged.
+- `lifetimeConsumed` used to decrease by the requested amount even when the plan caps
+  clamped the refund, which left the counter lower than the wallet. The owner asked for it
+  to move by the delta the wallet actually gained; it now does, and the requested amount
+  stays in the transaction row as `requestedAmount`. The proof is a unit test with a
+  clamped wallet and a normal one, not a production read: no surface shows another user's
+  `lifetimeConsumed`.
