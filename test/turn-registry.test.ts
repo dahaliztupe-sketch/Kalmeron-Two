@@ -36,7 +36,15 @@ vi.mock('@/src/lib/logger', () => {
   return { logger: stub };
 });
 
-const { openTurn, noteDeliveredChars, claimAbort, releaseAbortClaim, ABORT_REFUND_MAX_DELIVERED_CHARS } =
+const {
+  openTurn,
+  noteDeliveredChars,
+  claimAbort,
+  releaseAbortClaim,
+  settleTurnRecord,
+  readTurnStatus,
+  ABORT_REFUND_MAX_DELIVERED_CHARS,
+} =
   await import('../src/lib/chat/turn-registry');
 
 const USER = 'user-1';
@@ -101,5 +109,35 @@ describe('a stop, decided from the turn record', () => {
     expect(state.doc?.status).toBe('refunded');
     await releaseAbortClaim(TURN);
     expect(state.doc?.status).toBe('open');
+  });
+});
+
+describe('a settled record is not overwritten by whoever arrives second', () => {
+  // Production 2026-12-08: the stop refunded at 2.9s, then the request it had
+  // left behind ran to `done` at 7.5s and settled the same turn `kept`. The
+  // wallet was right and the record was a lie.
+  it('keeps the refund when the request later settles the turn as kept', async () => {
+    await openTurn(TURN, USER);
+    const claim = await claimAbort(TURN, USER);
+    expect(claim.verdict).toBe('refund');
+
+    const after = await settleTurnRecord(TURN, 'kept');
+
+    expect(after).toBe('refunded');
+    expect(state.doc?.status).toBe('refunded');
+  });
+
+  it('settles an open turn, and the status reads back both before and after', async () => {
+    await openTurn(TURN, USER);
+    expect(await readTurnStatus(TURN)).toBe('open');
+
+    const after = await settleTurnRecord(TURN, 'kept');
+
+    expect(after).toBe('kept');
+    expect(await readTurnStatus(TURN)).toBe('kept');
+  });
+
+  it('reports no record rather than inventing a status', async () => {
+    expect(await readTurnStatus('no-such-turn')).toBeNull();
   });
 });

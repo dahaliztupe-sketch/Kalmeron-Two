@@ -106,20 +106,60 @@ export async function noteDeliveredChars(requestId: string, deliveredChars: numb
   }
 }
 
-/** The turn ended on its own: the charge stands, or it was already refunded. */
-export async function settleTurnRecord(requestId: string, status: Exclude<TurnStatus, 'open'>): Promise<void> {
+/**
+ * The turn ended: the charge stands, or it was already refunded.
+ *
+ * The first terminal state wins. A stop that refunded the turn owns the record
+ * from then on: the request itself keeps generating after the client leaves
+ * (measured 2026-12-08: `done` at 7,499ms while the stop landed at 2.9s), and a
+ * blind write here would stamp `kept` over a wallet that was given back. Returns
+ * the status the record holds afterwards, or null if the write failed.
+ */
+export async function settleTurnRecord(
+  requestId: string,
+  status: Exclude<TurnStatus, 'open'>,
+): Promise<TurnStatus | null> {
   try {
     const adminDb = await db();
-    await adminDb
-      .collection(CHAT_TURNS_COLLECTION)
-      .doc(requestId)
-      .set({ status, settledAt: new Date().toISOString() }, { merge: true });
+    const ref = adminDb.collection(CHAT_TURNS_COLLECTION).doc(requestId);
+    return await adminDb.runTransaction(async (tx): Promise<TurnStatus> => {
+      const snap = await tx.get(ref);
+      const current = snap.exists
+        ? ((snap.data() as Partial<TurnRecord> | undefined)?.status ?? null)
+        : null;
+      if (current && current !== 'open') return current;
+      tx.set(ref, { status, settledAt: new Date().toISOString() }, { merge: true });
+      return status;
+    });
   } catch (e) {
     logger.warn({
       msg: 'chat_turn_settle_failed',
       requestId,
       error: e instanceof Error ? e.message : 'unknown',
     });
+    return null;
+  }
+}
+
+/**
+ * What the record says right now, or null when there is no record or it could
+ * not be read. Used before a refund so the two paths that can give a credit back
+ * - the stop's own claim and the request's settlement - do not both do it.
+ */
+export async function readTurnStatus(requestId: string): Promise<TurnStatus | null> {
+  try {
+    const adminDb = await db();
+    const snap = await adminDb.collection(CHAT_TURNS_COLLECTION).doc(requestId).get();
+    if (!snap.exists) return null;
+    const status = (snap.data() as Partial<TurnRecord> | undefined)?.status;
+    return typeof status === 'string' ? (status as TurnStatus) : null;
+  } catch (e) {
+    logger.warn({
+      msg: 'chat_turn_read_failed',
+      requestId,
+      error: e instanceof Error ? e.message : 'unknown',
+    });
+    return null;
   }
 }
 

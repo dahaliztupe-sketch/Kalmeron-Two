@@ -47,7 +47,7 @@ describe('a stop finds the record it is stopping', () => {
   it('writes the record, the delivered count and the settlement under that one id', () => {
     expect(route).toContain('await openTurn(turnId, userId, charged ?? undefined);');
     expect(route).toContain("void settleTurnRecord(turnId, 'refunded');");
-    expect(route).toContain("void settleTurnRecord(turnId, 'kept');");
+    expect(route).toContain("const status = await settleTurnRecord(turnId, 'kept');");
     expect(route).toContain('void noteDeliveredChars(turnId, deliveredChars);');
   });
 
@@ -59,5 +59,23 @@ describe('a stop finds the record it is stopping', () => {
   it('sends the id in the body, not only in a header', () => {
     expect(page).toContain('requestId: turnId,');
     expect(page).toContain('"X-Request-ID": turnId,');
+  });
+});
+
+describe('the two paths that can give a credit back read the record first', () => {
+  const route = readFileSync('app/api/chat/route.ts', 'utf8');
+
+  // A turn can be settled from two places: the stop's own request, and the chat
+  // request that keeps generating after the client leaves. Without reading the
+  // record first, one can refund what the other already refunded, and the later
+  // one can stamp `kept` over a wallet that was given back.
+  it('skips a settlement refund when the stop already settled the turn', () => {
+    expect(route).toContain('const already = await readTurnStatus(turnId);');
+    expect(route).toContain("msg: 'turn_refund_skipped'");
+  });
+
+  it('records a refunded cost line when the request settles after a stop', () => {
+    expect(route).toContain("msg: 'turn_settled_after_abort'");
+    expect(route).toContain("{ outcome: 'refunded', refundReason: 'client_abort' }");
   });
 });

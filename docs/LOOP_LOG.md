@@ -77,6 +77,8 @@ supersedes one, it gets its own line and says so.
 
 | 2026-12-08 04:42 | #575 | `97f53a1d` | one turn id for the record and the stop: the id is read from the request body as well as the header and the body wins, all three writes use it, and a `turn_open` line records the id and where it came from, so an id mismatch shows up in the log instead of in a wallet | production, QA account, one turn stopped 3 seconds in: `turn_open` with `idSource: body`, `credits_refunded` reason `client_abort`, and `credits_read` back at 2864 after the charge took it to 2863. Locally 15 tests, typecheck and lint | `git revert 97f53a1d` |
 
+| 2026-12-08 06:00 | #577 | `b8b48093` | a read-only page at /admin/reconcile showing what the wallet reconcile would do, behind the platform-admin guard, fed by a twin function with no batch, no commit and no migrate path so a page refresh can never move a balance | production: the route refuses anonymous calls (401) and the page shows its refusal to a signed-in non-admin ("Platform admin role required"). Locally 7 tests including a source scan of the twin, typecheck and lint. Not proven: the numbers rendering for an admin, which needs his own account | `git revert b8b48093` |
+
 ## Adding a line
 
 - One line per pull request, appended at merge, in the order merged.
