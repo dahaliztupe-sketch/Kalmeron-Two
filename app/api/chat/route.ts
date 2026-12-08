@@ -431,6 +431,10 @@ export async function POST(req: NextRequest) {
   // Written once, on the first delta: the only moment the answer starts existing
   // for the reader, and the number the abort endpoint needs.
   let deliveryNoted = false;
+  // Set once the running total has crossed the refund limit and been written
+  // down. Without it the record kept the first delta's length forever (see the
+  // note at the write below).
+  let deliveryPastLimit = false;
   // العقد التي تعاملت مع الدور، بالترتيب — للتحقق من المسار الفعلي.
   const nodePath: string[] = [];
 
@@ -508,6 +512,14 @@ export async function POST(req: NextRequest) {
             deliveredChars += text.length;
             if (!deliveryNoted) {
               deliveryNoted = true;
+              void noteDeliveredChars(turnId, deliveredChars);
+            } else if (!deliveryPastLimit && deliveredChars > ABORT_REFUND_MAX_DELIVERED_CHARS) {
+              // A stop reads this number to decide the refund, so it has to say
+              // what was actually delivered. Noting only the first delta meant a
+              // turn whose answer had fully streamed still looked refundable:
+              // the record held the length of the first chunk, not the answer.
+              // One extra write per turn, when it crosses the limit.
+              deliveryPastLimit = true;
               void noteDeliveredChars(turnId, deliveredChars);
             }
           }

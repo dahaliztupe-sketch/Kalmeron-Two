@@ -79,3 +79,23 @@ describe('the two paths that can give a credit back read the record first', () =
     expect(route).toContain("{ outcome: 'refunded', refundReason: 'client_abort' }");
   });
 });
+
+describe('the record says what was actually delivered', () => {
+  const route = readFileSync('app/api/chat/route.ts', 'utf8');
+
+  // Only the first delta was ever written down, so a turn whose answer had
+  // streamed to the end still looked refundable: the record held the length of
+  // the first chunk. A stop then gave the credit back for an answer the user
+  // had read. The fix is one more write, at the moment the total crosses the
+  // limit the decision uses.
+  it('writes the running total once it passes the refund limit', () => {
+    expect(route).toContain('let deliveryPastLimit = false;');
+    expect(route).toContain('} else if (!deliveryPastLimit && deliveredChars > ABORT_REFUND_MAX_DELIVERED_CHARS) {');
+    expect(route).toContain('deliveryPastLimit = true;');
+  });
+
+  it('still writes the first delta, which is what a stop before any real answer reads', () => {
+    expect(route).toContain('if (!deliveryNoted) {');
+    expect(route).toContain('void noteDeliveredChars(turnId, deliveredChars);');
+  });
+});
