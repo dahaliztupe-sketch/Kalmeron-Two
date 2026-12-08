@@ -4,6 +4,16 @@ import type { AbortClaim } from '@/src/lib/chat/turn-registry';
 
 const noSleep = async () => {};
 
+function scriptedPending(steps: Partial<AbortClaim>[]) {
+  let i = 0;
+  const claim = async (): Promise<AbortClaim> => {
+    const step = steps[Math.min(i, steps.length - 1)];
+    i += 1;
+    return step as AbortClaim;
+  };
+  return { claim, calls: () => i };
+}
+
 function scripted(verdicts: AbortClaim['verdict'][]) {
   let i = 0;
   const calls: number[] = [];
@@ -54,5 +64,32 @@ describe('a stop waits for the record it is stopping', () => {
     } finally {
       Date.now = realNow;
     }
+  });
+});
+
+describe('a stop waits for a charge that is on its way', () => {
+  it('reads again while the charge is pending, then refunds what landed', async () => {
+    const { claim, calls } = scriptedPending([
+      { verdict: 'charge_unknown', pending: true },
+      { verdict: 'charge_unknown', pending: true },
+      { verdict: 'refund', charged: { daily: 0, monthly: 1, rollover: 0, unlimited: false } },
+    ]);
+    const r = await claimAbortWithWait('t1', 'u1', { claim, sleep: noSleep });
+    expect(r.verdict).toBe('refund');
+    expect(calls()).toBe(3);
+  });
+
+  it('stops waiting at the bound when the charge never lands', async () => {
+    const { claim, calls } = scriptedPending([{ verdict: 'charge_unknown', pending: true }]);
+    const r = await claimAbortWithWait('t1', 'u1', { claim, sleep: noSleep });
+    expect(r.verdict).toBe('charge_unknown');
+    expect(calls()).toBe(ABORT_WAIT_ATTEMPTS);
+  });
+
+  it('does not wait on an old record that can never gain a charge', async () => {
+    const { claim, calls } = scriptedPending([{ verdict: 'charge_unknown' }]);
+    const r = await claimAbortWithWait('t1', 'u1', { claim, sleep: noSleep });
+    expect(r.verdict).toBe('charge_unknown');
+    expect(calls()).toBe(1);
   });
 });

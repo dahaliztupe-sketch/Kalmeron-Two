@@ -15,7 +15,11 @@
  */
 import { claimAbort, type AbortClaim } from './turn-registry';
 
-/** Four reads, a quarter second apart: about 750ms of waiting, never more. */
+/**
+ * Four reads, a quarter second apart: about 750ms of waiting, never more.
+ * The same bound covers both waits: for the record to appear, and for its
+ * charge to be noted.
+ */
 export const ABORT_WAIT_ATTEMPTS = 4;
 export const ABORT_WAIT_DELAY_MS = 250;
 /** The ceiling for the whole loop, including the reads themselves. */
@@ -46,9 +50,13 @@ export async function claimAbortWithWait(
   const started = Date.now();
   let claim_ = await claim(requestId, userId);
   let used = 1;
-  // Only a missing record is worth waiting for: `foreign`, `too_late` and
-  // `already_settled` are answers, and re-reading them changes nothing.
-  while (claim_.verdict === 'not_found' && used < attempts) {
+  // Two states are worth waiting for: a record that is not written yet, and one
+  // whose charge has not been noted yet (`pending`). Everything else is an
+  // answer: `foreign`, `too_late` and `already_settled` do not change by waiting,
+  // and an old record with no charge breakdown never gains one.
+  const worthWaiting = (c: AbortClaim) =>
+    c.verdict === 'not_found' || (c.verdict === 'charge_unknown' && c.pending === true);
+  while (worthWaiting(claim_) && used < attempts) {
     if (Date.now() - started + delayMs > totalMs) break;
     await sleep(delayMs);
     claim_ = await claim(requestId, userId);
