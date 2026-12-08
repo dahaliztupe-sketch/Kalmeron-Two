@@ -195,6 +195,23 @@ function noRefundThatMovedNothing(audit: DayAudit): ConsistencyCheck {
 }
 
 /**
+ * An anomaly the probe rule cannot account for, said out loud.
+ *
+ * Probe marking started on 2026-12-08 and only applies to turns written after
+ * it. So an anomaly on a turn with no flag has two possible stories: a real
+ * user's turn, or a probe turn from before the rule existed. The check does not
+ * choose between them and does not excuse either: it names both possibilities
+ * so a later reader knows the red is real and knows what would explain it.
+ */
+function unmarkedAnomalyNote(audit: DayAudit): string {
+  const probes = audit.probeTurns ?? 0;
+  if (probes > 0) {
+    return ' None of them carry the probe flag, so they are either a real user or a probe turn written before probe marking existed; the check does not treat that as a pass.';
+  }
+  return ' No turn in this day carries the probe flag at all, which is what a day settled before probe marking looks like; that is a possibility, not an excuse, and the condition stays failed.';
+}
+
+/**
  * دور مسجَّل بلا تفصيل خصم: «لا شيء خُصم» ادّعاء لا دليل عليه.
  *
  * قرار صاحب المنتج (2026-12-08 22:13): الغياب يُقرأ جهلاً لا صفراً، وله شرطه.
@@ -206,8 +223,11 @@ function noRefundAgainstUnknownCharge(audit: DayAudit): ConsistencyCheck {
     ok,
     detail: ok
       ? 'no turn settled a refund without a recorded charge breakdown'
-      : `${audit.chargeUnknownAnomalies} turn(s) had no recorded charge breakdown`,
-    numbers: { chargeUnknownAnomalies: audit.chargeUnknownAnomalies },
+      : `${audit.chargeUnknownAnomalies} turn(s) had no recorded charge breakdown.${unmarkedAnomalyNote(audit)}`,
+    numbers: {
+      chargeUnknownAnomalies: audit.chargeUnknownAnomalies,
+      probeTurns: audit.probeTurns ?? 0,
+    },
   };
 }
 

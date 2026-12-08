@@ -52,3 +52,20 @@ describe('probe turns are set aside, visibly', () => {
     expect(result.setAside).toBeUndefined();
   });
 });
+
+describe('an anomaly the probe rule cannot account for is explained, not excused', () => {
+  it('names the predating possibility and still fails', () => {
+    const { result } = run([{ ...probeDoc, id: 'real-2', probe: undefined }, probeDoc, userDoc('u4')]);
+    const check = result.checks.find((c) => c.name === 'no-refund-against-unknown-charge')!;
+    expect(check.ok).toBe(false);
+    expect(check.detail).toContain('before probe marking existed');
+    expect(check.detail).toContain('does not treat that as a pass');
+  });
+
+  it('says a day with no flags at all looks like a pre-marking day', () => {
+    const { result } = run([{ ...probeDoc, id: 'real-3', probe: undefined }, userDoc('u5')]);
+    const check = result.checks.find((c) => c.name === 'no-refund-against-unknown-charge')!;
+    expect(check.detail).toContain('before probe marking looks like');
+    expect(result.trustworthy).toBe(false);
+  });
+});
