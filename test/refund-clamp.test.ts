@@ -102,6 +102,28 @@ describe('refundCredits', () => {
     expect(state.tx[0].requestedAmount).toBe(1);
   });
 
+  it('moves lifetimeConsumed by what landed, not by what was requested', async () => {
+    // الرصيد عند السقف: الردّ صفر، فالرقم المشتقّ لا ينقص. قبل هذا كان ينقص
+    // بمقدار الطلب فيصير أقل من الرصيد الفعلي.
+    state.wallet = { ...baseWallet, monthlyBalance: 100, lifetimeConsumed: 1 };
+    const { CreditManager } = await import('@/src/lib/billing/credit-manager');
+    const clamped = await new CreditManager('u1').refundCredits(
+      { daily: 0, monthly: 1, rollover: 0, unlimited: false } as never,
+      'test',
+    );
+    expect(clamped.moved.amount).toBe(0);
+    expect(state.wallet.lifetimeConsumed).toBe(1);
+
+    // وفي الحالة العادية ينقص بمقدار الوحدة التي دخلت.
+    state.wallet = { ...baseWallet, monthlyBalance: 40, lifetimeConsumed: 5 };
+    const moved = await new CreditManager('u1').refundCredits(
+      { daily: 0, monthly: 1, rollover: 0, unlimited: false } as never,
+      'test',
+    );
+    expect(moved.moved.amount).toBe(1);
+    expect(state.wallet.lifetimeConsumed).toBe(4);
+  });
+
   it('reports a missing wallet as its own outcome instead of a zero refund', async () => {
     state.wallet = null;
     const { CreditManager } = await import('@/src/lib/billing/credit-manager');

@@ -180,7 +180,12 @@ export class CreditManager {
         rolledOverCredits: (wallet.rolledOverCredits || 0) + charged.rollover,
         // The credits were not really consumed, so the lifetime figure stays
         // honest too rather than counting a refunded attempt as usage.
-        lifetimeConsumed: Math.max(0, (wallet.lifetimeConsumed || 0) - amount),
+        //
+        // الرقم المشتقّ يتحرك بمقدار ما دخل المحفظة فعلاً (`movedAmount`)، لا
+        // بمقدار الطلب: حين يقصّ سقف الخطة الردّ، كان هذا ينقص بمقدار لم يُردّ
+        // فيصير أقل من الرصيد. الطلب محفوظ في صفّ المعاملة (`requestedAmount`)،
+        // فلا يُفقد أثر.
+        lifetimeConsumed: Math.max(0, (wallet.lifetimeConsumed || 0) - movedAmount),
         lastUpdated: Timestamp.now(),
       });
 
