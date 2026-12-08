@@ -17,6 +17,7 @@ import { adminAuth } from '@/src/lib/firebase-admin';
 import { CreditManager } from '@/src/lib/billing/credit-manager';
 import { createRequestLogger } from '@/src/lib/logger';
 import { claimAbort, releaseAbortClaim } from '@/src/lib/chat/turn-registry';
+import { refundLogFields } from '@/src/lib/chat/refund-log';
 import { mirrorTurnCostOutcome } from '@/src/lib/llm/turn-cost';
 import { rateLimitAgent, rateLimitResponse } from '@/src/lib/security/rate-limit';
 
@@ -63,7 +64,16 @@ export async function POST(req: NextRequest) {
     // يفتح ردّاً على محفظة. `refundCredits` يتجاهل صفراً، فالاتجاه الآمن هو هذا.
     const charged = claim.charged ?? { daily: 0, monthly: 0, rollover: 0, unlimited: false };
     await new CreditManager(userId).refundCredits(charged, 'client_abort');
-    log.info({ msg: 'credits_refunded', reason: 'client_abort', userId, amount: 1, turnId });
+    // السطر يقول ما طُلب من المحفظة فعلاً: التفصيل المسجَّل على الدور، لا «1»
+    // ثابتة. دور بلا خصم مسجَّل (زائر) أو خطة `unlimited` لا يخرج لها سطر
+    // `credits_refunded`، بل `credits_refund_skipped` بسببه، فلا يُقرأ السجل
+    // على أن ردّاً وقع لم يقع.
+    const refund = refundLogFields(charged);
+    if (refund.nothingToRefund) {
+      log.info({ msg: 'credits_refund_skipped', reason: 'client_abort', userId, turnId, ...refund });
+    } else {
+      log.info({ msg: 'credits_refunded', reason: 'client_abort', userId, turnId, ...refund });
+    }
     // سجل التكلفة يُسوّى هنا أيضاً: هذا الطلب هو آخر من يعرف أن الدور انتهى،
     // والاستدعاء الذي فتحه ميت. بلا هذا السطر يبقى الناتج `open` في `turn_costs`
     // فيُعدّ في تدقيق اليوم دوراً مهجوراً إلى الأبد (ظاهرة 2026-12-08).
