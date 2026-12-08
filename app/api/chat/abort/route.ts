@@ -17,6 +17,7 @@ import { adminAuth } from '@/src/lib/firebase-admin';
 import { CreditManager } from '@/src/lib/billing/credit-manager';
 import { createRequestLogger } from '@/src/lib/logger';
 import { claimAbort, releaseAbortClaim } from '@/src/lib/chat/turn-registry';
+import { mirrorTurnCostOutcome } from '@/src/lib/llm/turn-cost';
 import { rateLimitAgent, rateLimitResponse } from '@/src/lib/security/rate-limit';
 
 export const runtime = 'nodejs';
@@ -61,6 +62,19 @@ export async function POST(req: NextRequest) {
     const charged = claim.charged ?? { daily: 0, monthly: 1, rollover: 0, unlimited: false };
     await new CreditManager(userId).refundCredits(charged, 'client_abort');
     log.info({ msg: 'credits_refunded', reason: 'client_abort', userId, amount: 1, turnId });
+    // سجل التكلفة يُسوّى هنا أيضاً: هذا الطلب هو آخر من يعرف أن الدور انتهى،
+    // والاستدعاء الذي فتحه ميت. بلا هذا السطر يبقى الناتج `open` في `turn_costs`
+    // فيُعدّ في تدقيق اليوم دوراً مهجوراً إلى الأبد (ظاهرة 2026-12-08).
+    try {
+      await mirrorTurnCostOutcome(turnId, 'refunded', { refundReason: 'client_abort' });
+    } catch (e) {
+      log.warn({
+        msg: 'turn_cost_mirror_failed',
+        reason: 'client_abort',
+        turnId,
+        error: e instanceof Error ? e.message : 'unknown',
+      });
+    }
     return NextResponse.json({ refunded: true, verdict });
   } catch (e) {
     // The claim said "refunded" and the wallet did not move. Put the record back
