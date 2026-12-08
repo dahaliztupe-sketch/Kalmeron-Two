@@ -136,6 +136,33 @@ export async function POST(req: NextRequest) {
   startTurnCost({ turnId, userId: auth.uid, planId: plan?.planId, mode: 'stream' });
   await snapshotTurnCost(turnId);
 
+  // الدفق المقطوع: العميل أغلق الاتصال قبل أن يصل `onFinish`، فلا يبلّغ المزوّد
+  // عن رموز، وتبقى الوثيقة مفتوحة بتكلفة صفر. الخصم يبقى (حكم هذا المسار
+  // المعلن)، لكن السجل يجب أن يفرّق دوراً لم يكتمل عن دور مكتمل كلّف صفراً.
+  // نسجّل ما تجمّع فعلاً في اللحظة نفسها، ولا نخمّن ما لم يُقَس.
+  if (req.signal) {
+    req.signal.addEventListener(
+      'abort',
+      () => {
+        const snapshot = peekTurnCost(turnId);
+        if (!snapshot || snapshot.outcome !== 'open') return;
+        logger.warn({
+          msg: 'stream_abandoned',
+          turnId,
+          userId: auth.uid,
+          charged: charge.charged ?? null,
+          lines: snapshot.lines,
+          inputTokens: snapshot.inputTokens,
+          outputTokens: snapshot.outputTokens,
+          costUsd: snapshot.costUsd,
+          costKnown: snapshot.lines > 0,
+        });
+        void settleTurnCost(turnId, { outcome: 'abandoned' });
+      },
+      { once: true },
+    );
+  }
+
   let result;
   try {
     result = streamText({

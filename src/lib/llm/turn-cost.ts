@@ -20,7 +20,13 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { logger } from '@/src/lib/logger';
 
-export type TurnOutcome = 'open' | 'kept' | 'refunded';
+/**
+ * 'abandoned' = انتهى الطلب قبل أن يصل `onFinish`: العميل قطع الدفق. الخصم
+ * يبقى (نفس حكم المسار)، لكن الوثيقة تقول إن التكلفة غير معروفة، لأن المزوّد
+ * لا يبلّغ عن رموز دفق لم يكتمل. بلا هذه القيمة كان الدفق المقطوع والمكتمل
+ * يبدوان شيئاً واحداً في السجل.
+ */
+export type TurnOutcome = 'open' | 'kept' | 'refunded' | 'abandoned';
 
 export interface TurnCostLine {
   agent: string;
