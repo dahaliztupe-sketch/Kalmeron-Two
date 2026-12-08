@@ -78,7 +78,9 @@ export async function POST(req: NextRequest) {
 
   const purpose = (params.get('purpose') || 'unspecified').slice(0, 120);
   const mintId = randomUUID();
-  const token = await adminAuth.createCustomToken(uid);
+  // العلامة في الرمز نفسه: أي دور يُفتح بهذا الرمز يُعرف أنه دور فحص، فيستثنيه
+  // فحص الاتساق ويقول ذلك في نتيجته.
+  const token = await adminAuth.createCustomToken(uid, { probe: true });
   logger.info({ msg: 'qa_token_minted', mintId, uid, purpose, used: false });
   return NextResponse.json(
     { token, mintId, uid, purpose },

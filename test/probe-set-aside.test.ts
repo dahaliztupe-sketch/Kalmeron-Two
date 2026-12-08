@@ -77,7 +77,8 @@ describe('the flag reaches the document the check reads', () => {
   const cost = fs.readFileSync(path.join(process.cwd(), 'src/lib/llm/turn-cost.ts'), 'utf8');
 
   it('is passed when the cost record opens, not only on the turn record', () => {
-    expect(route).toContain("probe: qaUid !== '' && userId === qaUid,");
+    expect(route).toContain('const isProbe = tokenProbe || (qaUid !== \'\' && userId === qaUid);');
+    expect(route).toContain('probe: isProbe,');
     const start = route.indexOf('startTurnCost({');
     const block = route.slice(start, start + 400);
     expect(block).toContain('probe:');
