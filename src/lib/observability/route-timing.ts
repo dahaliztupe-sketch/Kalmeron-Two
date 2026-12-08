@@ -75,6 +75,25 @@ export function recordRouteTiming(route: string, ms: number, status: number): vo
   }
 }
 
+/**
+ * Wrap a route handler so it times itself. Same rules as `recordRouteTiming`:
+ * the row is written after the response and nothing here can fail the request.
+ */
+export function timedRoute<T extends (req: never) => Promise<Response>>(route: string, handler: T): T {
+  const wrapped = async (req: never): Promise<Response> => {
+    const startedMs = Date.now();
+    let status = 500;
+    try {
+      const res = await handler(req);
+      status = res.status;
+      return res;
+    } finally {
+      recordRouteTiming(route, Date.now() - startedMs, status);
+    }
+  };
+  return wrapped as T;
+}
+
 /** Nearest-rank percentile on an ascending array. */
 export function percentile(sorted: number[], p: number): number {
   if (sorted.length === 0) return 0;

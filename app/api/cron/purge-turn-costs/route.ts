@@ -12,10 +12,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { purgeTurnCosts } from '@/src/lib/llm/turn-cost-retention';
 import { logger } from '@/src/lib/logger';
+import { timedRoute } from '@/src/lib/observability/route-timing';
 
 export const runtime = 'nodejs';
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
   if (!cronSecret) {
     logger.warn({ msg: 'cron_purge_turn_costs_no_secret' });
@@ -29,3 +30,5 @@ export async function GET(req: NextRequest) {
   const result = await purgeTurnCosts();
   return NextResponse.json({ ok: !result.cause, result });
 }
+
+export const GET = timedRoute('/api/cron/purge-turn-costs', handleGET);

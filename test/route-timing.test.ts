@@ -75,3 +75,18 @@ describe('route timing rows', () => {
     }
   });
 });
+
+describe('cron routes are timed', () => {
+  it('wraps every cron route with the same helper', async () => {
+    const { readdirSync, existsSync } = await import('fs');
+    const dir = 'app/api/cron';
+    const routes = readdirSync(dir, { withFileTypes: true })
+      .filter((e) => e.isDirectory() && existsSync(`${dir}/${e.name}/route.ts`))
+      .map((e) => e.name);
+    expect(routes.length).toBeGreaterThan(10);
+    for (const name of routes) {
+      const src = readFileSync(join(process.cwd(), dir, name, 'route.ts'), 'utf8');
+      expect(src, name).toContain(`timedRoute('/api/cron/${name}'`);
+    }
+  });
+});

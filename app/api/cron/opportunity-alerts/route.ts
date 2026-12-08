@@ -12,6 +12,7 @@ import { adminDb } from '@/src/lib/firebase-admin';
 import { sendEmail, isEmailEnabled } from '@/src/lib/notifications/email';
 import { getPersonalizedOpportunities } from '@/src/agents/opportunity-radar/agent';
 import { logger } from '@/src/lib/logger';
+import { timedRoute } from '@/src/lib/observability/route-timing';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -70,7 +71,7 @@ function formatOpportunitiesEmail(
   return { text, html };
 }
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   if (!process.env.CRON_SECRET) {
     return NextResponse.json({ error: 'cron_disabled_no_secret' }, { status: 503 });
   }
@@ -148,3 +149,5 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: false, error: String(err) }, { status: 500 });
   }
 }
+
+export const GET = timedRoute('/api/cron/opportunity-alerts', handleGET);

@@ -16,10 +16,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { readDayConsistency } from '@/src/lib/llm/ledger-consistency';
 import { dayWindowUtc, todayUtc } from '@/src/lib/llm/turn-cost-audit';
 import { logger } from '@/src/lib/logger';
+import { timedRoute } from '@/src/lib/observability/route-timing';
 
 export const runtime = 'nodejs';
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
   if (!cronSecret) {
     logger.warn({ msg: 'cron_ledger_consistency_no_secret' });
@@ -48,3 +49,5 @@ export async function GET(req: NextRequest) {
   });
   return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } });
 }
+
+export const GET = timedRoute('/api/cron/ledger-consistency', handleGET);

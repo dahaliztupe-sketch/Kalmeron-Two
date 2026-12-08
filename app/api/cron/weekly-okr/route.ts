@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/src/lib/firebase-admin';
 import { generateWeeklyGoals } from '@/src/ai/agents/okr/agent';
 import { toErrorMessage } from '@/src/lib/errors/to-message';
+import { timedRoute } from '@/src/lib/observability/route-timing';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -18,7 +19,7 @@ function authorized(req: NextRequest, secret: string): boolean {
   return false;
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret) {
     return NextResponse.json({ error: 'cron_disabled_no_secret' }, { status: 503 });
@@ -52,4 +53,8 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ usersProcessed: results.length, results });
 }
 
-export async function GET(req: NextRequest) { return POST(req); }
+async function handleGET(req: NextRequest) { return POST(req); }
+
+export const GET = timedRoute('/api/cron/weekly-okr', handleGET);
+
+export const POST = timedRoute('/api/cron/weekly-okr', handlePOST);

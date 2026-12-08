@@ -19,6 +19,7 @@ import { generateDailyBrief, formatBriefForChannel } from '@/src/lib/daily-brief
 import { shouldSendNow, localDateKey } from '@/src/lib/daily-brief/schedule';
 import { channelReadiness, sendMessage } from '@/src/lib/integrations/omnichannel';
 import { logger } from '@/src/lib/logger';
+import { timedRoute } from '@/src/lib/observability/route-timing';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -49,7 +50,7 @@ interface BriefPrefs {
   timezone?: string;
 }
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   const auth = verifyCronSecret(req);
   if (auth === 'disabled') {
     return NextResponse.json({ error: 'cron_disabled', hint: 'CRON_SECRET is not set' }, { status: 503 });
@@ -163,3 +164,5 @@ export async function GET(req: NextRequest) {
     nextCursor,
   });
 }
+
+export const GET = timedRoute('/api/cron/daily-brief', handleGET);

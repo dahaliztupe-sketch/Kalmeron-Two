@@ -19,6 +19,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { reconcileStaleWallets } from '@/src/lib/billing/reconcile-wallets';
 import { logger } from '@/src/lib/logger';
+import { timedRoute } from '@/src/lib/observability/route-timing';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -27,7 +28,7 @@ function unauthorized() {
   return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
   if (!cronSecret) {
     logger.warn({ msg: 'cron_wallet_migrate_no_secret' });
@@ -66,6 +67,10 @@ export async function POST(req: NextRequest) {
 }
 
 /** أي طريقة غير POST لا تفعل شيئاً: هذا مسار كتابة. */
-export async function GET() {
+async function handleGET() {
   return NextResponse.json({ error: 'POST only' }, { status: 405 });
 }
+
+export const GET = timedRoute('/api/cron/wallet-migrate', handleGET);
+
+export const POST = timedRoute('/api/cron/wallet-migrate', handlePOST);
