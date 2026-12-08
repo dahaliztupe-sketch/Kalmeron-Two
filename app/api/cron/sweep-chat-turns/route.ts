@@ -9,7 +9,7 @@
  * الدالة نفسها، وهذا المسار للنداء اليدوي وللإثبات.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { sweepStaleChatTurns } from '@/src/lib/chat/turn-sweeper';
+import { sweepStaleChatTurns, reconcileClosedTurns } from '@/src/lib/chat/turn-sweeper';
 import { logger } from '@/src/lib/logger';
 
 export const runtime = 'nodejs';
@@ -29,7 +29,15 @@ export async function POST(req: NextRequest) {
   try {
     const result = await sweepStaleChatTurns();
     logger.info({ msg: 'chat_turn_sweep', ...result });
-    return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } });
+    let reconciled: unknown = null;
+    try {
+      reconciled = await reconcileClosedTurns();
+      logger.info({ msg: 'chat_turn_reconcile', ...(reconciled as object) });
+    } catch (e) {
+      reconciled = { error: e instanceof Error ? e.message : 'unknown' };
+      logger.warn({ msg: 'chat_turn_reconcile_failed', ...(reconciled as object) });
+    }
+    return NextResponse.json({ ...result, reconciled }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (e) {
     const message = e instanceof Error ? e.message : 'unknown';
     logger.error({ msg: 'chat_turn_sweep_failed', error: message });

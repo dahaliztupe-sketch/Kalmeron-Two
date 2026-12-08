@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
-import { sweepBranch, STALE_TURN_TIMEOUT_MINUTES } from '@/src/lib/chat/turn-sweeper';
+import { sweepBranch, STALE_TURN_TIMEOUT_MINUTES, needsLedgerReconcile } from '@/src/lib/chat/turn-sweeper';
 
 /**
  * المغسلة تُغلق أدواراً بقي `open`، وقاعدتها هي قاعدة زر الإيقاف لا قاعدة
@@ -42,5 +42,48 @@ describe('turn-sweeper source', () => {
     expect(source).toMatch(/msg: 'chat_turn_swept'/);
     expect(source).toMatch(/deliveredChars/);
     expect(source).toMatch(/ageMs/);
+  });
+
+  it('settles the ledger through the one shared mirror', () => {
+    expect(source).toContain('mirrorTurnCostOutcome');
+    // القراءة مسموحة (التسوية تقرأ السجل)، والكتابة المباشرة لا: المرآة واحدة.
+    expect(source).not.toMatch(/collection\('turn_costs'\)\s*\.doc\([^)]*\)\s*\.set\(/);
+  });
+});
+
+/**
+ * الفجوة التي أثبتها الإنتاج 2026-12-08: زر الإيقاف يُغلق `chat_turns` من طلب
+ * منفصل ولا يمسّ `turn_costs`، فيبقى الناتج `open` ويُعدّ الدور في تدقيق اليوم
+ * مهجوراً إلى الأبد. هذه الاختبارات تثبت شرط التسوية وحده: مغلق ومخالف فقط.
+ */
+describe('needsLedgerReconcile', () => {
+  it('reconciles a closed turn whose ledger is still open', () => {
+    expect(needsLedgerReconcile('refunded', 'open')).toBe(true);
+    expect(needsLedgerReconcile('kept', 'open')).toBe(true);
+    expect(needsLedgerReconcile('kept', undefined)).toBe(true);
+  });
+
+  it('leaves a ledger that already agrees alone', () => {
+    expect(needsLedgerReconcile('refunded', 'refunded')).toBe(false);
+    expect(needsLedgerReconcile('kept', 'kept')).toBe(false);
+  });
+
+  it('never touches a turn that is not closed', () => {
+    expect(needsLedgerReconcile('open', 'open')).toBe(false);
+    expect(needsLedgerReconcile('open', undefined)).toBe(false);
+  });
+});
+
+describe('abort route', () => {
+  const route = fs.readFileSync('app/api/chat/abort/route.ts', 'utf8');
+
+  it('settles the cost ledger after the wallet refund', () => {
+    expect(route).toContain('mirrorTurnCostOutcome');
+    expect(route).toMatch(/mirrorTurnCostOutcome\(turnId, 'refunded'/);
+  });
+
+  it('does not let a failed mirror undo the refund', () => {
+    // المرآة في try/catch منفصل بعد الردّ: فشلها يُسجَّل ولا يقلب الحكم.
+    expect(route).toMatch(/turn_cost_mirror_failed/);
   });
 });

@@ -312,6 +312,36 @@ export async function settleTurnCost(
   await flush(acc, false);
 }
 
+/**
+ * يثبّت ناتج دور في `turn_costs` حين تُعرف التسوية من خارج العملية التي فتحته:
+ * زر الإيقاف يردّ المحفظة من طلب آخر، والمغسلة تُغلق دوراً مهجوراً بعد مهلة.
+ *
+ * لولا هذه الدالة يبقى الناتج `open` إلى الأبد في السجل، فيُحسب الدور في تدقيق
+ * اليوم دوراً مفتوحاً ومهجوراً مع أن حالته في `chat_turns` محسومة، وتكلفته
+ * تُنسب إلى صفّ `open` بدل صفّه الصحيح. أثبت الإنتاج ذلك في 2026-12-08.
+ *
+ * لا تمسّ `costUsd`: الإغلاق لا يزيد خصماً ولا ينقصه. وتاريخ التسوية القائم
+ * يُحفظ كما هو إن وُجد، فلا ينتقل الدور من يوم إلى آخر.
+ */
+export async function mirrorTurnCostOutcome(
+  turnId: string,
+  outcome: TurnOutcome,
+  opts: { refundReason?: string; nowMs?: number; swept?: boolean } = {},
+): Promise<void> {
+  if (!turnId || outcome === 'open') return;
+  const { adminDb } = await import('@/src/lib/firebase-admin');
+  const ref = adminDb.collection('turn_costs').doc(turnId);
+  const snap = await ref.get();
+  const existing = snap.exists ? (snap.data() as { settledAt?: unknown }) : undefined;
+  const patch: Record<string, unknown> = { outcome };
+  if (opts.refundReason) patch.refundReason = opts.refundReason;
+  if (opts.swept) patch.swept = true;
+  if (typeof existing?.settledAt !== 'string') {
+    patch.settledAt = new Date(opts.nowMs ?? Date.now()).toISOString();
+  }
+  await ref.set(patch, { merge: true });
+}
+
 /** للاختبارات: يقرأ الوثيقة كما ستُكتب، بلا كتابة. */
 export function peekTurnCost(turnId: string): TurnCostDoc | null {
   const acc = ACTIVE.get(turnId);

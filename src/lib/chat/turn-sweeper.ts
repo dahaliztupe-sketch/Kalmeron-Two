@@ -19,7 +19,9 @@ import {
   ABORT_REFUND_MAX_DELIVERED_CHARS,
   CHAT_TURNS_COLLECTION,
   type TurnRecord,
+  type TurnStatus,
 } from '@/src/lib/chat/turn-registry';
+import { mirrorTurnCostOutcome } from '@/src/lib/llm/turn-cost';
 import type { ChargedBreakdown } from '@/src/lib/billing/credit-manager';
 
 /**
@@ -157,13 +159,7 @@ export async function sweepStaleChatTurns(opts: SweepOptions = {}): Promise<Swee
     // مرآة على سجل التكلفة، فالتدقيق اليومي يقرأ `turn_costs` لا `chat_turns`.
     // لا يُمسّ `costUsd`: الإغلاق لا يزيد خصماً.
     try {
-      await adminDb
-        .collection('turn_costs')
-        .doc(doc.id)
-        .set(
-          { outcome: branch, settledAt: new Date(nowMs).toISOString(), swept: true },
-          { merge: true },
-        );
+      await mirrorTurnCostOutcome(doc.id, branch, { nowMs, swept: true });
     } catch (e) {
       logger.warn({
         msg: 'chat_turn_sweep_mirror_failed',
@@ -182,6 +178,79 @@ export async function sweepStaleChatTurns(opts: SweepOptions = {}): Promise<Swee
       ageMs,
       timeoutMinutes: STALE_TURN_TIMEOUT_MINUTES,
     });
+  }
+
+  return result;
+}
+
+/**
+ * تسوية السجل لمن أُغلق خارج الاستدعاء الذي فتحه.
+ *
+ * زر الإيقاف يُغلق `chat_turns` ويردّ المحفظة من طلب منفصل، فلا يعود إلى
+ * الاستدعاء الميت ليسوّي `turn_costs`. فبقي السجل `open` إلى الأبد: تدقيق اليوم
+ * يعدّه دوراً مهجوراً، وينسب تكلفته إلى صفّ `open` لا إلى صفّه. هذا ما ظهر في
+ * الإنتاج 2026-12-08 بعد إثبات القطع.
+ *
+ * الاستعلامان بحقل واحد (`status`) كما في المغسلة، فلا يحتاجان فهرساً مركّباً.
+ * والكتابة تُتمّ على الوثائق القائمة فقط: وثيقة سجل غير موجودة لا تُنشأ هنا،
+ * وإلا صار للتدقيق دور بلا تكلفة ولا سطور.
+ */
+export function needsLedgerReconcile(
+  chatTurnStatus: TurnStatus,
+  ledgerOutcome: unknown,
+): boolean {
+  if (chatTurnStatus !== 'refunded' && chatTurnStatus !== 'kept') return false;
+  return ledgerOutcome !== chatTurnStatus;
+}
+
+export interface ReconcileResult {
+  checked: number;
+  reconciled: number;
+  failed: number;
+  truncated: boolean;
+}
+
+export async function reconcileClosedTurns(
+  opts: { limit?: number; nowMs?: number } = {},
+): Promise<ReconcileResult> {
+  const limit = opts.limit ?? 200;
+  const nowMs = opts.nowMs ?? Date.now();
+  const result: ReconcileResult = { checked: 0, reconciled: 0, failed: 0, truncated: false };
+
+  for (const status of ['refunded', 'kept'] as const) {
+    const snap = await adminDb
+      .collection(CHAT_TURNS_COLLECTION)
+      .where('status', '==', status)
+      .limit(limit)
+      .get();
+    if (snap.size >= limit) result.truncated = true;
+    if (snap.size === 0) continue;
+    result.checked += snap.size;
+
+    const refs = snap.docs.map((d) => adminDb.collection('turn_costs').doc(d.id));
+    const ledgers = await adminDb.getAll(...refs);
+    for (let i = 0; i < snap.docs.length; i += 1) {
+      const ledger = ledgers[i];
+      // لا سجل تكلفة لهذا الدور: لا شيء يُسوّى، ولا نُنشئ واحداً.
+      if (!ledger || !ledger.exists) continue;
+      const current = ledger.get('outcome');
+      if (!needsLedgerReconcile(status, current)) continue;
+      try {
+        await mirrorTurnCostOutcome(snap.docs[i].id, status, {
+          nowMs,
+          refundReason: status === 'refunded' ? 'client_abort' : undefined,
+        });
+        result.reconciled += 1;
+      } catch (e) {
+        result.failed += 1;
+        logger.warn({
+          msg: 'chat_turn_reconcile_failed',
+          requestId: snap.docs[i].id,
+          status,
+          error: e instanceof Error ? e.message : 'unknown',
+        });
+      }
+    }
   }
 
   return result;
