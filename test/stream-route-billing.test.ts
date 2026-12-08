@@ -16,6 +16,8 @@ const state = {
   streamCalls: 0,
   onFinish: null as null | ((event: unknown) => Promise<void>),
   written: [] as TurnCostDoc[],
+  warns: [] as Record<string, unknown>[],
+  abort: null as AbortController | null,
 };
 
 vi.mock('@/src/lib/firebase-admin', () => {
@@ -45,7 +47,14 @@ vi.mock('@/src/lib/firebase-admin', () => {
 });
 
 vi.mock('@/src/lib/logger', () => {
-  const stub: Record<string, unknown> = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
+  const stub: Record<string, unknown> = {
+    info: () => {},
+    warn: (arg: unknown) => {
+      state.warns.push(arg as Record<string, unknown>);
+    },
+    error: () => {},
+    debug: () => {},
+  };
   stub.child = () => stub;
   return { logger: stub };
 });
@@ -87,6 +96,7 @@ function walletWith(monthlyBalance: number) {
 function request() {
   return {
     headers: new Headers({ Authorization: 'Bearer test-token' }),
+    signal: state.abort?.signal,
     json: async () => ({ messages: [{ role: 'user', parts: [{ type: 'text', text: 'مرحبا' }] }] }),
   } as never;
 }
@@ -102,6 +112,8 @@ describe('/api/chat/stream billing', () => {
     state.streamCalls = 0;
     state.onFinish = null;
     state.written = [];
+    state.warns = [];
+    state.abort = new AbortController();
     setTurnCostWriter(async (doc) => {
       state.written.push(doc);
     });
@@ -146,5 +158,42 @@ describe('/api/chat/stream billing', () => {
     const first = state.written[0];
     expect(first.outcome).toBe('open');
     expect(first.costUsd).toBe(0);
+  });
+
+  it('an abandoned stream is logged and settled as abandoned, and the charge stays', async () => {
+    state.wallet = walletWith(3);
+    const res = await post();
+    expect(res.status).toBe(200);
+    expect(state.wallet?.monthlyBalance).toBe(2);
+
+    // العميل يقطع الاتصال: onFinish لا يصل أبداً، ولا يبلّغ المزوّد عن رموز.
+    state.abort?.abort();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const settled = state.written[state.written.length - 1];
+    expect(settled.outcome).toBe('abandoned');
+    expect(settled.costUsd).toBe(0);
+    expect(settled.lines).toBe(0);
+
+    const line = state.warns.find((w) => w.msg === 'stream_abandoned');
+    expect(line).toBeTruthy();
+    expect(line?.costKnown).toBe(false);
+    expect(line?.outputTokens).toBe(0);
+    expect(state.wallet?.monthlyBalance).toBe(2);
+  });
+
+  it('does not call a finished stream abandoned when the socket closes after onFinish', async () => {
+    state.wallet = walletWith(3);
+    await post();
+    await state.onFinish?.({
+      usage: { inputTokens: 100, outputTokens: 10, totalTokens: 110 },
+      response: { modelId: 'gemini-3.5-flash-lite' },
+    });
+    state.abort?.abort();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(state.warns.some((w) => w.msg === 'stream_abandoned')).toBe(false);
+    const settled = state.written[state.written.length - 1];
+    expect(settled.outcome).toBe('kept');
   });
 });
