@@ -19,6 +19,7 @@ import {
   fmtMonths,
 } from "@/src/lib/runway/calc";
 import type { RunwayInputs } from "@/src/lib/runway/types";
+import { timedRoute } from '@/src/lib/observability/route-timing';
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -98,7 +99,7 @@ export function formatRunwayEmail(p: RunwayEmailPayload): {
   return { subject, text, html };
 }
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   if (!process.env.CRON_SECRET) {
     return NextResponse.json({ error: 'cron_disabled_no_secret' }, { status: 503 });
   }
@@ -266,3 +267,5 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: false, error: String(err) }, { status: 500 });
   }
 }
+
+export const GET = timedRoute('/api/cron/runway-alerts', handleGET);

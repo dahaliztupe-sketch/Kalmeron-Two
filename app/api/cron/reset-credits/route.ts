@@ -15,10 +15,11 @@ import { purgeTurnRecords } from '@/src/lib/llm/turn-record-retention';
 import { reconcileStaleWallets } from '@/src/lib/billing/reconcile-wallets';
 import { sweepStaleChatTurns, reconcileClosedTurns, sweepOrphanLedgerTurns } from '@/src/lib/chat/turn-sweeper';
 import { logger } from '@/src/lib/logger';
+import { timedRoute } from '@/src/lib/observability/route-timing';
 
 export const runtime = 'nodejs';
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
   if (!cronSecret) {
     logger.warn({ event: 'cron_reset_credits_no_secret' });
@@ -143,3 +144,5 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({ ok: true, durationMs, results });
 }
+
+export const GET = timedRoute('/api/cron/reset-credits', handleGET);

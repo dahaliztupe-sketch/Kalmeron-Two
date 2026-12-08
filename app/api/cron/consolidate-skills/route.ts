@@ -16,6 +16,7 @@ import {
 } from '@/src/lib/learning/loop';
 import { sanitizeLogValue } from '@/src/lib/security/sanitize-log';
 import { logger } from '@/src/lib/logger';
+import { timedRoute } from '@/src/lib/observability/route-timing';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -67,5 +68,5 @@ async function handle(req: NextRequest): Promise<NextResponse> {
   return NextResponse.json({ ok: true, totals, perWorkspace, workspaces: workspaceIds.length });
 }
 
-export const POST = handle;
-export const GET = handle;
+export const POST = timedRoute('/api/cron/consolidate-skills', handle);
+export const GET = timedRoute('/api/cron/consolidate-skills', handle);

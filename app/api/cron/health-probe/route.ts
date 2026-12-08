@@ -17,6 +17,7 @@ import {
   summariseWorkers,
   type WorkerState,
 } from '@/src/lib/workers/availability-log';
+import { timedRoute } from '@/src/lib/observability/route-timing';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -146,5 +147,5 @@ async function writeSummary(
   }
 }
 
-export const GET = handle;
-export const POST = handle;
+export const GET = timedRoute('/api/cron/health-probe', handle);
+export const POST = timedRoute('/api/cron/health-probe', handle);

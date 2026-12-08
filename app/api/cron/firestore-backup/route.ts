@@ -16,6 +16,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/src/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { logger } from '@/src/lib/logger';
+import { timedRoute } from '@/src/lib/observability/route-timing';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -104,5 +105,5 @@ async function handle(req: NextRequest): Promise<NextResponse> {
   return NextResponse.json({ mode: 'logical', ...fallback });
 }
 
-export const GET = handle;
-export const POST = handle;
+export const GET = timedRoute('/api/cron/firestore-backup', handle);
+export const POST = timedRoute('/api/cron/firestore-backup', handle);

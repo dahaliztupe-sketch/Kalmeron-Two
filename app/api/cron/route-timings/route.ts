@@ -21,12 +21,13 @@ import {
   type RouteTimingRow,
 } from '@/src/lib/observability/route-timing';
 import { dayWindowUtc, todayUtc } from '@/src/lib/llm/turn-cost-audit';
+import { timedRoute } from '@/src/lib/observability/route-timing';
 
 export const runtime = 'nodejs';
 
 const MAX_ROWS = 5000;
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
   if (!cronSecret) {
     logger.warn({ msg: 'cron_route_timings_no_secret' });
@@ -83,3 +84,5 @@ export async function GET(req: NextRequest) {
     slowest,
   });
 }
+
+export const GET = timedRoute('/api/cron/route-timings', handleGET);

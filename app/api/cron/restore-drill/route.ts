@@ -13,12 +13,13 @@
 import { NextRequest } from 'next/server';
 import { adminDb } from '@/src/lib/firebase-admin';
 import { toErrorMessage } from '@/src/lib/errors/to-message';
+import { timedRoute } from '@/src/lib/observability/route-timing';
 
 export const runtime = 'nodejs';
 
 const STALE_HOURS = 36;
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   // Fail closed: without CRON_SECRET this route would write a drill record to
   // Firestore for anyone who asks. Vercel Cron sends `Authorization: Bearer
   // <CRON_SECRET>`; Replit scheduled deploys send `x-cron-secret`.
@@ -119,3 +120,5 @@ export async function GET(req: NextRequest) {
 
   return Response.json(result, { status: result.ok ? 200 : 500 });
 }
+
+export const GET = timedRoute('/api/cron/restore-drill', handleGET);

@@ -29,6 +29,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { adminAuth } from '@/src/lib/firebase-admin';
 import { logger } from '@/src/lib/logger';
+import { timedRoute } from '@/src/lib/observability/route-timing';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -44,7 +45,7 @@ function unauthorized() {
   return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
   if (!cronSecret) {
     logger.warn({ msg: 'qa_token_no_secret' });
@@ -89,6 +90,10 @@ export async function POST(req: NextRequest) {
 }
 
 /** مسار إصدار: لا GET. */
-export async function GET() {
+async function handleGET() {
   return NextResponse.json({ error: 'POST only' }, { status: 405 });
 }
+
+export const GET = timedRoute('/api/cron/qa-token', handleGET);
+
+export const POST = timedRoute('/api/cron/qa-token', handlePOST);
