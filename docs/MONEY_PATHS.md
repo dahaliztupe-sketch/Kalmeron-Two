@@ -126,13 +126,18 @@ The body now carries `refundVerdict` (`refunded_credit`, `nothing_to_refund`,
 sentence. `refunded` keeps its old meaning and its old values, so anything already reading
 it changes nothing.
 
-- Production-observed: not yet. The change deploys in this batch, and the two readings
-  that would fill this line are a stopped QA turn answering `refundVerdict:
-  "refunded_credit"` with `moved.total: 1`, and a second stop on the same turn answering
-  `"no_refund"` with verdict `already_settled`. They are recorded in a follow-up commit
-  when read, or corrected if the deploy answers something else.
-- Test-only for now: all seven bodies, one test each, plus a contract test that refuses a
-  non-zero `moved` on any verdict other than `refunded_credit`.
+- Production-observed (2026-12-09, QA account, deployed as `e673914`): a stop 1.3s into a
+  fresh turn answered `refundVerdict: "charge_unknown"` with `moved.total: 0`, and the
+  wallet was still charged at that moment (`monthlyBalance` 79 -> 78). A second stop on
+  the same turn answered `refundVerdict: "refunded_credit"`,
+  `moved: { daily: 0, monthly: 1, rollover: 0, total: 1 }`, note "refunded 1 credit", and
+  the wallet went back (78 -> 79). That is the point of the change: the first press no
+  longer claims a refund it did not make, and the one that moved money says so with its
+  amount. The `charge_unknown` answer on a fresh turn is the known charge-recording race
+  (the record exists before its charge is noted), and the sweeper remains its backstop.
+- Test-only: the `nothing_to_refund`, `unlimited_plan`, `wallet_missing`, `no_refund` and
+  `error` bodies, plus a contract test that refuses a non-zero `moved` on any verdict
+  other than `refunded_credit`.
 
 ## What is still not observed anywhere
 
