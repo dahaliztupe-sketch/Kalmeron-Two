@@ -21,6 +21,10 @@ import { pickProvider } from '@/src/lib/llm/providers';
 import { getModelInstance } from '@/src/lib/llm/adapters';
 import { logger } from '@/src/lib/logger';
 import { CreditManager } from '@/src/lib/billing/credit-manager';
+import { resolvePlanId } from '@/src/lib/billing/authoritative-plan';
+import { readUsage } from '@/src/lib/llm/pricing';
+import { costFieldsFor } from '@/src/lib/llm/cost-line';
+import { peekTurnCost, recordTurnCostLine, settleTurnCost, snapshotTurnCost, startTurnCost } from '@/src/lib/llm/turn-cost';
 import { rateLimitAgent, rateLimitResponse } from '@/src/lib/security/rate-limit';
 
 export const runtime = 'nodejs';
@@ -119,6 +123,19 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // سجل تكلفة الدور، مثل مسار المحادثة: وثيقة واحدة في turn_costs تحمل ما
+  // كلّفه هذا الطلب فعلاً، لا ما يفترض أن يكلّفه. الرقم من المزوّد نفسه
+  // (`costFieldsFor` على رموزه)؛ وحين لا يبلّغ عن رموز يُعدّ السطر `unpriced`
+  // ولا يُخمَّن من طول النص.
+  //
+  // الوثيقة تُكتب مرة عند الفتح بناتج `open` وتكلفة صفر: دفق يقطعه العميل قبل
+  // أي تسوية يترك أثراً "حدث دور ولم نعرف تكلفته" بدل أن يختفي. ثم تُكتب مرة
+  // أخرى في onFinish بالمجموع الحقيقي والناتج kept.
+  const turnId = req.headers.get('X-Request-ID') || crypto.randomUUID();
+  const plan = await resolvePlanId(auth.uid).catch(() => null);
+  startTurnCost({ turnId, userId: auth.uid, planId: plan?.planId, mode: 'stream' });
+  await snapshotTurnCost(turnId);
+
   let result;
   try {
     result = streamText({
@@ -127,6 +144,35 @@ export async function POST(req: NextRequest) {
         body.system ??
         'أنت مساعد كلميرون الذكي. أجب بالعربية الفصحى الواضحة بشكل موجز ومفيد.',
       messages: await convertToModelMessages(messages),
+      onFinish: async (event) => {
+        // معرّف النموذج من المزوّد نفسه حين يذكره، وإلا فالنموذج الذي اخترناه.
+        const modelId = event.response?.modelId || chosen.id;
+        const cost = costFieldsFor(modelId, readUsage(event));
+        logger.info({
+          msg: 'llm_call',
+          kind: 'stream',
+          agent: 'stream',
+          model: modelId,
+          turnId,
+          userId: auth.uid,
+          ...cost,
+        });
+        recordTurnCostLine({ agent: 'stream', userId: auth.uid, model: modelId, ...cost });
+        await settleTurnCost(turnId, { outcome: 'kept' });
+        // يُقرأ ما كُتب لا ما حُسب: نفس الوثيقة التي وصلت Firestore.
+        const written = peekTurnCost(turnId);
+        logger.info({ msg: 'turn_cost_settled', turnId, userId: auth.uid, doc: written });
+      },
+      onError: async (error) => {
+        logger.error({
+          msg: 'stream_midstream_error',
+          turnId,
+          userId: auth.uid,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        // الخصم يبقى (الحكم المعلن لهذا المسار)، والوثيقة تقول ذلك صراحة.
+        await settleTurnCost(turnId, { outcome: 'kept' });
+      },
     });
   } catch (e) {
     // فشل قبل أن يصل حرف واحد: يُرجع ما خُصم، فلا يُحسب جواب لم يوجد.
@@ -142,6 +188,7 @@ export async function POST(req: NextRequest) {
         });
       }
     }
+    await settleTurnCost(turnId, { outcome: 'refunded', refundReason: 'stream_failed' });
     logger.error({ event: 'stream_start_failed', userId: auth.uid, error: e instanceof Error ? e.message : 'unknown' });
     return NextResponse.json({ error: 'stream_failed' }, { status: 502 });
   }
