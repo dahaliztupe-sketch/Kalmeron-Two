@@ -99,8 +99,9 @@ export async function sweepStaleChatTurns(opts: SweepOptions = {}): Promise<Swee
     const delivered = deliveredOf(record);
     // نفس مقارنة `claimAbort`: الرد حتى 200 محرف.
     const branch = sweepBranch(delivered);
+    // سجل قديم بلا تفصيل خصم: نفترض أنه لم يُخصم شيء، فلا نطلب ردّاً على محفظة.
     const charged: ChargedBreakdown =
-      record.charged ?? { daily: 0, monthly: 1, rollover: 0, unlimited: false };
+      record.charged ?? { daily: 0, monthly: 0, rollover: 0, unlimited: false };
     const userId = typeof record.userId === 'string' ? record.userId : '';
     const createdAtMs = Date.parse(typeof record.createdAt === 'string' ? record.createdAt : '');
     const ageMs = Number.isFinite(createdAtMs) ? nowMs - createdAtMs : null;

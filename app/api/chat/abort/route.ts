@@ -59,7 +59,9 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const charged = claim.charged ?? { daily: 0, monthly: 1, rollover: 0, unlimited: false };
+    // الافتراضي «لا شيء» لا «رسالة شهرية»: سجل قديم بلا تفصيل خصم لا يجوز أن
+    // يفتح ردّاً على محفظة. `refundCredits` يتجاهل صفراً، فالاتجاه الآمن هو هذا.
+    const charged = claim.charged ?? { daily: 0, monthly: 0, rollover: 0, unlimited: false };
     await new CreditManager(userId).refundCredits(charged, 'client_abort');
     log.info({ msg: 'credits_refunded', reason: 'client_abort', userId, amount: 1, turnId });
     // سجل التكلفة يُسوّى هنا أيضاً: هذا الطلب هو آخر من يعرف أن الدور انتهى،

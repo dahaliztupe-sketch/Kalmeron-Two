@@ -57,7 +57,15 @@ async function db() {
 export async function openTurn(
   requestId: string,
   userId: string,
-  charged: ChargedBreakdown = { daily: 0, monthly: 1, rollover: 0, unlimited: false },
+  // الافتراضي «لم يُخصم شيء»، لا "رسالة شهرية واحدة".
+  //
+  // كان الافتراضي `monthly: 1`، وهو كذب محتمل يتحرك به مال: الزائر لا محفظة له
+  // ولا خصم عليه (مسار المحادثة يتخطى الخصم كله عندما `userId === 'guest-system'`)،
+  // فكان سجل الزائر يقول إنه خُصم منه، ثم يقرأ زر الإيقاف أو المغسلة هذا الرقم
+  // فيطلب ردّ رسالة لم تُخصم. `refundCredits` يقصّ الردّ عند حدّ الخطة، فلا
+  // يُنشئ رصيداً من الهواء، لكنه يحرّك محفظة الزائر إن وُجدت. والاتجاه الآمن
+  // دائماً أن نقول «لا شيء» حين لا نعرف: ردّ لا يقع خير من ردّ على خصم لم يحدث.
+  charged: ChargedBreakdown = { daily: 0, monthly: 0, rollover: 0, unlimited: false },
 ): Promise<boolean> {
   try {
     const adminDb = await db();
