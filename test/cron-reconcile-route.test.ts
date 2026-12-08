@@ -15,6 +15,7 @@ const state = {
   daily: async () => ({ usersReset: 4 }),
   monthly: async () => ({ usersReset: 0 }),
   purge: async () => ({ deleted: 7, refused: 0, truncated: false, days: 30 }),
+  records: async () => ({ deleted: 3, refused: 1, truncated: false, days: 30 }),
 };
 
 vi.mock('@/src/lib/billing/reset-scheduler', () => ({
@@ -22,6 +23,9 @@ vi.mock('@/src/lib/billing/reset-scheduler', () => ({
 }));
 vi.mock('@/src/lib/llm/turn-cost-retention', () => ({
   purgeTurnCosts: () => state.purge(),
+}));
+vi.mock('@/src/lib/llm/turn-record-retention', () => ({
+  purgeTurnRecords: () => state.records(),
 }));
 vi.mock('@/src/lib/billing/reconcile-wallets', () => ({
   reconcileStaleWallets: () => state.reconcile(),
@@ -42,6 +46,7 @@ describe('GET /api/cron/reset-credits', () => {
     state.reconcile = async () => ({ scanned: 12, changed: 3, clamped: 2, written: 3, pages: 1 });
     state.monthly = async () => ({ usersReset: 0 });
     state.purge = async () => ({ deleted: 7, refused: 0, truncated: false, days: 30 });
+    state.records = async () => ({ deleted: 3, refused: 1, truncated: false, days: 30 });
   });
 
   afterEach(() => {
