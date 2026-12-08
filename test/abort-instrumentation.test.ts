@@ -31,3 +31,33 @@ describe('a stopped turn is refunded only when almost nothing was delivered', ()
     expect(route).toContain('settleKeep();');
   });
 });
+
+describe('a stop finds the record it is stopping', () => {
+  const route = readFileSync('app/api/chat/route.ts', 'utf8');
+  const page = readFileSync('app/(dashboard)/chat/page.tsx', 'utf8');
+
+  // 2026-12-08, production: the stop posted turnId 6600a6e3 while the charge had
+  // written its record under 4fa7108c, so claimAbort answered `not_found` and the
+  // wallet stayed down a credit. One id on both sides is the fix.
+  it('takes the turn id from the body as well as the header', () => {
+    expect(route).toContain("const bodyRequestId = typeof payload.requestId === 'string' ? payload.requestId : '';");
+    expect(route).toContain('const turnId = bodyRequestId || requestId;');
+  });
+
+  it('writes the record, the delivered count and the settlement under that one id', () => {
+    expect(route).toContain('await openTurn(turnId, userId, charged ?? undefined);');
+    expect(route).toContain("void settleTurnRecord(turnId, 'refunded');");
+    expect(route).toContain("void settleTurnRecord(turnId, 'kept');");
+    expect(route).toContain('void noteDeliveredChars(turnId, deliveredChars);');
+  });
+
+  it('says in the log which id it used and where the id came from', () => {
+    expect(route).toContain("msg: 'turn_open'");
+    expect(route).toContain("idSource: bodyRequestId ? 'body' : headerId ? 'header' : 'generated'");
+  });
+
+  it('sends the id in the body, not only in a header', () => {
+    expect(page).toContain('requestId: turnId,');
+    expect(page).toContain('"X-Request-ID": turnId,');
+  });
+});

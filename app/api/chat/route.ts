@@ -73,6 +73,8 @@ function sseEncode(event: string, data: unknown) {
 
 interface ChatPayload {
   messages?: Array<{ content?: string }>;
+  /** The turn id the client will use if it stops this turn. */
+  requestId?: string;
   isGuest?: boolean;
   threadId?: string;
   uiContext?: Record<string, unknown>;
@@ -105,7 +107,8 @@ export async function POST(req: NextRequest) {
   const mark = (name: string) => {
     if (timing[name] === undefined) timing[name] = Date.now() - t0;
   };
-  const requestId = req.headers.get('X-Request-ID') || crypto.randomUUID();
+  const headerId = req.headers.get('X-Request-ID');
+  const requestId = headerId || crypto.randomUUID();
   const log = createRequestLogger(requestId);
 
   let payload: ChatPayload;
@@ -115,6 +118,13 @@ export async function POST(req: NextRequest) {
     return new Response('Invalid JSON', { status: 400 });
   }
   const { messages, isGuest, threadId, uiContext } = payload;
+  // One id for the turn, shared with whoever stops it. The header is the primary
+  // source, but a header can be dropped before it reaches the handler: measured
+  // on production 2026-12-08, the stop posted an id the record was never written
+  // under (`verdict: not_found`), so the refund never fired. The body carries the
+  // same id and survives that.
+  const bodyRequestId = typeof payload.requestId === 'string' ? payload.requestId : '';
+  const turnId = bodyRequestId || requestId;
 
   if (!Array.isArray(messages) || messages.length === 0) {
     return new Response(
@@ -200,7 +210,7 @@ export async function POST(req: NextRequest) {
 
   const settleRefund = async (reason: string) => {
     const refunded = await settlement.refund(reason);
-    if (refunded) void settleTurnRecord(requestId, 'refunded');
+    if (refunded) void settleTurnRecord(turnId, 'refunded');
     // تكلفة الدور تُكتب عند التسوية، مرة واحدة، في وثيقة تبقى بعد انتهاء الطلب.
     // الناتج يُقرأ من التسوية نفسها لا يُفترض: الزائر لا يُخصم منه شيء، فدوره
     // ليس "مُرجَعاً"، وإن فشلت كتابة الإرجاع يبقى 'open' لتُقرأ وتُسوّى بيد.
@@ -213,7 +223,7 @@ export async function POST(req: NextRequest) {
   };
   const settleKeep = () => {
     settlement.keep();
-    void settleTurnRecord(requestId, 'kept');
+    void settleTurnRecord(turnId, 'kept');
     void settleTurnCost(requestId, { outcome: 'kept' });
   };
 
@@ -285,7 +295,16 @@ export async function POST(req: NextRequest) {
     // reads this record to decide whether a stop refunds. Best-effort on
     // purpose: a missing record makes a stop `not_found`, never a refund of
     // something we cannot see.
-    await openTurn(requestId, userId, charged ?? undefined);
+    await openTurn(turnId, userId, charged ?? undefined);
+    // The line that makes an id mismatch visible in the runtime log instead of
+    // showing up later as a stop that quietly refunds nothing.
+    log.info({
+      msg: 'turn_open',
+      turnId,
+      idSource: bodyRequestId ? 'body' : headerId ? 'header' : 'generated',
+      userId,
+      charged: !!charged,
+    });
     // Throws on a failed write so the settlement can retry it and can tell a
     // real refund from a lost one. `onFailure` logs what a human needs to
     // reconcile the credit by hand.
@@ -471,7 +490,7 @@ export async function POST(req: NextRequest) {
             deliveredChars += text.length;
             if (!deliveryNoted) {
               deliveryNoted = true;
-              void noteDeliveredChars(requestId, deliveredChars);
+              void noteDeliveredChars(turnId, deliveredChars);
             }
           }
         }

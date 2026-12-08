@@ -304,6 +304,9 @@ const CHAT_IDLE_TIMEOUT_MS = 55_000;
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
+          // The same id as the header: the stop sends it back to /api/chat/abort,
+          // and the record has to be written under it for the refund to fire.
+          requestId: turnId,
           messages: baseMessages.map((m) => ({ role: m.role, content: m.content })),
           isGuest: !user,
           threadId: user?.uid ? `thread-${user.uid}` : undefined,
