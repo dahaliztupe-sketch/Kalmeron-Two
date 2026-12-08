@@ -28,6 +28,8 @@ const INTENTIONALLY_UNSCHEDULED: Record<string, string> = {
     "temporary proof harness (2026-12-08): mints a Firebase custom token for one configured test uid so signed-in paths can be proved without the owner's account; it must never run on a schedule, and it goes away when email sign-in ships",
   "/api/cron/wallet-migrate":
     "the one-off legacy-wallet migration the owner approved on 2026-12-08: it is a write path called by hand once the dry run has been read, so it must not run on a schedule; it is POST-only, behind the cron secret, and defaults to a dry run",
+  "/api/cron/ledger-consistency":
+    "checks a day of turn_costs against itself: parts against the whole, one outcome per turn, no turn open past the sweeper timeout; it is a read-only check the loop calls after a deploy, and scheduling it would add an eighth job to a capped plan for no gain",
   "/api/cron/daily-brief":
     "hourly delivery needs a Vercel Pro plan; on Hobby an hourly cron fails the deployment as a configuration error, so it stays callable by hand until the owner decides",
 };
