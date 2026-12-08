@@ -124,6 +124,11 @@ export async function POST(req: NextRequest) {
   // under (`verdict: not_found`), so the refund never fired. The body carries the
   // same id and survives that.
   const bodyRequestId = typeof payload.requestId === 'string' ? payload.requestId : '';
+  // معرّف واحد للدور كلّه: وثيقة `chat_turns` ووثيقة `turn_costs` تُكتبان به،
+  // لأن المغسلة والتسوية تزاوجان بينهما بمعرّف الوثيقة نفسه. لو فُتحت إحداهما
+  // بمعرّف والأخرى بغيره (والمعرّفان يفترقان حين تُسقَط الترويسة ويبقى معرّف
+  // الجسم) لصارت كل وثيقة يتيمة عند الأخرى: صفّ مفتوح لا تُغلقه تسوية، وسطر
+  // تكلفة لا يجد دوره. `requestId` يبقى لربط السجلات فقط.
   const turnId = bodyRequestId || requestId;
 
   if (!Array.isArray(messages) || messages.length === 0) {
@@ -241,7 +246,7 @@ export async function POST(req: NextRequest) {
     // الناتج يُقرأ من التسوية نفسها لا يُفترض: الزائر لا يُخصم منه شيء، فدوره
     // ليس "مُرجَعاً"، وإن فشلت كتابة الإرجاع يبقى 'open' لتُقرأ وتُسوّى بيد.
     const outcome = settlement.outcome();
-    await settleTurnCost(requestId, {
+    await settleTurnCost(turnId, {
       outcome,
       ...(outcome === 'kept' ? {} : { refundReason: reason }),
     });
@@ -256,10 +261,10 @@ export async function POST(req: NextRequest) {
         // the client leaving does not stop it, but the cost line must not claim a
         // charge the wallet never paid.
         log.info({ msg: 'turn_settled_after_abort', turnId, userId });
-        await settleTurnCost(requestId, { outcome: 'refunded', refundReason: 'client_abort' });
+        await settleTurnCost(turnId, { outcome: 'refunded', refundReason: 'client_abort' });
         return;
       }
-      await settleTurnCost(requestId, { outcome: 'kept' });
+      await settleTurnCost(turnId, { outcome: 'kept' });
     })();
   };
 
@@ -370,7 +375,7 @@ export async function POST(req: NextRequest) {
   // فيها المجموع وعدد السطور ومزيج النماذج والناتج. سطور `llm_call` تبقى
   // للتشخيص، ولا تُقرأ كحساب.
   startTurnCost({
-    turnId: requestId,
+    turnId,
     userId,
     planId: turnPlanId,
     mode: councilEnabled() ? 'specialist' : 'plain',
@@ -379,7 +384,7 @@ export async function POST(req: NextRequest) {
   // نموذج. بلا هذا السطر لا يُكتب شيء قبل التسوية، فدور يقتله المنصّة (مهلة،
   // نفاد ذاكرة، إعادة نشر) يختفي من السجل تماماً بينما الخصم وقع والمزوّد
   // حسب رموزه. مسار الدفق عالج هذا في #590؛ هذا المسار لم يعالجه.
-  await snapshotTurnCost(requestId);
+  await snapshotTurnCost(turnId);
 
 
   // PII redaction قبل تمرير المحتوى لأي LLM (audit + privacy).
@@ -772,7 +777,7 @@ export async function POST(req: NextRequest) {
           await settleRefund('no_done');
         }
         // شبكة أخيرة: كل دور ينتهي بوثيقة، حتى لو لم تُستدعَ التسوية أعلاه.
-        await settleTurnCost(requestId, { outcome: settlement.outcome() });
+        await settleTurnCost(turnId, { outcome: settlement.outcome() });
         controller.close();
       }
     },
