@@ -62,6 +62,20 @@ describe('auditDay', () => {
     expect(audit.openTurns).toBe(1);
   });
 
+  it('counts a snapshot that was written but never settled as open, and still as a turn', () => {
+    const audit = auditDay(
+      [
+        // لقطة المسار: كُتبت في بداية الدور، فلها settledAt وناتجها open.
+        doc(SINCE + 1_000, 0, { mode: 'plain', outcome: 'open' }),
+        doc(SINCE + 2_000, 0.01, { mode: 'stream', outcome: 'kept' }),
+      ],
+      { day: DAY, sinceMs: SINCE, untilMs: SINCE + 86_400_000 },
+    );
+    expect(audit.turns).toBe(2);
+    expect(audit.openTurns).toBe(1);
+    expect(audit.byOutcome.find((r) => r.key === 'open')?.turns).toBe(1);
+  });
+
   it('reports unpriced lines and truncation instead of hiding them', () => {
     const audit = auditDay([doc(SINCE + 1, 0, { unpricedLines: 2, outcome: 'kept' })], {
       day: DAY,

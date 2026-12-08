@@ -34,7 +34,13 @@ export interface DayAudit {
   costUsd: number;
   byMode: AuditRow[];
   byOutcome: AuditRow[];
-  /** أدوار سُجّلت ولم تُسوَّ بعد: تكلفتها غير معروفة في السجل. */
+  /**
+   * أدوار لم تُسوَّ: وثيقة ناتجها `open`، أو وثيقة بلا تاريخ تسوية.
+   *
+   * مهم لأن اللقطة تُكتب في بداية كل دور على المسارين، ومعها `settledAt`، فلا
+   * تُعرف "مفتوحة" من غياب التاريخ بل من الناتج. ودور مفتوح يعني عملية قُتلت
+   * قبل التسوية: تكلفته غير معروفة، وهي الفجوة التي يجب أن تُرى لا أن تُخفى.
+   */
   openTurns: number;
   /** سطور نداء بلا سعر معلن: عدد يُعلَن، لا يُخمَّن. */
   unpricedLines: number;
@@ -65,7 +71,8 @@ function rounded(value: number): number {
 
 /**
  * يجمع الوثائق في مجاميع اليوم. دالة نقية، فتُختبر بلا Firestore.
- * الوثيقة التي لا تاريخ تسوية لها تُعدّ مفتوحة ولا تُنسب إلى اليوم.
+ * الوثيقة التي لا تاريخ تسوية لها تُعدّ مفتوحة ولا تُنسب إلى اليوم، والوثيقة
+ * التي ناتجها `open` تُعدّ مفتوحة وتُنسب: اللقطة تحمل تاريخاً ولا تسوية.
  */
 export function auditDay(
   docs: AuditDoc[],
@@ -93,6 +100,7 @@ export function auditDay(
     costUsd += amount;
     const unpriced = Number(doc.unpricedLines);
     if (Number.isFinite(unpriced)) unpricedLines += unpriced;
+    if (outcome === 'open') openTurns += 1;
     bumpRow(byMode, mode, amount);
     bumpRow(byOutcome, outcome, amount);
   }
