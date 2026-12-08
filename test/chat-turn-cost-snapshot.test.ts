@@ -72,7 +72,8 @@ describe('the chat route takes the snapshot before any model work', () => {
 
   it('awaits snapshotTurnCost right after startTurnCost', () => {
     const start = route.indexOf('startTurnCost({');
-    const snap = route.indexOf('await snapshotTurnCost(requestId)');
+    // نفس المعرّف الذي يُفتح به السجل، لأن المغسلة تزاوج الوثيقتين بمعرّف واحد.
+    const snap = route.indexOf('await snapshotTurnCost(turnId)');
     expect(start).toBeGreaterThan(-1);
     expect(snap).toBeGreaterThan(start);
   });
