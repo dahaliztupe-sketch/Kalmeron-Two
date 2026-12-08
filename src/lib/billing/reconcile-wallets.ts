@@ -68,12 +68,18 @@ function isCurrentLimit(limit: number): boolean {
 
 /**
  * إعادة تحجيم نسبية: تحفظ نسبة ما بقي من الحدّ بدل عدده المطلق.
- * 2,872 من 3,000 تصبح 95 من 100. لا تُكتب هنا؛ الحساب وحده، حتى يُقرَّر.
+ * 2,861 من 3,000 تصبح 96 من 100. لا تُكتب هنا؛ الحساب وحده، حتى يُقرَّر.
+ *
+ * التقريب هنا للأعلى **بقرار**، لا سهواً (2026-12-08): صاحب المنتج وافق على
+ * «96 من 100» والرصيد 2,865، ثم تحرّك الرصيد إلى 2,861 باستخدامه هو. التقريب
+ * للأعلى يُبقي النتيجة 96 كما وافق، والتقريب للأقرب كان سيعطيها 95 فيغيّر
+ * ما اتُّفق عليه بلا قرار من أحد. لا تُعِدها إلى Math.round: الفرق لصالح
+ * المستخدم، وجزء من رصيد واحد لا يستحق أن ينقض اتفاقاً.
  */
 export function rescaleMonthly(stored: number, storedLimit: number, newLimit: number): number | null {
   if (!Number.isFinite(stored) || !Number.isFinite(storedLimit) || storedLimit <= 0) return null;
   if (!Number.isFinite(newLimit) || newLimit <= 0) return null;
-  return Math.max(0, Math.min(newLimit, Math.round((stored / storedLimit) * newLimit)));
+  return Math.max(0, Math.min(newLimit, Math.ceil((stored / storedLimit) * newLimit)));
 }
 
 export async function reconcileStaleWallets(
