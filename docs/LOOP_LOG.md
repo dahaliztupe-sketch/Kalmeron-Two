@@ -79,6 +79,8 @@ supersedes one, it gets its own line and says so.
 
 | 2026-12-08 06:00 | #577 | `b8b48093` | a read-only page at /admin/reconcile showing what the wallet reconcile would do, behind the platform-admin guard, fed by a twin function with no batch, no commit and no migrate path so a page refresh can never move a balance | production: the route refuses anonymous calls (401) and the page shows its refusal to a signed-in non-admin ("Platform admin role required"). Locally 7 tests including a source scan of the twin, typecheck and lint. Not proven: the numbers rendering for an admin, which needs his own account | `git revert b8b48093` |
 
+| 2026-12-08 07:00 | #579 | `bb4d80e6` | the first terminal state of a turn wins: `settleTurnRecord` moves `open` to kept or refunded in a transaction and never overwrites a refund, and both settlement paths read the record first so one cannot refund what the other refunded, or stamp kept over a wallet that was given back | production, QA account, one turn stopped 3 seconds in: `credits_refunded` reason client_abort, then `turn_settled_after_abort` when the request finished 5 seconds later, and `credits_read` back at 2864 after the charge took it to 2863. Locally 23 tests, typecheck and lint | `git revert bb4d80e6` |
+
 ## Adding a line
 
 - One line per pull request, appended at merge, in the order merged.
