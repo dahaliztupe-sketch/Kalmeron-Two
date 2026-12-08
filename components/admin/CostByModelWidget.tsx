@@ -42,7 +42,9 @@ export function CostByModelWidget() {
           setEntries(j.byModel || []);
           setSource(j.source === 'ledger' || j.source === 'unavailable' ? j.source : null);
           setTurns(typeof j.turns === 'number' ? j.turns : 0);
-          setTotalCost(typeof j.costUsd === 'number' ? j.costUsd : 0);
+          // المسار يسمّي المجموع `totalUsd`؛ `costUsd` احتياط لشكل أقدم.
+          const dayTotal = typeof j.totalUsd === 'number' ? j.totalUsd : j.costUsd;
+          setTotalCost(typeof dayTotal === 'number' && Number.isFinite(dayTotal) ? dayTotal : 0);
           setTruncated(Boolean(j.truncated));
           setTokensPerModel(j.tokensPerModel !== false);
           setErr(null);
