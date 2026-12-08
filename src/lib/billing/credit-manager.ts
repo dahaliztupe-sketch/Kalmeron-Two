@@ -168,6 +168,12 @@ export class CreditManager {
           ? Math.min(wallet.monthlyLimit, wallet.monthlyBalance + charged.monthly)
           : wallet.monthlyBalance + charged.monthly;
 
+      // ما دخل المحفظة فعلاً بعد سقف الخطة، لا ما طُلب: هذا رقم محاسب.
+      const movedDaily = capDaily - wallet.dailyBalance;
+      const movedMonthly = capMonthly - wallet.monthlyBalance;
+      const movedRollover = charged.rollover;
+      const movedAmount = movedDaily + movedMonthly + movedRollover;
+
       transaction.update(walletRef, {
         dailyBalance: capDaily,
         monthlyBalance: capMonthly,
@@ -182,10 +188,15 @@ export class CreditManager {
       transaction.set(txRef, {
         userId: this.userId,
         type: 'refund',
-        amount,
-        dailyRefunded: charged.daily,
-        monthlyRefunded: charged.monthly,
-        rolloverRefunded: charged.rollover,
+        // الصفّ يقول ما تحرّك. الطلب يبقى بجانبه في حقول مستقلة، فلا يُفقد أثر.
+        amount: movedAmount,
+        dailyRefunded: movedDaily,
+        monthlyRefunded: movedMonthly,
+        rolloverRefunded: movedRollover,
+        requestedAmount: amount,
+        requestedDaily: charged.daily,
+        requestedMonthly: charged.monthly,
+        requestedRollover: charged.rollover,
         reason,
         plan: wallet.plan,
         timestamp: Timestamp.now(),
@@ -194,7 +205,7 @@ export class CreditManager {
       });
       return {
         outcome: 'moved',
-        moved: { daily: charged.daily, monthly: charged.monthly, rollover: charged.rollover, amount },
+        moved: { daily: movedDaily, monthly: movedMonthly, rollover: movedRollover, amount: movedAmount },
         ...(wallet.plan ? { plan: wallet.plan } : {}),
       };
     });

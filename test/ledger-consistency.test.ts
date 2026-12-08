@@ -50,6 +50,7 @@ describe('checkDayConsistency', () => {
       'one-outcome-per-turn',
       'no-turn-open-past-timeout',
       'no-refund-that-moved-nothing',
+      'no-refund-against-unknown-charge',
     ]);
     expect(result.checks.every((c) => c.ok)).toBe(true);
     expect(result.checks[0]!.numbers.turns).toBe(3);
@@ -121,7 +122,15 @@ describe('checkDayConsistency', () => {
     const result = checkDayConsistency(auditOf(docs), docs);
     expect(result.trustworthy).toBe(false);
     expect(result.failed).toEqual(['no-refund-that-moved-nothing']);
-    expect(result.checks[3]!.numbers.refundAnomalies).toBe(1);
+    expect(result.checks[3]!.numbers.walletMissingAnomalies).toBe(1);
+  });
+
+  it('fails when a turn was settled without a recorded charge breakdown', () => {
+    const docs = [...clean, doc('t8', SINCE + 10_000, 0.0009, 'refunded', { refundAnomaly: 'charge_unknown' })];
+    const result = checkDayConsistency(auditOf(docs), docs);
+    expect(result.trustworthy).toBe(false);
+    expect(result.failed).toEqual(['no-refund-against-unknown-charge']);
+    expect(result.checks[4]!.numbers.chargeUnknownAnomalies).toBe(1);
   });
 
   it('never calls an unreadable ledger trustworthy', () => {

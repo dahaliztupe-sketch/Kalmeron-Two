@@ -63,6 +63,10 @@ export interface DayAudit {
    * وثيقة الدور تحمله، فحص الاتساق يقرأه، فلا يبقى صامتاً في السجل التشغيلي.
    */
   refundAnomalies: number;
+  /** منها ما كان سببه محفظة غائبة. */
+  walletMissingAnomalies: number;
+  /** ومنها ما كان سببه دوراً بلا تفصيل خصم مسجَّل. */
+  chargeUnknownAnomalies: number;
   /** true حين بلغنا سقف القراءة، فالمجاميع حدّ أدنى لا مجموع كامل. */
   truncated: boolean;
   cause?: string;
@@ -116,6 +120,8 @@ export function auditDay(
   let staleOpenTurns = 0;
   let unpricedLines = 0;
   let refundAnomalies = 0;
+  let walletMissingAnomalies = 0;
+  let chargeUnknownAnomalies = 0;
   const nowMs = opts.nowMs ?? Date.now();
   const openOlderThanMinutes = opts.openOlderThanMinutes ?? DEFAULT_OPEN_OLDER_THAN_MINUTES;
   const staleMs = openOlderThanMinutes * 60_000;
@@ -135,7 +141,11 @@ export function auditDay(
     costUsd += amount;
     const unpriced = Number(doc.unpricedLines);
     if (Number.isFinite(unpriced)) unpricedLines += unpriced;
-    if (typeof doc.refundAnomaly === 'string' && doc.refundAnomaly) refundAnomalies += 1;
+    if (typeof doc.refundAnomaly === 'string' && doc.refundAnomaly) {
+      refundAnomalies += 1;
+      if (doc.refundAnomaly === 'wallet_missing') walletMissingAnomalies += 1;
+      else if (doc.refundAnomaly === 'charge_unknown') chargeUnknownAnomalies += 1;
+    }
     if (outcome === 'open') {
       openTurns += 1;
       if (nowMs - settled >= staleMs) staleOpenTurns += 1;
@@ -163,6 +173,8 @@ export function auditDay(
     openOlderThanMinutes,
     unpricedLines,
     refundAnomalies,
+    walletMissingAnomalies,
+    chargeUnknownAnomalies,
     truncated: Boolean(opts.truncated),
   };
 }
@@ -267,6 +279,8 @@ export async function readDayAudit(opts: {
       openOlderThanMinutes: DEFAULT_OPEN_OLDER_THAN_MINUTES,
       unpricedLines: 0,
       refundAnomalies: 0,
+      walletMissingAnomalies: 0,
+      chargeUnknownAnomalies: 0,
       truncated: false,
       cause: e instanceof Error ? `${e.name}: ${e.message}` : String(e),
     };

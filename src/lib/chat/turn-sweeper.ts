@@ -101,6 +101,8 @@ export async function sweepStaleChatTurns(opts: SweepOptions = {}): Promise<Swee
     // نفس مقارنة `claimAbort`: الرد حتى 200 محرف.
     const branch = sweepBranch(delivered);
     // سجل قديم بلا تفصيل خصم: نفترض أنه لم يُخصم شيء، فلا نطلب ردّاً على محفظة.
+    // سجل بلا تفصيل خصم: الغياب ليس دليل «لا شيء»، فيُعامل كجهل لا كصفر.
+    const chargeKnown = record.charged !== undefined;
     const charged: ChargedBreakdown =
       record.charged ?? { daily: 0, monthly: 0, rollover: 0, unlimited: false };
     const userId = typeof record.userId === 'string' ? record.userId : '';
@@ -139,7 +141,10 @@ export async function sweepStaleChatTurns(opts: SweepOptions = {}): Promise<Swee
     let refundAnomaly: string | undefined;
     if (branch === 'refunded') {
       try {
-        if (userId && !charged.unlimited) {
+        if (!chargeKnown) {
+          refundAnomaly = 'charge_unknown';
+          logger.error({ msg: 'chat_turn_sweep_charge_unknown', userId, requestId: doc.id });
+        } else if (userId && !charged.unlimited) {
           const refundResult = await new CreditManager(userId).refundCredits(charged, 'sweeper_timeout');
           const refund = refundLogFields(charged, refundResult);
           if (refund.anomaly) {
