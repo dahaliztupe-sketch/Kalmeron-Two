@@ -81,6 +81,16 @@ describe('a stop, decided from the turn record', () => {
     expect(claim.charged).toEqual({ daily: 0, monthly: 1, rollover: 0, unlimited: false });
   });
 
+  it('records nothing charged when the caller has no breakdown', async () => {
+    // الزائر لا يُخصم منه شيء: السجل يجب أن يقول ذلك، وإلا طلب زر الإيقاف
+    // ردّ رسالة لم تُخصم. المبلغ صفر يجعل `refundCredits` يخرج قبل أي محفظة.
+    await openTurn(TURN, 'guest-system');
+    expect(state.doc?.charged).toEqual({ daily: 0, monthly: 0, rollover: 0, unlimited: false });
+    const claim = await claimAbort(TURN, 'guest-system');
+    expect(claim.verdict).toBe('refund');
+    expect(claim.charged).toEqual({ daily: 0, monthly: 0, rollover: 0, unlimited: false });
+  });
+
   it('never refunds twice', async () => {
     await openTurn(TURN, USER);
     expect((await claimAbort(TURN, USER)).verdict).toBe('refund');
