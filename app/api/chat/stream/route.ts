@@ -20,6 +20,8 @@ import { adminAuth } from '@/src/lib/firebase-admin';
 import { pickProvider } from '@/src/lib/llm/providers';
 import { getModelInstance } from '@/src/lib/llm/adapters';
 import { logger } from '@/src/lib/logger';
+import { CreditManager } from '@/src/lib/billing/credit-manager';
+import { rateLimitAgent, rateLimitResponse } from '@/src/lib/security/rate-limit';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -48,6 +50,11 @@ export async function POST(req: NextRequest) {
   const auth = await verifyUser(req);
   if (auth instanceof Response) return auth;
 
+  // Same per-user limiter the other chat surfaces use. This endpoint had none,
+  // so a signed-in account could stream as fast as the provider allowed.
+  const rl = rateLimitAgent(auth.uid, 'chat_stream', { limit: 20, windowMs: 60_000 });
+  if (!rl.allowed) return rateLimitResponse();
+
   let body: { messages?: UIMessage[]; system?: string };
   try {
     body = await req.json();
@@ -75,13 +82,71 @@ export async function POST(req: NextRequest) {
     model = google(geminiModel('flash'));
   }
 
-  const result = streamText({
-    model,
-    system:
-      body.system ??
-      'أنت مساعد كلميرون الذكي. أجب بالعربية الفصحى الواضحة بشكل موجز ومفيد.',
-    messages: await convertToModelMessages(messages),
+  // الخصم قبل أول ندى من النموذج، وبنفس المحفظة التي يقرؤها مسار المحادثة.
+  //
+  // هذا المسار كان يُرجع نصاً من النموذج بلا خصم وبلا سطر تكلفة وبلا حدّ: أي
+  // حساب مسجّل يملك نموذجاً مجانياً بلا سقف، والمنتج يدفع. قيس على الإنتاج
+  // 2026-12-08: طلب واحد أعاد «مرحباً.» و`storedMonthly` بقي 2863 كما كان.
+  // الرصيد لا يتحرك هنا إلا بعد نجاح الخصم، والرفض هو رفض المحفظة نفسه (402)
+  // بنفس الشكل الذي يرفض به /api/chat.
+  const creditManager = new CreditManager(auth.uid);
+  let charge: Awaited<ReturnType<CreditManager['consumeCredits']>>;
+  try {
+    charge = await creditManager.consumeCredits(1, 'Stream', chosen.id, 0);
+  } catch (e) {
+    logger.error({ event: 'stream_charge_failed', userId: auth.uid, error: e instanceof Error ? e.message : 'unknown' });
+    return NextResponse.json(
+      { error: 'billing_unavailable', message: 'تعذّر التحقق من رصيدك الآن، فلم نبدأ الجواب.', retryable: true },
+      { status: 503, headers: { 'Retry-After': '30' } },
+    );
+  }
+  logger.info({
+    msg: 'stream_charge',
+    userId: auth.uid,
+    success: charge.success,
+    charged: charge.charged ?? null,
+    wallet: charge.wallet ?? null,
   });
+  if (!charge.success) {
+    return NextResponse.json(
+      {
+        error: 'Insufficient credits',
+        code: 'credits_exhausted',
+        message: charge.message,
+        resetsAt: charge.resetsAt,
+      },
+      { status: 402 },
+    );
+  }
 
+  let result;
+  try {
+    result = streamText({
+      model,
+      system:
+        body.system ??
+        'أنت مساعد كلميرون الذكي. أجب بالعربية الفصحى الواضحة بشكل موجز ومفيد.',
+      messages: await convertToModelMessages(messages),
+    });
+  } catch (e) {
+    // فشل قبل أن يصل حرف واحد: يُرجع ما خُصم، فلا يُحسب جواب لم يوجد.
+    if (charge.charged) {
+      try {
+        await creditManager.refundCredits(charge.charged, 'stream_failed');
+        logger.info({ msg: 'stream_credits_refunded', userId: auth.uid, reason: 'stream_failed' });
+      } catch (refundError) {
+        logger.error({
+          msg: 'stream_credits_refund_failed',
+          userId: auth.uid,
+          error: refundError instanceof Error ? refundError.message : 'unknown',
+        });
+      }
+    }
+    logger.error({ event: 'stream_start_failed', userId: auth.uid, error: e instanceof Error ? e.message : 'unknown' });
+    return NextResponse.json({ error: 'stream_failed' }, { status: 502 });
+  }
+
+  // الخصم يبقى بعد أن يبدأ النموذج: من قرأ جواباً استهلك رسالة، وهذا هو نفس
+  // حكم مسار المحادثة بعد تجاوز حدّ الإرجاع.
   return result.toUIMessageStreamResponse();
 }
