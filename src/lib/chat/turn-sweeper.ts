@@ -14,6 +14,7 @@
  */
 import { adminDb } from '@/src/lib/firebase-admin';
 import { CreditManager } from '@/src/lib/billing/credit-manager';
+import { refundLogFields } from '@/src/lib/chat/refund-log';
 import { logger } from '@/src/lib/logger';
 import {
   ABORT_REFUND_MAX_DELIVERED_CHARS,
@@ -135,10 +136,19 @@ export async function sweepStaleChatTurns(opts: SweepOptions = {}): Promise<Swee
     }
     if (!claimed) continue;
 
+    let refundAnomaly: string | undefined;
     if (branch === 'refunded') {
       try {
         if (userId && !charged.unlimited) {
-          await new CreditManager(userId).refundCredits(charged, 'sweeper_timeout');
+          const refundResult = await new CreditManager(userId).refundCredits(charged, 'sweeper_timeout');
+          const refund = refundLogFields(charged, refundResult);
+          if (refund.anomaly) {
+            // محفظة غائبة على دور خُصم فعلاً: خلل يُسجَّل ويُكتب على الوثيقة.
+            refundAnomaly = refund.anomaly;
+            logger.error({ msg: 'credits_refund_wallet_missing', reason: 'sweeper_timeout', userId, requestId: doc.id, ...refund });
+          } else {
+            logger.info({ msg: 'credits_refunded', reason: 'sweeper_timeout', userId, requestId: doc.id, ...refund });
+          }
         }
         result.refunded += 1;
       } catch (e) {
@@ -160,7 +170,11 @@ export async function sweepStaleChatTurns(opts: SweepOptions = {}): Promise<Swee
     // مرآة على سجل التكلفة، فالتدقيق اليومي يقرأ `turn_costs` لا `chat_turns`.
     // لا يُمسّ `costUsd`: الإغلاق لا يزيد خصماً.
     try {
-      await mirrorTurnCostOutcome(doc.id, branch, { nowMs, swept: true });
+      await mirrorTurnCostOutcome(doc.id, branch, {
+        nowMs,
+        swept: true,
+        ...(refundAnomaly ? { refundAnomaly } : {}),
+      });
     } catch (e) {
       logger.warn({
         msg: 'chat_turn_sweep_mirror_failed',

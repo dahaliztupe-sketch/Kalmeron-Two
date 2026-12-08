@@ -19,6 +19,7 @@ import { quarantineCorpus } from '@/src/lib/security/context-quarantine';
 import { toErrorDetails } from '@/src/lib/errors/to-message';
 import { runWithLearningContext } from '@/src/lib/learning/context';
 import { createSettlement, type Settlement } from '@/src/lib/billing/settlement';
+import { refundLogFields } from '@/src/lib/chat/refund-log';
 import { isTerminalEvent } from '@/src/lib/chat/stream-outcome';
 import { openTurn, noteDeliveredChars, settleTurnRecord, readTurnStatus } from '@/src/lib/chat/turn-registry';
 import { startTurnCost, settleTurnCost, snapshotTurnCost } from '@/src/lib/llm/turn-cost';
@@ -352,8 +353,14 @@ export async function POST(req: NextRequest) {
     settlement = createSettlement(
       async (reason: string) => {
         if (!charged) return;
-        await creditManager.refundCredits(charged, reason);
-        log.info({ msg: 'credits_refunded', reason, userId, amount: charged });
+        const refundResult = await creditManager.refundCredits(charged, reason);
+        // الحركة لا الطلب: هذه القيمة هي ما تحرّك في المحفظة فعلاً.
+        const refund = refundLogFields(charged, refundResult);
+        if (refund.anomaly) {
+          log.error({ msg: 'credits_refund_wallet_missing', reason, userId, ...refund });
+        } else {
+          log.info({ msg: 'credits_refunded', reason, userId, ...refund });
+        }
       },
       {
         onFailure: (reason, error) => {

@@ -63,13 +63,14 @@ export async function POST(req: NextRequest) {
     // الافتراضي «لا شيء» لا «رسالة شهرية»: سجل قديم بلا تفصيل خصم لا يجوز أن
     // يفتح ردّاً على محفظة. `refundCredits` يتجاهل صفراً، فالاتجاه الآمن هو هذا.
     const charged = claim.charged ?? { daily: 0, monthly: 0, rollover: 0, unlimited: false };
-    await new CreditManager(userId).refundCredits(charged, 'client_abort');
-    // السطر يقول ما طُلب من المحفظة فعلاً: التفصيل المسجَّل على الدور، لا «1»
-    // ثابتة. دور بلا خصم مسجَّل (زائر) أو خطة `unlimited` لا يخرج لها سطر
-    // `credits_refunded`، بل `credits_refund_skipped` بسببه، فلا يُقرأ السجل
-    // على أن ردّاً وقع لم يقع.
-    const refund = refundLogFields(charged);
-    if (refund.nothingToRefund) {
+    const refundResult = await new CreditManager(userId).refundCredits(charged, 'client_abort');
+    // السطر يوصف الحركة لا الطلب: `refundCredits` تُرجع ما تحرّك فعلاً.
+    const refund = refundLogFields(charged, refundResult);
+    if (refund.anomaly) {
+      // محفظة يجب أن توجد ولم توجد: ليست «رُدّ صفراً»، بل خلل له سطره واسمه،
+      // ويُكتب على وثيقة الدور ليقرأه فحص الاتساق.
+      log.error({ msg: 'credits_refund_wallet_missing', reason: 'client_abort', userId, turnId, ...refund });
+    } else if (refund.nothingToRefund) {
       log.info({ msg: 'credits_refund_skipped', reason: 'client_abort', userId, turnId, ...refund });
     } else {
       log.info({ msg: 'credits_refunded', reason: 'client_abort', userId, turnId, ...refund });
@@ -78,7 +79,10 @@ export async function POST(req: NextRequest) {
     // والاستدعاء الذي فتحه ميت. بلا هذا السطر يبقى الناتج `open` في `turn_costs`
     // فيُعدّ في تدقيق اليوم دوراً مهجوراً إلى الأبد (ظاهرة 2026-12-08).
     try {
-      await mirrorTurnCostOutcome(turnId, 'refunded', { refundReason: 'client_abort' });
+      await mirrorTurnCostOutcome(turnId, 'refunded', {
+        refundReason: 'client_abort',
+        ...(refund.anomaly ? { refundAnomaly: refund.anomaly } : {}),
+      });
     } catch (e) {
       log.warn({
         msg: 'turn_cost_mirror_failed',

@@ -21,6 +21,7 @@ import { pickProvider } from '@/src/lib/llm/providers';
 import { getModelInstance } from '@/src/lib/llm/adapters';
 import { logger } from '@/src/lib/logger';
 import { CreditManager } from '@/src/lib/billing/credit-manager';
+import { refundLogFields } from '@/src/lib/chat/refund-log';
 import { resolvePlanId } from '@/src/lib/billing/authoritative-plan';
 import { readUsage } from '@/src/lib/llm/pricing';
 import { costFieldsFor } from '@/src/lib/llm/cost-line';
@@ -202,6 +203,8 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // خلل الردّ (محفظة غائبة) يُثبَّت على وثيقة الدور بعد الالتقاط.
+  let refundAnomaly: string | undefined;
   let result;
   try {
     result = streamText({
@@ -256,8 +259,14 @@ export async function POST(req: NextRequest) {
     // فشل قبل أن يصل حرف واحد: يُرجع ما خُصم، فلا يُحسب جواب لم يوجد.
     if (charge.charged) {
       try {
-        await creditManager.refundCredits(charge.charged, 'stream_failed');
-        logger.info({ msg: 'stream_credits_refunded', userId: auth.uid, reason: 'stream_failed' });
+        const refundResult = await creditManager.refundCredits(charge.charged, 'stream_failed');
+        const refund = refundLogFields(charge.charged, refundResult);
+        if (refund.anomaly) {
+          refundAnomaly = refund.anomaly;
+          logger.error({ msg: 'stream_credits_refund_wallet_missing', userId: auth.uid, turnId, ...refund });
+        } else {
+          logger.info({ msg: 'stream_credits_refunded', userId: auth.uid, reason: 'stream_failed', turnId, ...refund });
+        }
       } catch (refundError) {
         logger.error({
           msg: 'stream_credits_refund_failed',
@@ -267,7 +276,11 @@ export async function POST(req: NextRequest) {
       }
     }
     await settleTurnRecord(turnId, 'refunded');
-    await settleTurnCost(turnId, { outcome: 'refunded', refundReason: 'stream_failed' });
+    await settleTurnCost(turnId, {
+      outcome: 'refunded',
+      refundReason: 'stream_failed',
+      ...(refundAnomaly ? { refundAnomaly } : {}),
+    });
     logger.error({ event: 'stream_start_failed', userId: auth.uid, error: e instanceof Error ? e.message : 'unknown' });
     return NextResponse.json({ error: 'stream_failed' }, { status: 502 });
   }

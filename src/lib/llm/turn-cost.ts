@@ -79,6 +79,8 @@ interface Acc {
   agents: Record<string, number>;
   outcome: TurnOutcome;
   refundReason?: string;
+  /** خلل في الردّ نفسه (محفظة غائبة)، يُكتب في الوثيقة ليقرأه تدقيق اليوم. */
+  refundAnomaly?: string;
   settledAtMs?: number;
   writes: number;
   rewriteTimer?: ReturnType<typeof setTimeout>;
@@ -239,6 +241,7 @@ function toDoc(acc: Acc): TurnCostDoc {
     ...(acc.mode ? { mode: acc.mode } : {}),
     outcome: acc.outcome,
     ...(acc.refundReason ? { refundReason: acc.refundReason } : {}),
+    ...(acc.refundAnomaly ? { refundAnomaly: acc.refundAnomaly } : {}),
     costUsd: Math.round(acc.costUsd * 1_000_000) / 1_000_000,
     lines: acc.lines,
     pricedLines: acc.pricedLines,
@@ -294,13 +297,21 @@ export async function snapshotTurnCost(turnId: string): Promise<void> {
  */
 export async function settleTurnCost(
   turnId: string,
-  result: { outcome: TurnOutcome; refundReason?: string; planId?: string; mode?: string },
+  result: {
+    outcome: TurnOutcome;
+    refundReason?: string;
+    planId?: string;
+    mode?: string;
+    /** خلل الردّ (محفظة غائبة) يُثبَّت على الوثيقة كما يُثبَّت الناتج. */
+    refundAnomaly?: string;
+  },
 ): Promise<void> {
   const acc = ACTIVE.get(turnId);
   if (!acc) return;
   if (!acc.settledAtMs) {
     acc.outcome = result.outcome;
     acc.refundReason = result.refundReason;
+    if (result.refundAnomaly) acc.refundAnomaly = result.refundAnomaly;
     acc.settledAtMs = Date.now();
     if (result.planId) acc.planId = result.planId;
     if (result.mode) acc.mode = result.mode;
@@ -326,7 +337,7 @@ export async function settleTurnCost(
 export async function mirrorTurnCostOutcome(
   turnId: string,
   outcome: TurnOutcome,
-  opts: { refundReason?: string; nowMs?: number; swept?: boolean } = {},
+  opts: { refundReason?: string; refundAnomaly?: string; nowMs?: number; swept?: boolean } = {},
 ): Promise<void> {
   if (!turnId || outcome === 'open') return;
   const { adminDb } = await import('@/src/lib/firebase-admin');
@@ -335,6 +346,7 @@ export async function mirrorTurnCostOutcome(
   const existing = snap.exists ? (snap.data() as { settledAt?: unknown }) : undefined;
   const patch: Record<string, unknown> = { outcome };
   if (opts.refundReason) patch.refundReason = opts.refundReason;
+  if (opts.refundAnomaly) patch.refundAnomaly = opts.refundAnomaly;
   if (opts.swept) patch.swept = true;
   if (typeof existing?.settledAt !== 'string') {
     patch.settledAt = new Date(opts.nowMs ?? Date.now()).toISOString();
