@@ -62,7 +62,9 @@ export interface DayAudit {
 }
 
 /** أقل ما نحتاجه من الوثيقة. لا نقرأ `userId` أصلاً، فلا يمكن أن يتسرّب. */
-interface AuditDoc {
+export interface AuditDoc {
+  /** معرّف الوثيقة = معرّف الدور. يُقرأ فقط ليتحقّق فحص الاتساق من دور واحد لكل معرّف. */
+  id?: unknown;
   settledAt?: unknown;
   costUsd?: unknown;
   mode?: unknown;
@@ -183,6 +185,7 @@ async function firestoreReader(sinceIso: string, untilIso: string, limit: number
   return snap.docs.map((d) => {
     const data = d.data() as Record<string, unknown>;
     return {
+      id: d.id,
       settledAt: data.settledAt,
       costUsd: data.costUsd,
       mode: data.mode,
@@ -190,6 +193,33 @@ async function firestoreReader(sinceIso: string, untilIso: string, limit: number
       unpricedLines: data.unpricedLines,
     };
   });
+}
+
+/** وثائق يوم واحد كما هي، مع نافذته. تفصل القراءة عن الجمع كي يفحص الاتساق
+ * الوثائق نفسها (معرّف وناتج لكل دور) لا المجاميع وحدها. */
+export interface DayDocsRead {
+  day: string;
+  sinceMs: number;
+  untilMs: number;
+  docs: AuditDoc[];
+  truncated: boolean;
+}
+
+/** يقرأ وثائق يوم واحد. يوم غير صالح يرمي: لا نُدوّر يوماً إلى يوم آخر. */
+export async function readDayDocs(
+  opts: { day?: string; now?: Date; reader?: AuditReader; limit?: number } = {},
+): Promise<DayDocsRead> {
+  const day = opts.day ?? todayUtc(opts.now ?? new Date());
+  const window = dayWindowUtc(day);
+  if (!window) throw new Error(`invalid day: ${day}`);
+  const limit = Math.min(opts.limit ?? AUDIT_DOC_LIMIT, AUDIT_DOC_LIMIT);
+  const reader = opts.reader ?? firestoreReader;
+  const docs = await reader(
+    new Date(window.sinceMs).toISOString(),
+    new Date(window.untilMs).toISOString(),
+    limit,
+  );
+  return { day, ...window, docs, truncated: docs.length >= limit };
 }
 
 /** يقرأ يوماً ويجمعه. تعذّر القراءة يُعلَن، ولا يُستبدل برقم من الذاكرة. */
@@ -202,15 +232,14 @@ export async function readDayAudit(opts: {
   const day = opts.day ?? todayUtc(opts.now ?? new Date());
   const window = dayWindowUtc(day);
   if (!window) throw new Error(`invalid day: ${day}`);
-  const limit = Math.min(opts.limit ?? AUDIT_DOC_LIMIT, AUDIT_DOC_LIMIT);
-  const reader = opts.reader ?? firestoreReader;
   try {
-    const docs = await reader(
-      new Date(window.sinceMs).toISOString(),
-      new Date(window.untilMs).toISOString(),
-      limit,
-    );
-    return auditDay(docs, { day, ...window, truncated: docs.length >= limit });
+    const read = await readDayDocs({ ...opts, day });
+    return auditDay(read.docs, {
+      day,
+      sinceMs: read.sinceMs,
+      untilMs: read.untilMs,
+      truncated: read.truncated,
+    });
   } catch (e) {
     return {
       source: 'unavailable',
