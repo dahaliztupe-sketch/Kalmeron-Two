@@ -46,6 +46,8 @@ export interface TurnCostDoc {
   outcome: TurnOutcome;
   refundReason?: string;
   costUsd: number;
+  /** الدور على حساب الاختبار المعلن: يُنسخ إلى الوثيقة ليستثنيه فحص الاتساق. */
+  probe?: boolean;
   lines: number;
   pricedLines: number;
   unpricedLines: number;
@@ -67,6 +69,7 @@ interface Acc {
   userId: string;
   planId?: string;
   mode?: string;
+  probe?: boolean;
   startedAtMs: number;
   costUsd: number;
   lines: number;
@@ -141,6 +144,8 @@ export function startTurnCost(args: {
   userId: string;
   planId?: string;
   mode?: string;
+  /** الدور على حساب الاختبار المعلن: يُثبَّت على وثيقة التكلفة نفسها. */
+  probe?: boolean;
 }): void {
   const now = Date.now();
   sweep(now);
@@ -149,6 +154,7 @@ export function startTurnCost(args: {
     userId: args.userId,
     planId: args.planId,
     mode: args.mode,
+    ...(args.probe ? { probe: true } : {}),
     startedAtMs: now,
     costUsd: 0,
     lines: 0,
@@ -243,6 +249,7 @@ function toDoc(acc: Acc): TurnCostDoc {
     ...(acc.refundReason ? { refundReason: acc.refundReason } : {}),
     ...(acc.refundAnomaly ? { refundAnomaly: acc.refundAnomaly } : {}),
     costUsd: Math.round(acc.costUsd * 1_000_000) / 1_000_000,
+    ...(acc.probe ? { probe: true } : {}),
     lines: acc.lines,
     pricedLines: acc.pricedLines,
     unpricedLines: acc.unpricedLines,

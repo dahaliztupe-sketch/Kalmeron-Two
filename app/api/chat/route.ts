@@ -407,6 +407,9 @@ export async function POST(req: NextRequest) {
     userId,
     planId: turnPlanId,
     mode: councilEnabled() ? 'specialist' : 'plain',
+    // نفس العلم الذي كُتب على وثيقة الدور: بدونه يقرأ فحص الاتساق وثيقة تكلفة
+    // بلا علامة فيحسب دور الفحص على أنه مستخدم حقيقي.
+    probe: qaUid !== '' && userId === qaUid,
   });
   // اللقطة الأولى: الوثيقة تُكتب الآن بناتج `open` وتكلفة صفر، قبل أي عمل
   // نموذج. بلا هذا السطر لا يُكتب شيء قبل التسوية، فدور يقتله المنصّة (مهلة،

@@ -69,3 +69,21 @@ describe('an anomaly the probe rule cannot account for is explained, not excused
     expect(result.trustworthy).toBe(false);
   });
 });
+
+describe('the flag reaches the document the check reads', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const route = fs.readFileSync(path.join(process.cwd(), 'app/api/chat/route.ts'), 'utf8');
+  const cost = fs.readFileSync(path.join(process.cwd(), 'src/lib/llm/turn-cost.ts'), 'utf8');
+
+  it('is passed when the cost record opens, not only on the turn record', () => {
+    expect(route).toContain("probe: qaUid !== '' && userId === qaUid,");
+    const start = route.indexOf('startTurnCost({');
+    const block = route.slice(start, start + 400);
+    expect(block).toContain('probe:');
+  });
+
+  it('is written onto the cost document', () => {
+    expect(cost).toContain('...(acc.probe ? { probe: true } : {}),');
+  });
+});
