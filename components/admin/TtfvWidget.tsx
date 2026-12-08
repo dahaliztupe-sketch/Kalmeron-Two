@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Clock, TrendingUp, Users, Sparkles } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface TtfvSummary {
   totalUsersWithSignup: number;
@@ -31,15 +32,24 @@ function fmtMs(ms: number | null): string {
  * P0-3 from the 45-expert business audit.
  */
 export function TtfvWidget() {
+  const { user } = useAuth();
   const [data, setData] = useState<TtfvSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // المسار محميّ بـ`requirePlatformAdmin`، وكان هذا الودجت يطلبه بلا ترويسة
+  // مصادقة، فيعود 401 دائماً: اللوحة لم تُحمَّل قط لأي مشرف (2026-12-08).
+  // التوكن يُقرأ من الجلسة نفسها التي تعرض الصفحة.
   useEffect(() => {
+    if (!user) return;
     let alive = true;
     (async () => {
       try {
-        const r = await fetch("/api/admin/ttfv-summary", { cache: "no-store" });
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const token = await user.getIdToken();
+        const r = await fetch("/api/admin/ttfv-summary", {
+          cache: "no-store",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!r.ok) throw new Error(r.status === 401 ? "متاح للمشرفين فقط" : `HTTP ${r.status}`);
         const j = (await r.json()) as TtfvSummary;
         if (alive) { setData(j); setError(null); }
       } catch (e) {
@@ -47,7 +57,7 @@ export function TtfvWidget() {
       }
     })();
     return () => { alive = false; };
-  }, []);
+  }, [user]);
 
   const activationRate = data && data.totalUsersWithSignup > 0
     ? Math.round((data.totalUsersWithFirstValue / data.totalUsersWithSignup) * 100)
