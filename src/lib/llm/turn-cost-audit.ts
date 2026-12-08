@@ -35,6 +35,11 @@ export interface DayAudit {
   until: string;
   turns: number;
   costUsd: number;
+  /**
+   * أدوار الفحص التي وُضعت جانباً: وثائق تحمل `probe: true`، أي أنها كُتبت على
+   * حساب الاختبار المعلن. تُطرح من كل رقم ومن كل شرط، والفحص يقول عددها ولماذا.
+   */
+  probeTurns?: number;
   byMode: AuditRow[];
   byOutcome: AuditRow[];
   /**
@@ -82,6 +87,8 @@ export interface AuditDoc {
   outcome?: unknown;
   unpricedLines?: unknown;
   refundAnomaly?: unknown;
+  /** كُتب في الوثيقة عند الإنشاء: الدور على حساب الاختبار المعلن، لا مستخدم. */
+  probe?: unknown;
 }
 
 function bumpRow(map: Map<string, AuditRow>, key: string, costUsd: number): void {
@@ -122,11 +129,16 @@ export function auditDay(
   let refundAnomalies = 0;
   let walletMissingAnomalies = 0;
   let chargeUnknownAnomalies = 0;
+  let probeTurns = 0;
   const nowMs = opts.nowMs ?? Date.now();
   const openOlderThanMinutes = opts.openOlderThanMinutes ?? DEFAULT_OPEN_OLDER_THAN_MINUTES;
   const staleMs = openOlderThanMinutes * 60_000;
 
   for (const doc of docs) {
+    if (doc.probe === true) {
+      probeTurns += 1;
+      continue;
+    }
     const settled = typeof doc.settledAt === 'string' ? Date.parse(doc.settledAt) : NaN;
     if (!Number.isFinite(settled)) {
       openTurns += 1;
@@ -175,6 +187,7 @@ export function auditDay(
     refundAnomalies,
     walletMissingAnomalies,
     chargeUnknownAnomalies,
+    probeTurns,
     truncated: Boolean(opts.truncated),
   };
 }

@@ -1,0 +1,54 @@
+import { describe, it, expect } from 'vitest';
+import { auditDay } from '@/src/lib/llm/turn-cost-audit';
+import { checkDayConsistency, PROBE_SET_ASIDE_RULE } from '@/src/lib/llm/ledger-consistency';
+
+const DAY = '2026-12-08';
+const SINCE = Date.parse('2026-12-08T00:00:00Z');
+const UNTIL = SINCE + 86_400_000;
+const at = (h: number) => new Date(SINCE + h * 3_600_000).toISOString();
+
+const probeDoc = {
+  id: 'qa-probe-1',
+  probe: true,
+  settledAt: at(10),
+  costUsd: 0.001,
+  mode: 'flash',
+  outcome: 'refunded',
+  refundAnomaly: 'charge_unknown',
+};
+
+const userDoc = (id: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  settledAt: at(11),
+  costUsd: 0.001,
+  mode: 'flash',
+  outcome: 'kept',
+  ...extra,
+});
+
+function run(docs: Record<string, unknown>[]) {
+  const audit = auditDay(docs, { day: DAY, sinceMs: SINCE, untilMs: UNTIL });
+  return { audit, result: checkDayConsistency(audit, docs) };
+}
+
+describe('probe turns are set aside, visibly', () => {
+  it('keeps a probe anomaly out of the numbers and says how many it set aside', () => {
+    const { audit, result } = run([probeDoc, userDoc('u1')]);
+    expect(audit.turns).toBe(1);
+    expect(audit.chargeUnknownAnomalies).toBe(0);
+    expect(result.trustworthy).toBe(true);
+    expect(result.setAside).toEqual({ probeTurns: 1, rule: PROBE_SET_ASIDE_RULE });
+  });
+
+  it('still fails for a turn that looks like a probe but carries no flag', () => {
+    const { result } = run([{ ...probeDoc, id: 'real-1', probe: undefined }, userDoc('u2')]);
+    expect(result.trustworthy).toBe(false);
+    expect(result.failed).toContain('no-refund-against-unknown-charge');
+    expect(result.setAside).toBeUndefined();
+  });
+
+  it('says nothing about setting aside when there were no probes', () => {
+    const { result } = run([userDoc('u3')]);
+    expect(result.setAside).toBeUndefined();
+  });
+});

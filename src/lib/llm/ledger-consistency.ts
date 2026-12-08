@@ -52,6 +52,13 @@ export interface ConsistencyCheck {
   numbers: Record<string, number | boolean | string>;
 }
 
+/**
+ * القاعدة المكتوبة التي يُستثنى بها دور الفحص. تُطبع في نتيجة الفحص نفسها مع
+ * العدد، فليست تصفية صامتة: الدور باقٍ في السجل، والفحص يقول إنه لم يُحسب.
+ */
+export const PROBE_SET_ASIDE_RULE =
+  'turns carrying probe: true, written on the declared QA account (QA_TEST_UID), are set aside from every number and every condition; a turn without that flag that looks like a probe still fails the check';
+
 export interface DayConsistency {
   day: string;
   source: DayAudit['source'];
@@ -62,6 +69,11 @@ export interface DayConsistency {
   checks: ConsistencyCheck[];
   /** سبب تعذّر القراءة، حين تعذّرت. */
   cause?: string;
+  /**
+   * ما وُضع جانباً قبل الفحص، ولماذا. يُطبع دائماً حين يوجد، فلا يكون استثناءً
+   * صامتاً: الدور يبقى في السجل، والفحص يقول إنه لم يُحسب.
+   */
+  setAside?: { probeTurns: number; rule: string };
 }
 
 function sumTurns(rows: AuditRow[]): number {
@@ -230,12 +242,14 @@ export function checkDayConsistency(
     noRefundAgainstUnknownCharge(audit),
   ];
   const failed = checks.filter((c) => !c.ok).map((c) => c.name);
+  const probeTurns = audit.probeTurns ?? 0;
   return {
     day: audit.day,
     source: audit.source,
     trustworthy: failed.length === 0,
     failed,
     checks,
+    ...(probeTurns > 0 ? { setAside: { probeTurns, rule: PROBE_SET_ASIDE_RULE } } : {}),
   };
 }
 
