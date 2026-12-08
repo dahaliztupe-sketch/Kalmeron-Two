@@ -40,6 +40,11 @@ export interface DayAudit {
    * حساب الاختبار المعلن. تُطرح من كل رقم ومن كل شرط، والفحص يقول عددها ولماذا.
    */
   probeTurns?: number;
+  /**
+   * الفجوة بين كتابة الدور وكتابة خصمه على أدوار هذا اليوم، بالملي ثانية.
+   * هي العرض الذي يقرأه زر الإيقاف قبل أن يجد خصمه، فتُقاس وتُطبع بدل تقديرها.
+   */
+  chargeGap?: { turns: number; minMs: number; p50Ms: number; maxMs: number };
   byMode: AuditRow[];
   byOutcome: AuditRow[];
   /**
@@ -89,6 +94,8 @@ export interface AuditDoc {
   refundAnomaly?: unknown;
   /** كُتب في الوثيقة عند الإنشاء: الدور على حساب الاختبار المعلن، لا مستخدم. */
   probe?: unknown;
+  /** من كتابة وثيقة الدور إلى كتابة خصمه، بالمللي ثانية. */
+  openToChargeMs?: unknown;
 }
 
 function bumpRow(map: Map<string, AuditRow>, key: string, costUsd: number): void {
@@ -130,6 +137,7 @@ export function auditDay(
   let walletMissingAnomalies = 0;
   let chargeUnknownAnomalies = 0;
   let probeTurns = 0;
+  const gaps: number[] = [];
   const nowMs = opts.nowMs ?? Date.now();
   const openOlderThanMinutes = opts.openOlderThanMinutes ?? DEFAULT_OPEN_OLDER_THAN_MINUTES;
   const staleMs = openOlderThanMinutes * 60_000;
@@ -139,6 +147,8 @@ export function auditDay(
       probeTurns += 1;
       continue;
     }
+    const gap = Number(doc.openToChargeMs);
+    if (Number.isFinite(gap) && gap >= 0) gaps.push(gap);
     const settled = typeof doc.settledAt === 'string' ? Date.parse(doc.settledAt) : NaN;
     if (!Number.isFinite(settled)) {
       openTurns += 1;
@@ -188,6 +198,19 @@ export function auditDay(
     walletMissingAnomalies,
     chargeUnknownAnomalies,
     probeTurns,
+    ...(gaps.length
+      ? {
+          chargeGap: (() => {
+            const sorted = [...gaps].sort((a, b) => a - b);
+            return {
+              turns: sorted.length,
+              minMs: sorted[0],
+              p50Ms: sorted[Math.floor(sorted.length / 2)],
+              maxMs: sorted[sorted.length - 1],
+            };
+          })(),
+        }
+      : {}),
     truncated: Boolean(opts.truncated),
   };
 }
@@ -231,6 +254,7 @@ async function firestoreReader(sinceIso: string, untilIso: string, limit: number
       // بلا هذا السطر يُقرأ الدور بلا علامة، فيُحسب دور فحص على أنه مستخدم
       // حقيقي — وهو ما حدث فعلاً على الإنتاج في 2026-12-08.
       probe: data.probe,
+      openToChargeMs: data.openToChargeMs,
     };
   });
 }

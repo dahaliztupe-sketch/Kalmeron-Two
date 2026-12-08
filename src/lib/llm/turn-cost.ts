@@ -48,6 +48,11 @@ export interface TurnCostDoc {
   costUsd: number;
   /** الدور على حساب الاختبار المعلن: يُنسخ إلى الوثيقة ليستثنيه فحص الاتساق. */
   probe?: boolean;
+  /**
+   * من كتابة وثيقة الدور إلى كتابة خصمه، بالمللي ثانية. هذا هو العرض الذي
+   * يقرأه زر الإيقاف قبل أن يجد خصمه، فقياسه هو ما يقرّر إن كان يمكن تقصيره.
+   */
+  openToChargeMs?: number;
   lines: number;
   pricedLines: number;
   unpricedLines: number;
@@ -70,6 +75,7 @@ interface Acc {
   planId?: string;
   mode?: string;
   probe?: boolean;
+  openToChargeMs?: number;
   startedAtMs: number;
   costUsd: number;
   lines: number;
@@ -146,6 +152,8 @@ export function startTurnCost(args: {
   mode?: string;
   /** الدور على حساب الاختبار المعلن: يُثبَّت على وثيقة التكلفة نفسها. */
   probe?: boolean;
+  /** الفجوة بين كتابة الدور وكتابة خصمه، كما قاسها المسار نفسه. */
+  openToChargeMs?: number;
 }): void {
   const now = Date.now();
   sweep(now);
@@ -155,6 +163,7 @@ export function startTurnCost(args: {
     planId: args.planId,
     mode: args.mode,
     ...(args.probe ? { probe: true } : {}),
+    ...(typeof args.openToChargeMs === 'number' ? { openToChargeMs: args.openToChargeMs } : {}),
     startedAtMs: now,
     costUsd: 0,
     lines: 0,
@@ -250,6 +259,7 @@ function toDoc(acc: Acc): TurnCostDoc {
     ...(acc.refundAnomaly ? { refundAnomaly: acc.refundAnomaly } : {}),
     costUsd: Math.round(acc.costUsd * 1_000_000) / 1_000_000,
     ...(acc.probe ? { probe: true } : {}),
+    ...(typeof acc.openToChargeMs === 'number' ? { openToChargeMs: acc.openToChargeMs } : {}),
     lines: acc.lines,
     pricedLines: acc.pricedLines,
     unpricedLines: acc.unpricedLines,
