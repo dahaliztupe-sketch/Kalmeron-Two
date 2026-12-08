@@ -228,6 +228,9 @@ async function firestoreReader(sinceIso: string, untilIso: string, limit: number
       outcome: data.outcome,
       unpricedLines: data.unpricedLines,
       refundAnomaly: data.refundAnomaly,
+      // بلا هذا السطر يُقرأ الدور بلا علامة، فيُحسب دور فحص على أنه مستخدم
+      // حقيقي — وهو ما حدث فعلاً على الإنتاج في 2026-12-08.
+      probe: data.probe,
     };
   });
 }
