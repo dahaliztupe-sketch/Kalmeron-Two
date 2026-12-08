@@ -22,23 +22,33 @@ function doc(settledAtMs: number, costUsd: number, modelMix: Record<string, numb
 }
 
 describe('aggregateTurnCosts', () => {
-  it('sums cost per model across turns and sorts the biggest first', () => {
+  it('counts calls per model across turns and sorts the busiest first', () => {
     const rollup = aggregateTurnCosts(
       [
-        doc(SINCE + 1_000, 0.02, { 'gemini-2.5-flash': 0.02 }),
-        doc(SINCE + 2_000, 0.03, { 'gemini-2.5-flash': 0.01, 'gpt-5': 0.02 }),
+        doc(SINCE + 1_000, 0.02, { 'gemini-2.5-flash': 1 }),
+        doc(SINCE + 2_000, 0.03, { 'gemini-2.5-flash': 2, 'gpt-5': 1 }),
       ],
       { sinceMs: SINCE, untilMs: UNTIL },
     );
     expect(rollup.source).toBe('ledger');
     expect(rollup.turns).toBe(2);
     expect(rollup.costUsd).toBeCloseTo(0.05, 10);
-    // flash: 0.02 + 0.01 = 0.03 على دورين، gpt-5: 0.02 على دور واحد.
+    // flash: 1 + 2 = 3 أسطر، gpt-5: سطر واحد.
     expect(rollup.byModel.map((r) => r.model)).toEqual(['gemini-2.5-flash', 'gpt-5']);
-    expect(rollup.byModel[0].costUsd).toBeCloseTo(0.03, 10);
-    expect(rollup.byModel[0].calls).toBe(2);
-    expect(rollup.byModel[1].costUsd).toBeCloseTo(0.02, 10);
+    expect(rollup.byModel[0].calls).toBe(3);
     expect(rollup.byModel[1].calls).toBe(1);
+  });
+
+  it('never reads a model count as dollars', () => {
+    // الحادثة: modelMix عدّاد أسطر، وجمعه في costUsd عرض «$12.0000» على الإنتاج
+    // بينما تكلفة اليوم في السجل 0.002922. العدد يجب أن يبقى عدداً.
+    const rollup = aggregateTurnCosts([doc(SINCE + 1_000, 0.002922, { 'gemini-3.5-flash-lite': 12 })], {
+      sinceMs: SINCE,
+      untilMs: UNTIL,
+    });
+    expect(rollup.costUsd).toBeCloseTo(0.002922, 10);
+    expect(rollup.byModel[0].calls).toBe(12);
+    expect(rollup.byModel[0].costUsd).toBe(0);
   });
 
   it('ignores turns outside the window instead of counting them', () => {
