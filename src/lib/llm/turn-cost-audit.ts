@@ -1,0 +1,193 @@
+/**
+ * تدقيق يوم واحد من سجل `turn_costs`: مجاميع فقط.
+ *
+ * سبب وجود الملف: `turn-cost-rollup.ts` يجمع يوم UTC الحالي لكل نموذج من أجل
+ * لوحة `/admin`، ولا يستطيع أحد غير مشرف منصة أن يقرأه. وتدقيق التكلفة يحتاج
+ * قراءة يوم كامل ومقارنته بسطور `llm_call` في السجل، بلا حساب مشرف.
+ *
+ * القاعدة التي بُني عليها (شرط صاحب المنتج، 2026-12-08): لا معرّف مستخدم ولا
+ * بريد ولا صفّ لكل مستخدم في أي مخرج. الوثيقة تُقرأ، ويُطرح منها كل ما يعرّف
+ * صاحبها، فلا يخرج من هنا إلا عدد وتكلفة وتوزيع.
+ *
+ * وحدود اليوم UTC لأن `turn_costs` يخزّن `settledAt` نصّ ISO، ولأن عدّاد
+ * المشروع يقصّ اليوم على UTC في مكان آخر؛ رقمان يقصّان اليوم بطريقتين لا يتفقان.
+ */
+
+/** حدّ أقصى لعدد الوثائق في القراءة الواحدة؛ بلوغه يُعلَن لا يُخفى. */
+export const AUDIT_DOC_LIMIT = 20000;
+
+/** صفّ مجمَّع واحد: عدد أدوار وتكلفتها، بلا صاحب. */
+export interface AuditRow {
+  key: string;
+  turns: number;
+  costUsd: number;
+}
+
+export interface DayAudit {
+  /** 'ledger' = قرأنا `turn_costs`؛ 'unavailable' = تعذّر، ولا ندّعي رقماً. */
+  source: 'ledger' | 'unavailable';
+  /** اليوم كما طُلب، بصيغة YYYY-MM-DD وبتوقيت UTC. */
+  day: string;
+  since: string;
+  until: string;
+  turns: number;
+  costUsd: number;
+  byMode: AuditRow[];
+  byOutcome: AuditRow[];
+  /** أدوار سُجّلت ولم تُسوَّ بعد: تكلفتها غير معروفة في السجل. */
+  openTurns: number;
+  /** سطور نداء بلا سعر معلن: عدد يُعلَن، لا يُخمَّن. */
+  unpricedLines: number;
+  /** true حين بلغنا سقف القراءة، فالمجاميع حدّ أدنى لا مجموع كامل. */
+  truncated: boolean;
+  cause?: string;
+}
+
+/** أقل ما نحتاجه من الوثيقة. لا نقرأ `userId` أصلاً، فلا يمكن أن يتسرّب. */
+interface AuditDoc {
+  settledAt?: unknown;
+  costUsd?: unknown;
+  mode?: unknown;
+  outcome?: unknown;
+  unpricedLines?: unknown;
+}
+
+function bumpRow(map: Map<string, AuditRow>, key: string, costUsd: number): void {
+  const row = map.get(key) ?? { key, turns: 0, costUsd: 0 };
+  row.turns += 1;
+  row.costUsd += costUsd;
+  map.set(key, row);
+}
+
+function rounded(value: number): number {
+  return Math.round(value * 1_000_000) / 1_000_000;
+}
+
+/**
+ * يجمع الوثائق في مجاميع اليوم. دالة نقية، فتُختبر بلا Firestore.
+ * الوثيقة التي لا تاريخ تسوية لها تُعدّ مفتوحة ولا تُنسب إلى اليوم.
+ */
+export function auditDay(
+  docs: AuditDoc[],
+  opts: { day: string; sinceMs: number; untilMs: number; truncated?: boolean },
+): DayAudit {
+  const byMode = new Map<string, AuditRow>();
+  const byOutcome = new Map<string, AuditRow>();
+  let turns = 0;
+  let costUsd = 0;
+  let openTurns = 0;
+  let unpricedLines = 0;
+
+  for (const doc of docs) {
+    const settled = typeof doc.settledAt === 'string' ? Date.parse(doc.settledAt) : NaN;
+    if (!Number.isFinite(settled)) {
+      openTurns += 1;
+      continue;
+    }
+    if (settled < opts.sinceMs || settled >= opts.untilMs) continue;
+    const cost = Number(doc.costUsd);
+    const amount = Number.isFinite(cost) ? cost : 0;
+    const mode = typeof doc.mode === 'string' && doc.mode ? doc.mode : 'unknown';
+    const outcome = typeof doc.outcome === 'string' && doc.outcome ? doc.outcome : 'unknown';
+    turns += 1;
+    costUsd += amount;
+    const unpriced = Number(doc.unpricedLines);
+    if (Number.isFinite(unpriced)) unpricedLines += unpriced;
+    bumpRow(byMode, mode, amount);
+    bumpRow(byOutcome, outcome, amount);
+  }
+
+  const finish = (rows: AuditRow[]): AuditRow[] =>
+    rows
+      .map((row) => ({ ...row, costUsd: rounded(row.costUsd) }))
+      .sort((a, b) => b.costUsd - a.costUsd || a.key.localeCompare(b.key));
+
+  return {
+    source: 'ledger',
+    day: opts.day,
+    since: new Date(opts.sinceMs).toISOString(),
+    until: new Date(opts.untilMs).toISOString(),
+    turns,
+    costUsd: rounded(costUsd),
+    byMode: finish([...byMode.values()]),
+    byOutcome: finish([...byOutcome.values()]),
+    openTurns,
+    unpricedLines,
+    truncated: Boolean(opts.truncated),
+  };
+}
+
+/** بداية يوم UTC لصيغة YYYY-MM-DD، أو null إن كانت الصيغة غير صالحة. */
+export function dayWindowUtc(day: string): { sinceMs: number; untilMs: number } | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const sinceMs = Date.parse(`${day}T00:00:00.000Z`);
+  if (!Number.isFinite(sinceMs)) return null;
+  // التاريخ المستحيل (2026-02-30) يُرفض: لا نُدقّق يوماً لم يوجد.
+  if (new Date(sinceMs).toISOString().slice(0, 10) !== day) return null;
+  return { sinceMs, untilMs: sinceMs + 86_400_000 };
+}
+
+/** اليوم الحالي بتوقيت UTC بصيغة YYYY-MM-DD. */
+export function todayUtc(now: Date = new Date()): string {
+  return now.toISOString().slice(0, 10);
+}
+
+export type AuditReader = (sinceIso: string, untilIso: string, limit: number) => Promise<AuditDoc[]>;
+
+async function firestoreReader(sinceIso: string, untilIso: string, limit: number): Promise<AuditDoc[]> {
+  const { adminDb } = await import('@/src/lib/firebase-admin');
+  const snap = await adminDb
+    .collection('turn_costs')
+    .where('settledAt', '>=', sinceIso)
+    .where('settledAt', '<', untilIso)
+    .orderBy('settledAt', 'desc')
+    .limit(limit)
+    .get();
+  return snap.docs.map((d) => {
+    const data = d.data() as Record<string, unknown>;
+    return {
+      settledAt: data.settledAt,
+      costUsd: data.costUsd,
+      mode: data.mode,
+      outcome: data.outcome,
+      unpricedLines: data.unpricedLines,
+    };
+  });
+}
+
+/** يقرأ يوماً ويجمعه. تعذّر القراءة يُعلَن، ولا يُستبدل برقم من الذاكرة. */
+export async function readDayAudit(opts: {
+  day?: string;
+  now?: Date;
+  reader?: AuditReader;
+  limit?: number;
+} = {}): Promise<DayAudit> {
+  const day = opts.day ?? todayUtc(opts.now ?? new Date());
+  const window = dayWindowUtc(day);
+  if (!window) throw new Error(`invalid day: ${day}`);
+  const limit = Math.min(opts.limit ?? AUDIT_DOC_LIMIT, AUDIT_DOC_LIMIT);
+  const reader = opts.reader ?? firestoreReader;
+  try {
+    const docs = await reader(
+      new Date(window.sinceMs).toISOString(),
+      new Date(window.untilMs).toISOString(),
+      limit,
+    );
+    return auditDay(docs, { day, ...window, truncated: docs.length >= limit });
+  } catch (e) {
+    return {
+      source: 'unavailable',
+      day,
+      since: new Date(window.sinceMs).toISOString(),
+      until: new Date(window.untilMs).toISOString(),
+      turns: 0,
+      costUsd: 0,
+      byMode: [],
+      byOutcome: [],
+      openTurns: 0,
+      unpricedLines: 0,
+      truncated: false,
+      cause: e instanceof Error ? `${e.name}: ${e.message}` : String(e),
+    };
+  }
+}
