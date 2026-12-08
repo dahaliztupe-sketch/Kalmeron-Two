@@ -21,7 +21,7 @@ import { runWithLearningContext } from '@/src/lib/learning/context';
 import { createSettlement, type Settlement } from '@/src/lib/billing/settlement';
 import { isTerminalEvent } from '@/src/lib/chat/stream-outcome';
 import { openTurn, noteDeliveredChars, settleTurnRecord, readTurnStatus } from '@/src/lib/chat/turn-registry';
-import { startTurnCost, settleTurnCost } from '@/src/lib/llm/turn-cost';
+import { startTurnCost, settleTurnCost, snapshotTurnCost } from '@/src/lib/llm/turn-cost';
 import { providerRefusal } from '@/src/lib/llm/provider-refusal';
 import {
   projectCapacityFromError,
@@ -375,6 +375,11 @@ export async function POST(req: NextRequest) {
     planId: turnPlanId,
     mode: councilEnabled() ? 'specialist' : 'plain',
   });
+  // اللقطة الأولى: الوثيقة تُكتب الآن بناتج `open` وتكلفة صفر، قبل أي عمل
+  // نموذج. بلا هذا السطر لا يُكتب شيء قبل التسوية، فدور يقتله المنصّة (مهلة،
+  // نفاد ذاكرة، إعادة نشر) يختفي من السجل تماماً بينما الخصم وقع والمزوّد
+  // حسب رموزه. مسار الدفق عالج هذا في #590؛ هذا المسار لم يعالجه.
+  await snapshotTurnCost(requestId);
 
 
   // PII redaction قبل تمرير المحتوى لأي LLM (audit + privacy).
