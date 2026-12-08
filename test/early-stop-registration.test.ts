@@ -45,7 +45,8 @@ describe('the turn record exists before the charge', () => {
 
 describe('an unknown charge is never read as zero', () => {
   it('a stop against a pending charge answers charge_unknown', () => {
-    expect(registry).toContain('if (data.chargePending === true || !data.charged) return { verdict: \'charge_unknown\' }');
+    expect(registry).toContain("if (data.chargePending === true) return { verdict: 'charge_unknown', pending: true };");
+    expect(registry).toContain("if (!data.charged) return { verdict: 'charge_unknown' };");
   });
 
   it('the sweeper treats a pending charge as unknown', () => {

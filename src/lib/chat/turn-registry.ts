@@ -282,6 +282,11 @@ export interface AbortClaim {
   verdict: AbortVerdict;
   /** What to give back, read from the record so the refund matches the charge. */
   charged?: ChargedBreakdown;
+  /**
+   * The charge has not been noted yet but is on its way, so this answer is
+   * temporary: a stop should read again rather than give up and keep the credit.
+   */
+  pending?: boolean;
 }
 
 export async function claimAbort(requestId: string, userId: string): Promise<AbortClaim> {
@@ -296,9 +301,11 @@ export async function claimAbort(requestId: string, userId: string): Promise<Abo
       if (data.status !== 'open') return { verdict: 'already_settled' };
       const delivered = typeof data.deliveredChars === 'number' ? data.deliveredChars : 0;
       if (delivered > ABORT_REFUND_MAX_DELIVERED_CHARS) return { verdict: 'too_late' };
-      // الخصم لم يُسجَّل بعد، أو سجل قديم بلا تفصيل: لا يُطالب بردّ على رقم لم
-      // يُكتب، ولا يُغلق كـ«لا شيء».
-      if (data.chargePending === true || !data.charged) return { verdict: 'charge_unknown' };
+      // الخصم لم يُسجَّل بعد: هذا يزول خلال أجزاء من الثانية، فيُعلَم بأنه مؤقت
+      // كي ينتظره زر الإيقاف بدل أن يخسر الرصيد. سجل قديم بلا تفصيل لا يزول،
+      // فلا يُنتظر.
+      if (data.chargePending === true) return { verdict: 'charge_unknown', pending: true };
+      if (!data.charged) return { verdict: 'charge_unknown' };
       tx.set(
         ref,
         {
