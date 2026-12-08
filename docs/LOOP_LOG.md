@@ -83,6 +83,8 @@ supersedes one, it gets its own line and says so.
 
 | 2026-12-08 08:05 | #581 | `2b9e13b9` | the delivered count keeps up with the answer: the record was written once on the first chunk and never again, so a turn whose answer had streamed in several chunks still looked refundable to a stop. One more write, at the moment the running total crosses the 200-character limit; the change can only make a refund less likely | production, QA account, two stopped turns at 7 and 12 seconds: both refunded, which was correct because the answer had not delivered 200 characters by then, and both wallets returned to 2864. The too_late branch itself is not reachable from the UI, and that is stated rather than claimed. Locally 22 tests, typecheck and lint | `git revert 2b9e13b9` |
 
+| 2026-12-08 09:12 | #583 | `586cfae6` | the turn record has a retention window: `chat_turns` was added 2026-12-08 and the purge covered `turn_costs` only, so it grew one document per turn forever. 30-day window, overridable by env, wired into the existing reset-credits cron so the cron count does not change; an open record is never deleted at any age, because deleting one turns a real stop into `not_found` while the charge stands | locally 13 new tests plus the existing retention suite (17 passing), typecheck and lint, and production verified on /api/version as 586cfae. The purge itself has not run against Firestore yet: the next nightly run's `turn_record_purge_ran` line is the check | `git revert 586cfae6` |
+
 ## Adding a line
 
 - One line per pull request, appended at merge, in the order merged.
