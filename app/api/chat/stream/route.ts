@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
   const rl = rateLimitAgent(auth.uid, 'chat_stream', { limit: 20, windowMs: 60_000 });
   if (!rl.allowed) return rateLimitResponse();
 
-  let body: { messages?: UIMessage[]; system?: string };
+  let body: { messages?: UIMessage[]; system?: string; requestId?: string };
   try {
     body = await req.json();
   } catch {
@@ -137,7 +137,12 @@ export async function POST(req: NextRequest) {
   // الوثيقة تُكتب مرة عند الفتح بناتج `open` وتكلفة صفر: دفق يقطعه العميل قبل
   // أي تسوية يترك أثراً "حدث دور ولم نعرف تكلفته" بدل أن يختفي. ثم تُكتب مرة
   // أخرى في onFinish بالمجموع الحقيقي والناتج kept.
-  const turnId = req.headers.get('X-Request-ID') || crypto.randomUUID();
+  // المعرّف من الجسم أولاً، كما في `app/api/chat/route.ts`: الترويسة تُسقَط قبل
+  // أن تصل إلى الدالة (مقيس على الإنتاج 2026-12-08: زر الإيقاف أرسل معرّفاً لم
+  // تُكتب الوثيقة تحته، فردّ `not_found` ولم يُرَدّ شيء). الجسم يحمل المعرّف نفسه
+  // ولا يُسقَط.
+  const bodyRequestId = typeof body.requestId === 'string' ? body.requestId : '';
+  const turnId = bodyRequestId || req.headers.get('X-Request-ID') || crypto.randomUUID();
   const plan = await resolvePlanId(auth.uid).catch(() => null);
   // الدور يُكتب في `chat_turns` كما في مسار المحادثة. بلا هذا السطر لا يعرف
   // زر الإيقاف هذا الدور (يردّ `not_found` فلا يردّ شيئاً)، ولا تراه المغسلة،

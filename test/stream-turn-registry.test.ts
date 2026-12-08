@@ -16,6 +16,12 @@ describe('stream route registers its turn', () => {
     expect(source).toMatch(/openTurn\(turnId, auth\.uid, charge\.charged/);
   });
 
+  it('takes the turn id from the body before the header', () => {
+    // الترويسة تُسقَط على الإنتاج، فيبقى زر الإيقاف لا يجد الدور.
+    expect(source).toMatch(/body\.requestId/);
+    expect(source).toMatch(/bodyRequestId \|\| req\.headers\.get\('X-Request-ID'\)/);
+  });
+
   it('records what actually reached the screen, on the stop button line', () => {
     expect(source).toContain('noteDeliveredChars');
     expect(source).toContain('ABORT_REFUND_MAX_DELIVERED_CHARS');

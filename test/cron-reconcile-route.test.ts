@@ -41,6 +41,7 @@ vi.mock('@/src/lib/chat/turn-sweeper', () => ({
     truncated: false,
   }),
   reconcileClosedTurns: async () => ({ checked: 0, reconciled: 0, failed: 0, truncated: false }),
+  sweepOrphanLedgerTurns: async () => ({ scanned: 0, closed: 0, failed: 0, truncated: false }),
 }));
 vi.mock('@/src/lib/logger', () => ({
   logger: { info: () => {}, warn: () => {}, error: () => {} },
