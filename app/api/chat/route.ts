@@ -20,7 +20,7 @@ import { toErrorDetails } from '@/src/lib/errors/to-message';
 import { runWithLearningContext } from '@/src/lib/learning/context';
 import { createSettlement, type Settlement } from '@/src/lib/billing/settlement';
 import { isTerminalEvent } from '@/src/lib/chat/stream-outcome';
-import { openTurn, noteDeliveredChars, settleTurnRecord } from '@/src/lib/chat/turn-registry';
+import { openTurn, noteDeliveredChars, settleTurnRecord, readTurnStatus } from '@/src/lib/chat/turn-registry';
 import { startTurnCost, settleTurnCost } from '@/src/lib/llm/turn-cost';
 import { providerRefusal } from '@/src/lib/llm/provider-refusal';
 import {
@@ -209,6 +209,14 @@ export async function POST(req: NextRequest) {
   // الدور الشهري المحجوز لهذا الطلب: يُرجع مرة واحدة إن انتهى الطلب بلا جواب.
 
   const settleRefund = async (reason: string) => {
+    // The stop claims the refund in its own request and marks the record. If it
+    // got there first, giving the credit back here would be the second refund of
+    // the same turn - so the record decides, not the order the two paths run in.
+    const already = await readTurnStatus(turnId);
+    if (already && already !== 'open') {
+      log.info({ msg: 'turn_refund_skipped', turnId, status: already, reason });
+      return false;
+    }
     const refunded = await settlement.refund(reason);
     if (refunded) void settleTurnRecord(turnId, 'refunded');
     // تكلفة الدور تُكتب عند التسوية، مرة واحدة، في وثيقة تبقى بعد انتهاء الطلب.
@@ -223,8 +231,18 @@ export async function POST(req: NextRequest) {
   };
   const settleKeep = () => {
     settlement.keep();
-    void settleTurnRecord(turnId, 'kept');
-    void settleTurnCost(requestId, { outcome: 'kept' });
+    void (async () => {
+      const status = await settleTurnRecord(turnId, 'kept');
+      if (status === 'refunded') {
+        // A stop already gave this turn back. The request kept generating because
+        // the client leaving does not stop it, but the cost line must not claim a
+        // charge the wallet never paid.
+        log.info({ msg: 'turn_settled_after_abort', turnId, userId });
+        await settleTurnCost(requestId, { outcome: 'refunded', refundReason: 'client_abort' });
+        return;
+      }
+      await settleTurnCost(requestId, { outcome: 'kept' });
+    })();
   };
 
   // معرّف الخطة يُقرأ مرة واحدة ويُكتب في سجل تكلفة الدور عند التسوية.
