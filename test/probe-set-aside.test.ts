@@ -93,3 +93,21 @@ describe('the flag reaches the document the check reads', () => {
     expect(auditSrc).toContain('probe: data.probe,');
   });
 });
+
+describe('the gap between the record write and the charge note is measured, not guessed', () => {
+  it('reports min, median and max over the day', () => {
+    const docs = [
+      userDoc('g1', { openToChargeMs: 300 }),
+      userDoc('g2', { openToChargeMs: 500 }),
+      userDoc('g3', { openToChargeMs: 900 }),
+    ];
+    const { audit, result } = run(docs);
+    expect(audit.chargeGap).toEqual({ turns: 3, minMs: 300, p50Ms: 500, maxMs: 900 });
+    expect(result.chargeGap?.maxMs).toBe(900);
+  });
+
+  it('says nothing when no turn carries a measurement', () => {
+    const { result } = run([userDoc('g4')]);
+    expect(result.chargeGap).toBeUndefined();
+  });
+});

@@ -282,6 +282,7 @@ export async function POST(req: NextRequest) {
 
   // معرّف الخطة يُقرأ مرة واحدة ويُكتب في سجل تكلفة الدور عند التسوية.
   let turnPlanId = 'guest';
+  let chargeNotedAtMs = 0;
 
   // الوثيقة تُكتب قبل الخصم لا بعده (2026-12-08): إيقاف في الثانية الأولى كان
   // يجيب `not_found` لأن الوثيقة لم تكن قد كُتبت بعد، فيبقى الدور بلا ردّ حتى
@@ -291,6 +292,7 @@ export async function POST(req: NextRequest) {
   // الاتساق أن يستثني أدوار الفحص ويقول ذلك في نتيجته. لا شيء آخر يُعلَّم.
   const qaUid = (process.env.QA_TEST_UID || '').trim();
   const isProbe = tokenProbe || (qaUid !== '' && userId === qaUid);
+  const turnOpenedAtMs = Date.now();
   await openTurn(turnId, userId, undefined, {
     chargePending: userId !== 'guest-system',
     probe: isProbe,
@@ -364,6 +366,8 @@ export async function POST(req: NextRequest) {
     // purpose: a missing record makes a stop `not_found`, never a refund of
     // something we cannot see.
     await noteTurnCharge(turnId, charged ?? undefined);
+    // قياس الفجوة التي يقرأها زر الإيقاف: من كتابة الدور إلى كتابة خصمه.
+    chargeNotedAtMs = Date.now();
     // The line that makes an id mismatch visible in the runtime log instead of
     // showing up later as a stop that quietly refunds nothing.
     log.info({
@@ -415,6 +419,7 @@ export async function POST(req: NextRequest) {
     // نفس العلم الذي كُتب على وثيقة الدور: بدونه يقرأ فحص الاتساق وثيقة تكلفة
     // بلا علامة فيحسب دور الفحص على أنه مستخدم حقيقي.
     probe: isProbe,
+    ...(chargeNotedAtMs ? { openToChargeMs: chargeNotedAtMs - turnOpenedAtMs } : {}),
   });
   // اللقطة الأولى: الوثيقة تُكتب الآن بناتج `open` وتكلفة صفر، قبل أي عمل
   // نموذج. بلا هذا السطر لا يُكتب شيء قبل التسوية، فدور يقتله المنصّة (مهلة،

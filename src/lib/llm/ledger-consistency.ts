@@ -74,6 +74,8 @@ export interface DayConsistency {
    * صامتاً: الدور يبقى في السجل، والفحص يقول إنه لم يُحسب.
    */
   setAside?: { probeTurns: number; rule: string };
+  /** الفجوة المقيسة بين كتابة الدور وكتابة خصمه، حين قِيست. */
+  chargeGap?: { turns: number; minMs: number; p50Ms: number; maxMs: number };
 }
 
 function sumTurns(rows: AuditRow[]): number {
@@ -270,6 +272,7 @@ export function checkDayConsistency(
     failed,
     checks,
     ...(probeTurns > 0 ? { setAside: { probeTurns, rule: PROBE_SET_ASIDE_RULE } } : {}),
+    ...(audit.chargeGap ? { chargeGap: audit.chargeGap } : {}),
   };
 }
 
