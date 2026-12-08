@@ -16,7 +16,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth } from '@/src/lib/firebase-admin';
 import { CreditManager } from '@/src/lib/billing/credit-manager';
 import { createRequestLogger } from '@/src/lib/logger';
-import { claimAbort, releaseAbortClaim } from '@/src/lib/chat/turn-registry';
+import { releaseAbortClaim } from '@/src/lib/chat/turn-registry';
+import { claimAbortWithWait } from '@/src/lib/chat/abort-wait';
 import { refundLogFields } from '@/src/lib/chat/refund-log';
 import { mirrorTurnCostOutcome } from '@/src/lib/llm/turn-cost';
 import { rateLimitAgent, rateLimitResponse } from '@/src/lib/security/rate-limit';
@@ -49,8 +50,20 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'requestId required' }, { status: 400 });
   }
 
-  const claim = await claimAbort(turnId, userId);
+  // الإيقاف يصل أحياناً قبل أن يكتب طلب المحادثة وثيقته: قياس 2026-12-08 على
+  // الإنتاج، إيقاف في 1.2 ثانية أجاب not_found وبقي الرصيد مخصوماً. نُعيد
+  // القراءة داخل حدّ صارم (ثانية واحدة في أسوأ الحالات) ثم نقول ما وجدناه.
+  const claim = await claimAbortWithWait(turnId, userId);
   const verdict = claim.verdict;
+  if (claim.attempts > 1) {
+    log.info({
+      msg: 'chat_abort_waited_for_record',
+      turnId,
+      attempts: claim.attempts,
+      waitedMs: claim.waitedMs,
+      verdict,
+    });
+  }
 
   if (verdict === 'charge_unknown') {
     // لا نُردّ على تفصيل لم يُسجَّل، ولا نقول «لا شيء خُصم»: نقول إننا لا نعرف.
