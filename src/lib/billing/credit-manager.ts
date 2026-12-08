@@ -34,6 +34,27 @@ export interface ChargedBreakdown {
 }
 
 /**
+ * ما تحرّك فعلاً حين طُلب ردّ.
+ *
+ * السبب: `refundCredits` كانت تُرجع `void`، فلا يعرف المنادي إن تحرّكت المحفظة
+ * أم لا: خطة `unlimited`، أو تفصيل كله أصفار، أو محفظة يجب أن توجد ولم توجد.
+ * كلها كانت تبدو من الخارج «رُدّ»، والسجل يقول `credits_refunded` في الحالات
+ * الثلاث. القيمة المُرجَعة وصفٌ لما حدث، ولا تغيّر من يُردّ له ولا كم.
+ *
+ * `wallet_missing` ليست «رُدّ صفراً»: وثيقة محفظة يجب أن تكون موجودة وليست،
+ * فتُسجَّل كخلل قائم بذاته بدل أن تُقرأ ردّاً ناجحاً.
+ */
+export type RefundOutcome = 'moved' | 'unlimited' | 'nothing_charged' | 'wallet_missing';
+
+export interface RefundResult {
+  outcome: RefundOutcome;
+  /** ما تحرّك في المحفظة فعلاً. أصفار حين لم يتحرّك شيء. */
+  moved: { daily: number; monthly: number; rollover: number; amount: number };
+  /** الخطة كما قرأتها المحفظة. غائبة حين لا محفظة تُقرأ. */
+  plan?: string;
+}
+
+/**
  * ما رآه الخصم في المحفظة وما كتبه فيها، في سطر واحد.
  *
  * الشكوى التي وُلد منها: خصم يقول `success: true` ورصيد يعود إلى 100 بعد
@@ -121,16 +142,18 @@ export class CreditManager {
    *
    * Idempotency is the caller's job: settle once per request.
    */
-  async refundCredits(charged: ChargedBreakdown, reason: string): Promise<void> {
-    if (charged.unlimited) return;
+  async refundCredits(charged: ChargedBreakdown, reason: string): Promise<RefundResult> {
+    const nothing = { daily: 0, monthly: 0, rollover: 0, amount: 0 };
+    if (charged.unlimited) return { outcome: 'unlimited', moved: nothing };
     const amount = charged.daily + charged.monthly + charged.rollover;
-    if (amount <= 0) return;
+    if (amount <= 0) return { outcome: 'nothing_charged', moved: nothing };
 
     const walletRef = adminDb.collection('user_credits').doc(this.userId);
-    await adminDb.runTransaction(async (transaction) => {
+    return adminDb.runTransaction(async (transaction): Promise<RefundResult> => {
       const walletDoc = await transaction.get(walletRef);
       const wallet = walletDoc.data() as CreditWallet | undefined;
-      if (!wallet) return;
+      // محفظة غائبة ليست ردّاً بصفر: الدور خُصم من محفظة يجب أن تكون هنا.
+      if (!wallet) return { outcome: 'wallet_missing', moved: nothing };
 
       // الردّ لا يتجاوز حدّ الخطة أبداً. التسلسل الذي يفتح الثغرة: خصم قبل
       // التصفير، فشل بعد التصفير، فيقع الردّ في الفترة الجديدة فوق رصيدها
@@ -169,6 +192,11 @@ export class CreditManager {
         remainingDaily: capDaily,
         remainingMonthly: capMonthly,
       });
+      return {
+        outcome: 'moved',
+        moved: { daily: charged.daily, monthly: charged.monthly, rollover: charged.rollover, amount },
+        ...(wallet.plan ? { plan: wallet.plan } : {}),
+      };
     });
   }
 

@@ -49,6 +49,7 @@ describe('checkDayConsistency', () => {
       'parts-sum-to-whole',
       'one-outcome-per-turn',
       'no-turn-open-past-timeout',
+      'no-refund-that-moved-nothing',
     ]);
     expect(result.checks.every((c) => c.ok)).toBe(true);
     expect(result.checks[0]!.numbers.turns).toBe(3);
@@ -113,6 +114,14 @@ describe('checkDayConsistency', () => {
     const result = checkDayConsistency(audit, clean);
     expect(result.failed).toEqual(['no-turn-open-past-timeout']);
     expect(result.checks[2]!.detail).toContain('the sweeper times out at 15');
+  });
+
+  it('fails when a refund was claimed against a missing wallet', () => {
+    const docs = [...clean, doc('t7', SINCE + 9_000, 0.0008, 'refunded', { refundAnomaly: 'wallet_missing' })];
+    const result = checkDayConsistency(auditOf(docs), docs);
+    expect(result.trustworthy).toBe(false);
+    expect(result.failed).toEqual(['no-refund-that-moved-nothing']);
+    expect(result.checks[3]!.numbers.refundAnomalies).toBe(1);
   });
 
   it('never calls an unreadable ledger trustworthy', () => {

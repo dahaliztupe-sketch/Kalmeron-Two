@@ -7,6 +7,7 @@ import { logger } from '@/src/lib/logger';
 import { resolvePlanId } from '@/src/lib/billing/authoritative-plan';
 import { councilEnabled, councilTurnCost } from '@/src/lib/llm/turn-budget';
 import { CreditManager, type ChargedBreakdown } from '@/src/lib/billing/credit-manager';
+import { refundLogFields } from '@/src/lib/chat/refund-log';
 import { geminiModel } from '@/src/lib/model-ids';
 
 export const runtime = 'nodejs';
@@ -140,8 +141,13 @@ export async function POST(req: NextRequest) {
     // مجلس فشل بلا جواب: يُرجع ما خُصم، فلا يُحسب على المستخدم مجلس لم يجبه.
     if (councilCharge) {
       try {
-        await councilCharge.manager.refundCredits(councilCharge.charged, 'council_failed');
-        logger.info({ msg: 'council_credits_refunded', userId, credits: councilTurnCost() });
+        const refundResult = await councilCharge.manager.refundCredits(councilCharge.charged, 'council_failed');
+        const refund = refundLogFields(councilCharge.charged, refundResult);
+        if (refund.anomaly) {
+          logger.error({ msg: 'council_credits_refund_wallet_missing', userId, ...refund });
+        } else {
+          logger.info({ msg: 'council_credits_refunded', userId, credits: councilTurnCost(), ...refund });
+        }
       } catch (refundError) {
         logger.error({
           msg: 'council_credits_refund_failed',

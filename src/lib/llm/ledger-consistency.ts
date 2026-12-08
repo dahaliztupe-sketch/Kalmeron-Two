@@ -39,7 +39,8 @@ const COST_EPSILON = 1e-6;
 export type ConsistencyCheckName =
   | 'parts-sum-to-whole'
   | 'one-outcome-per-turn'
-  | 'no-turn-open-past-timeout';
+  | 'no-turn-open-past-timeout'
+  | 'no-refund-that-moved-nothing';
 
 export interface ConsistencyCheck {
   name: ConsistencyCheckName;
@@ -162,6 +163,24 @@ function noTurnOpenPastTimeout(audit: DayAudit, timeoutMinutes: number): Consist
   };
 }
 
+/**
+ * ردّ طُلب فلم يتحرّك شيء لأن المحفظة غائبة: ليس صفراً عادياً بل خلل.
+ *
+ * قرار صاحب المنتج (2026-12-08 22:04): محفظة يجب أن توجد ولم توجد تُسجَّل
+ * بذاتها، ويفحصها تدقيق اليوم. الوثيقة تحمل `refundAnomaly`، وهذا الشرط يعدّها.
+ */
+function noRefundThatMovedNothing(audit: DayAudit): ConsistencyCheck {
+  const ok = audit.refundAnomalies === 0;
+  return {
+    name: 'no-refund-that-moved-nothing',
+    ok,
+    detail: ok
+      ? 'no turn recorded a refund against a missing wallet'
+      : `${audit.refundAnomalies} turn(s) asked for a refund with no wallet document`,
+    numbers: { refundAnomalies: audit.refundAnomalies },
+  };
+}
+
 /** الفحص نفسه: دالة نقية، تُختبر بلا Firestore. */
 export function checkDayConsistency(
   audit: DayAudit,
@@ -189,6 +208,7 @@ export function checkDayConsistency(
     partsSumToWhole(audit),
     oneOutcomePerTurn(docs),
     noTurnOpenPastTimeout(audit, timeoutMinutes),
+    noRefundThatMovedNothing(audit),
   ];
   const failed = checks.filter((c) => !c.ok).map((c) => c.name);
   return {

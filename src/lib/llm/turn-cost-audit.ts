@@ -56,6 +56,13 @@ export interface DayAudit {
   openOlderThanMinutes: number;
   /** سطور نداء بلا سعر معلن: عدد يُعلَن، لا يُخمَّن. */
   unpricedLines: number;
+  /**
+   * أدوار طُلب لها ردّ فلم يتحرّك شيء لأن المحفظة غائبة.
+   *
+   * ليست «رُدّ صفراً»: المحفظة يجب أن تكون موجودة، فغيابها خلل. يُعدّ هنا لأن
+   * وثيقة الدور تحمله، فحص الاتساق يقرأه، فلا يبقى صامتاً في السجل التشغيلي.
+   */
+  refundAnomalies: number;
   /** true حين بلغنا سقف القراءة، فالمجاميع حدّ أدنى لا مجموع كامل. */
   truncated: boolean;
   cause?: string;
@@ -70,6 +77,7 @@ export interface AuditDoc {
   mode?: unknown;
   outcome?: unknown;
   unpricedLines?: unknown;
+  refundAnomaly?: unknown;
 }
 
 function bumpRow(map: Map<string, AuditRow>, key: string, costUsd: number): void {
@@ -107,6 +115,7 @@ export function auditDay(
   let openTurns = 0;
   let staleOpenTurns = 0;
   let unpricedLines = 0;
+  let refundAnomalies = 0;
   const nowMs = opts.nowMs ?? Date.now();
   const openOlderThanMinutes = opts.openOlderThanMinutes ?? DEFAULT_OPEN_OLDER_THAN_MINUTES;
   const staleMs = openOlderThanMinutes * 60_000;
@@ -126,6 +135,7 @@ export function auditDay(
     costUsd += amount;
     const unpriced = Number(doc.unpricedLines);
     if (Number.isFinite(unpriced)) unpricedLines += unpriced;
+    if (typeof doc.refundAnomaly === 'string' && doc.refundAnomaly) refundAnomalies += 1;
     if (outcome === 'open') {
       openTurns += 1;
       if (nowMs - settled >= staleMs) staleOpenTurns += 1;
@@ -152,6 +162,7 @@ export function auditDay(
     staleOpenTurns,
     openOlderThanMinutes,
     unpricedLines,
+    refundAnomalies,
     truncated: Boolean(opts.truncated),
   };
 }
@@ -191,6 +202,7 @@ async function firestoreReader(sinceIso: string, untilIso: string, limit: number
       mode: data.mode,
       outcome: data.outcome,
       unpricedLines: data.unpricedLines,
+      refundAnomaly: data.refundAnomaly,
     };
   });
 }
@@ -254,6 +266,7 @@ export async function readDayAudit(opts: {
       staleOpenTurns: 0,
       openOlderThanMinutes: DEFAULT_OPEN_OLDER_THAN_MINUTES,
       unpricedLines: 0,
+      refundAnomalies: 0,
       truncated: false,
       cause: e instanceof Error ? `${e.name}: ${e.message}` : String(e),
     };
