@@ -11,6 +11,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { resetMonthlyCredits } from '@/src/lib/billing/reset-scheduler';
 import { purgeTurnCosts } from '@/src/lib/llm/turn-cost-retention';
+import { purgeTurnRecords } from '@/src/lib/llm/turn-record-retention';
 import { reconcileStaleWallets } from '@/src/lib/billing/reconcile-wallets';
 import { logger } from '@/src/lib/logger';
 
@@ -67,6 +68,25 @@ export async function GET(req: NextRequest) {
     const msg = e instanceof Error ? e.message : 'unknown';
     logger.error({ event: 'cron_purge_turn_costs_failed', error: msg });
     results.purge = { ok: false, error: msg };
+  }
+
+  // سجل الدور نفسه (وثيقة لكل رسالة، أُضيف 2026-12-08): تصفير turn_costs لا
+  // يمسّه، فبلا هذا السطر تنمو المجموعة إلى الأبد. النافذة 30 يوماً، والدور
+  // المفتوح لا يُحذف أبداً لأن إيقافاً حقيقياً قد يقرأه بعد قليل.
+  try {
+    const records = await purgeTurnRecords();
+    results.turnRecords = {
+      ok: !records.cause,
+      deleted: records.deleted,
+      refused: records.refused,
+      truncated: records.truncated,
+      days: records.days,
+      ...(records.cause ? { error: records.cause } : {}),
+    };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : 'unknown';
+    logger.error({ event: 'cron_purge_turn_records_failed', error: msg });
+    results.turnRecords = { ok: false, error: msg };
   }
 
   // تسوية المحافظ القديمة على السلم: تقصّ ولا تمنح، وتكرارها لا يغيّر شيئاً.
