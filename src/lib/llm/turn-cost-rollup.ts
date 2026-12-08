@@ -67,8 +67,11 @@ export function aggregateTurnCosts(
         costUsd: 0,
         calls: 0,
       };
-      row.costUsd += amount;
-      row.calls += 1;
+      // `modelMix` عدّاد استدعاءات لكل نموذج (انظر `bump` في turn-cost.ts)، وليس
+      // تكلفة. جمعه في `costUsd` كان يعرض عدد الأسطر دولارات: ستة أدوار ظهرت
+      // «$12.0000» على الإنتاج 2026-12-08 بينما تكلفة اليوم في السجل 0.002922.
+      // لا تكلفة لكل نموذج في السجل، فلا نخترع واحدة.
+      row.calls += amount;
       byModel.set(model, row);
     }
   }
@@ -79,7 +82,8 @@ export function aggregateTurnCosts(
     untilMs: opts.untilMs,
     turns,
     costUsd,
-    byModel: [...byModel.values()].sort((a, b) => b.costUsd - a.costUsd),
+    // الأكثر استدعاءً أولاً: costUsd للصفوف لم يبقَ مقياساً صالحاً للترتيب.
+    byModel: [...byModel.values()].sort((a, b) => b.calls - a.calls || a.model.localeCompare(b.model)),
     truncated: Boolean(opts.truncated),
     tokensPerModel: false,
   };

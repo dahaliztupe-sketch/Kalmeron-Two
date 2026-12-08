@@ -19,6 +19,9 @@ export function CostByModelWidget() {
   // من أين جاء الرقم: السجل الحقيقي أو لا شيء. لا نعرض ذاكرة النسخة كتكلفة اليوم.
   const [source, setSource] = useState<'ledger' | 'unavailable' | null>(null);
   const [turns, setTurns] = useState<number>(0);
+  // تكلفة اليوم الكلية من السجل. لا تُنسب لكل نموذج، لأن السجل يحفظ عدّاد
+  // استدعاءات لكل نموذج لا تكلفة لكل نموذج.
+  const [totalCost, setTotalCost] = useState<number>(0);
   const [truncated, setTruncated] = useState(false);
   const [tokensPerModel, setTokensPerModel] = useState(true);
   const [err, setErr] = useState<string | null>(null);
@@ -39,6 +42,7 @@ export function CostByModelWidget() {
           setEntries(j.byModel || []);
           setSource(j.source === 'ledger' || j.source === 'unavailable' ? j.source : null);
           setTurns(typeof j.turns === 'number' ? j.turns : 0);
+          setTotalCost(typeof j.costUsd === 'number' ? j.costUsd : 0);
           setTruncated(Boolean(j.truncated));
           setTokensPerModel(j.tokensPerModel !== false);
           setErr(null);
@@ -54,16 +58,17 @@ export function CostByModelWidget() {
     };
   }, [user]);
 
-  const total = entries.reduce((s, e) => s + e.costUsd, 0);
+  // النسبة على عدد الاستدعاءات: الرقم الوحيد الذي يحمله السجل لكل نموذج.
+  const totalCalls = entries.reduce((s, e) => s + e.calls, 0);
 
   return (
     <Card className="bg-dark-surface/60 border-white/10">
       <CardHeader className="flex-row items-center justify-between">
         <CardTitle className="text-white text-base flex items-center gap-2">
           <DollarSign className="w-4 h-4 text-emerald-400" />
-          تكلفة اليوم لكل نموذج
+          تكلفة اليوم واستدعاءات كل نموذج
         </CardTitle>
-        <span className="text-sm font-bold text-emerald-400">${total.toFixed(4)}</span>
+        <span className="text-sm font-bold text-emerald-400">${totalCost.toFixed(4)}</span>
       </CardHeader>
       <CardContent>
         {loading ? (
@@ -81,13 +86,13 @@ export function CostByModelWidget() {
         ) : (
           <ul className="space-y-2">
             {entries.map((e) => {
-              const pct = total > 0 ? (e.costUsd / total) * 100 : 0;
+              const pct = totalCalls > 0 ? (e.calls / totalCalls) * 100 : 0;
               return (
                 <li key={e.model} className="space-y-1">
                   <div className="flex justify-between text-sm">
                     <span className="font-mono text-xs text-white">{e.model}</span>
                     <span className="text-text-secondary text-xs">
-                      ${e.costUsd.toFixed(5)} • {e.calls} استدعاء
+                      {e.calls.toLocaleString("ar-EG")} استدعاء
                       {tokensPerModel
                         ? ` • ${(e.inputTokens + e.outputTokens).toLocaleString("ar-EG")} رمز`
                         : ""}
@@ -107,6 +112,7 @@ export function CostByModelWidget() {
         {source === "ledger" && !loading && !err && (
           <p className="mt-3 text-[11px] text-text-secondary">
             من سجل turn_costs • {turns.toLocaleString("ar-EG")} دور • يوم UTC
+            {" • "}التكلفة الكلية أعلاه؛ السجل لا يحمل تكلفة لكل نموذج، فالأشرطة على عدد الاستدعاءات
             {truncated ? " • القراءة بلغت السقف، فالمجموع حدّ أدنى" : ""}
             {tokensPerModel ? "" : " • الرموز لا تُنسب لكل نموذج"}
           </p>
