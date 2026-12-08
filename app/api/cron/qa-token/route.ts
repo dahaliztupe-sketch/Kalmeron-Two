@@ -17,6 +17,13 @@
  *  - سطر سجل لكل استخدام: الغرض والمعرّف ومعرّف الإصدار، ولا يُسجَّل التوكّن.
  *  - `confirm=<mintId>` يسجّل أن التوكّن استُخدم فعلاً، فيُفرَّق بين إصدار لم
  *    يُستخدم وإثبات جرى.
+ *
+ * كيف يُستخدم التوكّن (مكتوب لأنه كلّف محاولة فاشلة في 2026-12-08): التوكّن
+ * المخصّص يُبادَل بـ idToken عند
+ * `POST https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=<NEXT_PUBLIC_FIREBASE_API_KEY>`
+ * ومفتاح الويب في هذا المشروع **مقيَّد بالـreferrer**، فالنداء من سكربت بلا
+ * `Referer` و`Origin` لتطبيق `https://kalmeron-two.vercel.app` يعود
+ * 403 «Permission denied on the service». أضف الترويستين فيعمل.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';

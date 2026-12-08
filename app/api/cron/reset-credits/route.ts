@@ -13,6 +13,7 @@ import { resetMonthlyCredits } from '@/src/lib/billing/reset-scheduler';
 import { purgeTurnCosts } from '@/src/lib/llm/turn-cost-retention';
 import { purgeTurnRecords } from '@/src/lib/llm/turn-record-retention';
 import { reconcileStaleWallets } from '@/src/lib/billing/reconcile-wallets';
+import { sweepStaleChatTurns } from '@/src/lib/chat/turn-sweeper';
 import { logger } from '@/src/lib/logger';
 
 export const runtime = 'nodejs';
@@ -101,6 +102,18 @@ export async function GET(req: NextRequest) {
     const msg = e instanceof Error ? e.message : 'unknown';
     logger.error({ event: 'cron_reconcile_wallets_failed', error: msg });
     results.reconcile = { ok: false, error: msg };
+  }
+
+  // إغلاق أدوار الدردشة المهجورة: ما دون 200 محرف يُرد، وما فوقه يبقى.
+  // القطع من العميل لا يُشاهَد داخل الطلب، فتبقى الوثيقة `open` وتكلفتها خارج
+  // مجموع اليوم (أُثبت على الإنتاج 2026-12-08). لا يزيد خصماً ولا ينشئ واحداً.
+  try {
+    const sweep = await sweepStaleChatTurns();
+    results.chatTurns = { ok: true, ...sweep };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : 'unknown';
+    logger.error({ event: 'cron_sweep_chat_turns_failed', error: msg });
+    results.chatTurns = { ok: false, error: msg };
   }
 
   const durationMs = Date.now() - startedAt;

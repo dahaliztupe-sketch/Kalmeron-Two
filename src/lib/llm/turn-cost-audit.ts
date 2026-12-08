@@ -16,6 +16,9 @@
 /** حدّ أقصى لعدد الوثائق في القراءة الواحدة؛ بلوغه يُعلَن لا يُخفى. */
 export const AUDIT_DOC_LIMIT = 20000;
 
+/** العتبة الافتراضية لعدّ الدور المفتوح مهجوراً (نفس مهلة المغسلة). */
+export const DEFAULT_OPEN_OLDER_THAN_MINUTES = 15;
+
 /** صفّ مجمَّع واحد: عدد أدوار وتكلفتها، بلا صاحب. */
 export interface AuditRow {
   key: string;
@@ -42,6 +45,15 @@ export interface DayAudit {
    * قبل التسوية: تكلفته غير معروفة، وهي الفجوة التي يجب أن تُرى لا أن تُخفى.
    */
   openTurns: number;
+  /**
+   * منها ما تجاوز عمره العتبة، أي أن العميل قطعه ولم تُسوَّ بعده. هذا هو الشكل
+   * الذي أثبته الإنتاج في 2026-12-08: عميل قطع الدفق بعد حدث `start` واحد،
+   * فبقيت الوثيقة `open` وتكلفتها خارج المجموع. العدد يفرّق بين دور يعمل الآن
+   * ودور هُجر، ويُعلَن ولا يُسوَّى من هنا: التسوية أو الاسترداد مسار مال.
+   */
+  staleOpenTurns: number;
+  /** العتبة التي اعتُبر بعدها الدور المفتوح مهجوراً. */
+  openOlderThanMinutes: number;
   /** سطور نداء بلا سعر معلن: عدد يُعلَن، لا يُخمَّن. */
   unpricedLines: number;
   /** true حين بلغنا سقف القراءة، فالمجاميع حدّ أدنى لا مجموع كامل. */
@@ -76,14 +88,26 @@ function rounded(value: number): number {
  */
 export function auditDay(
   docs: AuditDoc[],
-  opts: { day: string; sinceMs: number; untilMs: number; truncated?: boolean },
+  opts: {
+    day: string;
+    sinceMs: number;
+    untilMs: number;
+    truncated?: boolean;
+    /** للساعة: يُمرَّر في الاختبار، ويُقرأ من الساعة في الإنتاج. */
+    nowMs?: number;
+    openOlderThanMinutes?: number;
+  },
 ): DayAudit {
   const byMode = new Map<string, AuditRow>();
   const byOutcome = new Map<string, AuditRow>();
   let turns = 0;
   let costUsd = 0;
   let openTurns = 0;
+  let staleOpenTurns = 0;
   let unpricedLines = 0;
+  const nowMs = opts.nowMs ?? Date.now();
+  const openOlderThanMinutes = opts.openOlderThanMinutes ?? DEFAULT_OPEN_OLDER_THAN_MINUTES;
+  const staleMs = openOlderThanMinutes * 60_000;
 
   for (const doc of docs) {
     const settled = typeof doc.settledAt === 'string' ? Date.parse(doc.settledAt) : NaN;
@@ -100,7 +124,10 @@ export function auditDay(
     costUsd += amount;
     const unpriced = Number(doc.unpricedLines);
     if (Number.isFinite(unpriced)) unpricedLines += unpriced;
-    if (outcome === 'open') openTurns += 1;
+    if (outcome === 'open') {
+      openTurns += 1;
+      if (nowMs - settled >= staleMs) staleOpenTurns += 1;
+    }
     bumpRow(byMode, mode, amount);
     bumpRow(byOutcome, outcome, amount);
   }
@@ -120,6 +147,8 @@ export function auditDay(
     byMode: finish([...byMode.values()]),
     byOutcome: finish([...byOutcome.values()]),
     openTurns,
+    staleOpenTurns,
+    openOlderThanMinutes,
     unpricedLines,
     truncated: Boolean(opts.truncated),
   };
@@ -193,6 +222,8 @@ export async function readDayAudit(opts: {
       byMode: [],
       byOutcome: [],
       openTurns: 0,
+      staleOpenTurns: 0,
+      openOlderThanMinutes: DEFAULT_OPEN_OLDER_THAN_MINUTES,
       unpricedLines: 0,
       truncated: false,
       cause: e instanceof Error ? `${e.name}: ${e.message}` : String(e),

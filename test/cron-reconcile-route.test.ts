@@ -30,6 +30,17 @@ vi.mock('@/src/lib/llm/turn-record-retention', () => ({
 vi.mock('@/src/lib/billing/reconcile-wallets', () => ({
   reconcileStaleWallets: () => state.reconcile(),
 }));
+vi.mock('@/src/lib/chat/turn-sweeper', () => ({
+  sweepStaleChatTurns: async () => ({
+    scanned: 0,
+    swept: 0,
+    refunded: 0,
+    kept: 0,
+    failed: 0,
+    timeoutMinutes: 15,
+    truncated: false,
+  }),
+}));
 vi.mock('@/src/lib/logger', () => ({
   logger: { info: () => {}, warn: () => {}, error: () => {} },
 }));
