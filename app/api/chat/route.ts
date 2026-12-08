@@ -283,8 +283,12 @@ export async function POST(req: NextRequest) {
   // يجيب `not_found` لأن الوثيقة لم تكن قد كُتبت بعد، فيبقى الدور بلا ردّ حتى
   // تصل المغسلة. الآن توجد وثيقة دائماً، وعلم `chargePending` يقول إن خصمها لم
   // يُعرف بعد، فلا يُقرأ غيابه «لا شيء خُصم».
+  // الدور المفتوح على حساب الاختبار يُعلَّم في الوثيقة نفسها، فيستطيع فحص
+  // الاتساق أن يستثني أدوار الفحص ويقول ذلك في نتيجته. لا شيء آخر يُعلَّم.
+  const qaUid = (process.env.QA_TEST_UID || '').trim();
   await openTurn(turnId, userId, undefined, {
     chargePending: userId !== 'guest-system',
+    probe: qaUid !== '' && userId === qaUid,
   });
 
   if (userId !== 'guest-system') {

@@ -44,6 +44,14 @@ export interface TurnRecord {
   chargePending?: boolean;
   /** لماذا لم يُخصم شيء: فشل الدفع أو رصيد غير كافٍ. */
   chargeFailed?: string;
+  /**
+   * الدور مفتوح على حساب الاختبار المعلن (`QA_TEST_UID`)، لا على مستخدم حقيقي.
+   * تُكتب عند الإنشاء حتى يكون استثناء الفحص حقيقة في البيانات لا تخميناً من
+   * التوقيتات. حساب غير هذا لا يُعلَّم أبداً.
+   */
+  probe?: boolean;
+  /** متى وصل الخصم إلى الوثيقة: الطرف الثاني من الفجوة بين الكتابتين. */
+  chargedAt?: string;
   createdAt: string;
   settledAt?: string;
   refundReason?: string;
@@ -83,7 +91,7 @@ export async function openTurn(
   // يُنشئ رصيداً من الهواء، لكنه يحرّك محفظة الزائر إن وُجدت. والاتجاه الآمن
   // دائماً أن نقول «لا شيء» حين لا نعرف: ردّ لا يقع خير من ردّ على خصم لم يحدث.
   charged: ChargedBreakdown = { daily: 0, monthly: 0, rollover: 0, unlimited: false },
-  opts: { chargePending?: boolean } = {},
+  opts: { chargePending?: boolean; probe?: boolean } = {},
 ): Promise<boolean> {
   try {
     const adminDb = await db();
@@ -99,6 +107,7 @@ export async function openTurn(
           deliveredChars: 0,
           createdAt: new Date().toISOString(),
           ...(opts.chargePending ? { chargePending: true } : {}),
+          ...(opts.probe ? { probe: true } : {}),
         },
         { merge: true },
       );
@@ -131,6 +140,7 @@ export async function noteTurnCharge(
       .set(
         {
           chargePending: false,
+          chargedAt: new Date().toISOString(),
           ...(charged
             ? { charged }
             : { charged: { daily: 0, monthly: 0, rollover: 0, unlimited: false } }),
