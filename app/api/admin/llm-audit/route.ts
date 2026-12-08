@@ -1,32 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getRecentAudit, getCostSnapshot, getCostByModel } from '@/src/lib/llm/gateway';
-import { adminAuth } from '@/src/lib/firebase-admin';
 import { readTurnCostRollup } from '@/src/lib/llm/turn-cost-rollup';
+import { requirePlatformAdmin } from '@/src/lib/security/require-admin';
 
 export const runtime = 'nodejs';
 
-const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '')
-  .split(',')
-  .map(e => e.trim().toLowerCase())
-  .filter(Boolean);
-
-async function isAdmin(req: NextRequest): Promise<boolean> {
-  // Fail-closed: if admin allow-list is unconfigured, deny all access.
-  if (ADMIN_EMAILS.length === 0) return false;
-  const auth = req.headers.get('Authorization');
-  if (!auth?.startsWith('Bearer ')) return false;
-  try {
-    const decoded = await adminAuth.verifyIdToken(auth.split(' ')[1]!);
-    return ADMIN_EMAILS.includes((decoded.email || '').toLowerCase());
-  } catch {
-    return false;
-  }
-}
-
+/**
+ * 🔒 Platform admin only (`PLATFORM_ADMIN_UIDS`)، كبقية مسارات لوحة الإدارة.
+ *
+ * كان هذا المسار الوحيد بينها الذي يحرسه `ADMIN_EMAILS`، وهي قائمة بريد تفشل
+ * مغلقة حين لا تُضبط في البيئة. النتيجة: من هو مشرف منصة فعلاً يرى كل لوحات
+ * `/admin` تعمل له إلا لوحة تكلفة اليوم، لأن المسار الذي يقرأ سجل `turn_costs`
+ * يسأل قائمة ثانية. قائمتا سماح لواجهة واحدة انحراف مضمون: واحدة تُضبط
+ * والأخرى تُنسى، فيصير الرقم المالي غائباً بلا خطأ ظاهر. حارس واحد الآن.
+ */
 export async function GET(req: NextRequest) {
-  if (!(await isAdmin(req))) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  }
+  const admin = await requirePlatformAdmin(req);
+  if (admin instanceof Response) return admin;
   const limit = Math.min(Number(req.nextUrl.searchParams.get('limit') || 100), 500);
   const summary = req.nextUrl.searchParams.get('summary');
   // المجاميع من السجل الحقيقي (`turn_costs`)، لا من ذاكرة النسخة. الذاكرة

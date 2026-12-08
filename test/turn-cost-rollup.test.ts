@@ -125,6 +125,14 @@ describe('wiring', () => {
     expect(route).toContain('instance: getCostByModel()');
   });
 
+  it('the admin route is guarded by the platform-admin guard, not by a second email list', () => {
+    const route = readFileSync('app/api/admin/llm-audit/route.ts', 'utf8');
+    expect(route).toContain('await requirePlatformAdmin(req)');
+    // قائمة سماح ثانية بالبريد تفشل مغلقة حين لا تُضبط في البيئة: لا تُقرأ هنا.
+    expect(route).not.toContain('process.env.ADMIN_EMAILS');
+    expect(route).not.toContain('isAdmin(');
+  });
+
   it('the widget says where the number came from', () => {
     const widget = readFileSync('components/admin/CostByModelWidget.tsx', 'utf8');
     expect(widget).toContain('turn_costs');
