@@ -38,6 +38,7 @@ import {
 } from '@/src/lib/llm/project-budget';
 import { resolvePlanId } from '@/src/lib/billing/authoritative-plan';
 import { councilEnabled } from '@/src/lib/llm/turn-budget';
+import { recordRouteTiming } from '@/src/lib/observability/route-timing';
 
 export const runtime = 'nodejs';
 
@@ -106,7 +107,7 @@ const SERVER_DEADLINE_MS = 50_000;
 // holding the function open when the provider is slow.
 const SUGGESTIONS_BUDGET_MS = 8_000;
 
-export async function POST(req: NextRequest) {
+async function handleChat(req: NextRequest) {
   // Per-request timing. One summary line at the end of every request, so any
   // claim about how fast chat is can point at a number in the runtime log
   // instead of an inference from the outside.
@@ -832,4 +833,21 @@ export async function POST(req: NextRequest) {
       'X-Accel-Buffering': 'no',
     },
   });
+}
+
+/**
+ * Timing wrapper: the route measures itself and hands the row to `after`, so
+ * the number is written once the response is already on its way and a failed
+ * write can never fail the request.
+ */
+export async function POST(req: NextRequest) {
+  const startedMs = Date.now();
+  let status = 500;
+  try {
+    const res = await handleChat(req);
+    status = res.status;
+    return res;
+  } finally {
+    recordRouteTiming('/api/chat', Date.now() - startedMs, status);
+  }
 }

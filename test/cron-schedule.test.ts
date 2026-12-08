@@ -30,6 +30,8 @@ const INTENTIONALLY_UNSCHEDULED: Record<string, string> = {
     "the one-off legacy-wallet migration the owner approved on 2026-12-08: it is a write path called by hand once the dry run has been read, so it must not run on a schedule; it is POST-only, behind the cron secret, and defaults to a dry run",
   "/api/cron/ledger-consistency":
     "checks a day of turn_costs against itself: parts against the whole, one outcome per turn, no turn open past the sweeper timeout; it is a read-only check the loop calls after a deploy, and scheduling it would add an eighth job to a capped plan for no gain",
+  "/api/cron/route-timings":
+    "a read-only rollup of the route_timings rows (p50 and p95 per route per day, slowest three named); the loop calls it after a deploy and it writes nothing, so scheduling it would add an eighth job to a capped plan for no gain",
   "/api/cron/daily-brief":
     "hourly delivery needs a Vercel Pro plan; on Hobby an hourly cron fails the deployment as a configuration error, so it stays callable by hand until the owner decides",
 };

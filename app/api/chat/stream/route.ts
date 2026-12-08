@@ -33,6 +33,7 @@ import {
   settleTurnRecord,
 } from '@/src/lib/chat/turn-registry';
 import { rateLimitAgent, rateLimitResponse } from '@/src/lib/security/rate-limit';
+import { recordRouteTiming } from '@/src/lib/observability/route-timing';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -57,7 +58,7 @@ async function verifyUser(req: NextRequest): Promise<{ uid: string } | Response>
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handleStream(req: NextRequest) {
   const auth = await verifyUser(req);
   if (auth instanceof Response) return auth;
 
@@ -288,4 +289,21 @@ export async function POST(req: NextRequest) {
   // الخصم يبقى بعد أن يبدأ النموذج: من قرأ جواباً استهلك رسالة، وهذا هو نفس
   // حكم مسار المحادثة بعد تجاوز حدّ الإرجاع.
   return result.toUIMessageStreamResponse();
+}
+
+/**
+ * Timing wrapper: the route measures itself and hands the row to `after`, so
+ * the number is written once the response is already on its way and a failed
+ * write can never fail the request.
+ */
+export async function POST(req: NextRequest) {
+  const startedMs = Date.now();
+  let status = 500;
+  try {
+    const res = await handleStream(req);
+    status = res.status;
+    return res;
+  } finally {
+    recordRouteTiming('/api/chat/stream', Date.now() - startedMs, status);
+  }
 }
