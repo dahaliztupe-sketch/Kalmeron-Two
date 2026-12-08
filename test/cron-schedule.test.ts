@@ -22,6 +22,8 @@ const INTENTIONALLY_UNSCHEDULED: Record<string, string> = {
     "runs inside /api/cron/reset-credits, because Vercel's plan caps how many cron jobs a project may declare and this project already declares seven; the standalone route exists for a manual or external run",
   "/api/cron/turn-cost-day":
     "a read-only day audit, called by hand when a day of turn_costs is reconciled against the llm_call lines; it writes nothing, so scheduling it would add an eighth job to a capped plan for no gain",
+  "/api/cron/qa-token":
+    "temporary proof harness (2026-12-08): mints a Firebase custom token for one configured test uid so signed-in paths can be proved without the owner's account; it must never run on a schedule, and it goes away when email sign-in ships",
   "/api/cron/wallet-migrate":
     "the one-off legacy-wallet migration the owner approved on 2026-12-08: it is a write path called by hand once the dry run has been read, so it must not run on a schedule; it is POST-only, behind the cron secret, and defaults to a dry run",
   "/api/cron/daily-brief":
