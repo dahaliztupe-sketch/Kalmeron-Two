@@ -734,40 +734,45 @@ async function handleChat(req: NextRequest) {
         // كل العمل التالي يحدث *بعد* إرسال الـ stream للمستخدم، عبر
         // `next/after`. هذا يقلّل زمن الاستجابة المُدرَك (TTLB) لأن
         // المستخدم يحصل على آخر دلتا ثم نُحدّث الفوترة/الذاكرة في الخلفية.
-        if (userId !== 'guest-system') {
-          after(async () => {
-            // 1) فوترة الاستخدام — من أرقام المزوّد لا من رقم ثابت.
-            // كان هنا `1000` رمزاً مفترضاً لكل دور، فيقرأ المشرف على التكلفة
-            // رقماً لا علاقة له بما كلّفه الدور فعلاً. الآن تُقرأ وثيقة الدور
-            // المسوّاة في turn_costs: رموز المزوّد وتكلفته بالدولار.
-            try {
-              const settled = peekTurnCost(turnId);
-              const inputTokens = settled?.inputTokens ?? 0;
-              const outputTokens = settled?.outputTokens ?? 0;
-              const totalTokens = inputTokens + outputTokens;
-              if (totalTokens > 0) {
-                await trackAgentUsage(userId, 'Supervisor', geminiModel('flash'), totalTokens);
-              }
-              await recordProviderUsage(userId, {
-                inputTokens,
-                outputTokens,
-                costUsd: settled?.costUsd ?? 0,
-                priced: (settled?.pricedLines ?? 0) > 0,
-              });
-            } catch (e) {
-              log.warn({ msg: 'after_track_usage_failed', err: (e as Error)?.message });
+        // التكلفة تُسجَّل لكل دور، بما فيه دور الزائر. الزائر لا يملك محفظة،
+        // لكن مزوّد النموذج يحاسبه مثل أي أحد، فحجب تسجيله يجعل مجموع
+        // `usage_daily` أقل من `turn_costs` بمقدار كل استهلاك الزوّار. يُكتب
+        // دور الزائر في دلو واحد مخصّص (`guest-system`) لا في محفظة أحد.
+        const usageBucket = userId;
+        after(async () => {
+          // 1) فوترة الاستخدام — من أرقام المزوّد لا من رقم ثابت.
+          // كان هنا `1000` رمزاً مفترضاً لكل دور، فيقرأ المشرف على التكلفة
+          // رقماً لا علاقة له بما كلّفه الدور فعلاً. الآن تُقرأ وثيقة الدور
+          // المسوّاة في turn_costs: رموز المزوّد وتكلفته بالدولار.
+          try {
+            const settled = peekTurnCost(turnId);
+            const inputTokens = settled?.inputTokens ?? 0;
+            const outputTokens = settled?.outputTokens ?? 0;
+            const totalTokens = inputTokens + outputTokens;
+            if (totalTokens > 0 && userId !== 'guest-system') {
+              await trackAgentUsage(userId, 'Supervisor', geminiModel('flash'), totalTokens);
             }
+            await recordProviderUsage(usageBucket, {
+              inputTokens,
+              outputTokens,
+              costUsd: settled?.costUsd ?? 0,
+              priced: (settled?.pricedLines ?? 0) > 0,
+            });
+          } catch (e) {
+            log.warn({ msg: 'after_track_usage_failed', err: (e as Error)?.message });
+          }
 
-            // 2) فحص حدّ الرصيد وإرسال إشعار إن لزم
+          // 2) فحص حدّ الرصيد وإرسال إشعار إن لزم — للمستخدم المسجّل فقط،
+          // فلا محفظة للزائر ولا إشعار.
+          if (userId !== 'guest-system') {
             try {
               const creditManager = new CreditManager(userId);
               await creditManager.checkAndNotifyThreshold();
             } catch (e) {
               log.warn({ msg: 'after_credit_check_failed', err: (e as Error)?.message });
             }
-
-          });
-        }
+          }
+        });
 
         mark('graph_end');
 
