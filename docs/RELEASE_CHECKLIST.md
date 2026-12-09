@@ -94,7 +94,54 @@ cannot prove in production.
    then refund it immediately in the Stripe dashboard and confirm the refund is
    recorded. This step is the owner's; nobody else runs it.
 
-## 5. If something fails
+## 5. Payments: the first real run
+
+Neither payment path has ever run in production. Both are the only places that
+grant a paid plan, so a mistake here either takes money and grants nothing or
+grants twice. Run these in order, on the smallest plan, with a card the owner
+controls.
+
+### Stripe
+
+1. `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are from the same mode (both
+   test, or both live). A live key with a test secret rejects every real event
+   with a signature error, which reads like an outage.
+2. The dashboard endpoint is `https://<host>/api/webhooks/stripe`, subscribed to
+   `checkout.session.completed`, `customer.subscription.created`,
+   `customer.subscription.updated`, `customer.subscription.deleted` and
+   `invoice.payment_failed`.
+3. Buy the smallest pack with a real card, then check in this order:
+   - `users/{uid}.plan` is the paid plan and `user_credits/{uid}` agrees with it;
+   - `credit_transactions` records the purchase;
+   - `stripe_events/{event.id}` exists with `status: "done"`.
+4. Resend the same event from the dashboard. The answer must be
+   `{"ok":true,"dedup":true}`, the plan must not change, and no second
+   transaction may appear. A second grant means the guard is broken: roll back.
+5. Refund in the dashboard and confirm the refund is recorded. A refund does not
+   revoke the plan by itself; if the owner wants it revoked, that is a decision
+   to write down, not a step to invent.
+
+The contract step 4 proves: `stripe_events/{event.id}` is written as
+`status: "processing"` before the work and marked `"done"` after it. If the work
+throws, the marker is deleted and the route answers 500, so Stripe's retry
+processes the event for real instead of being told "dedup" for an event that
+never reached the customer. A claim left at `"processing"` for more than ten
+minutes is treated as dead and taken over.
+
+### Fawry
+
+1. `FAWRY_MERCHANT_CODE`, `FAWRY_SECURITY_KEY` and the callback URL are set. On a
+   partial setup the webhook answers 503 instead of granting.
+2. The callback is `https://<host>/api/billing/fawry/webhook`.
+3. Pay the smallest amount, then check `fawry_orders/{merchantRefNumber}` is
+   `status: "paid"`, `payments/fawry_{merchantRefNumber}` exists once, and the
+   plan landed on `users/{uid}` and `user_credits/{uid}`.
+4. Send the same callback twice: the second answer is
+   `{"ok":true,"idempotent":true}` and nothing is granted twice. A callback
+   whose amount does not match the order is refused and marked
+   `amount_mismatch`; it must never grant.
+
+## 6. If something fails
 
 Roll back the Vercel deployment to the previous one first, then read the logs. The
 `/api/version` commit is the only trustworthy answer to "what is live", before and

@@ -808,6 +808,24 @@ third party, or deliberately callerless with the reason written down.
 If he still wants them gone, the smallest version is a separate ticket: remove the three pages' calls
 first (plan generation, the department roster, the daily-brief card), then the routes, then the pages.
 
+**Checked again (Ticket #5, Task 3, 2026-12-09), and the answer is the same.**
+
+- The base `/api/okr` route had no caller at all: the plan page calls `/api/okr/generate`, a different
+  route that stays. It was deleted; the route count went from 162 to 161.
+- `/api/org-chart` is the departments page's own data source and is declared deliberate public
+  metadata in `scripts/api-callers.mjs`. Removing it means rewriting that page's data layer and
+  breaking a documented external contract, for an endpoint that serves no user data and is
+  rate-limited at 30/minute.
+- `/api/daily-brief`, `/send` and `/preferences` require a verified Firebase token, carry a per-user
+  rate limit, and drive the dashboard tile and the notifications card. They are neither orphans nor
+  unguarded.
+
+So the ticket's premise - legacy endpoints with no UI pages and unguarded attack surface - holds only
+for the base OKR route. The other two are live features, and deleting them removes them from the
+product: the department roster has to be imported in process from the hierarchy module, and the
+daily-brief card and tile have to be taken out of the dashboard and notifications. That is a product
+decision for the owner, not a cleanup step.
+
 ## 38. RESOLVED 2026-12-09 (Ticket #3): the fixed panel is 3 credits, the dynamic council is 1 per agent
 
 Ticket #2 asked both council routes to charge "1 credit per requested agent". `/api/council/stream` had
