@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { useAuth } from "@/contexts/AuthContext";
-import { creditView, formatCreditPair, formatCredits } from "@/src/lib/billing/wallet-credits";
+import { creditView, formatCreditPair, formatCredits, legacyBalanceNotice } from "@/src/lib/billing/wallet-credits";
 import { costCurrencyName, formatCostTextFromUsd } from "@/src/lib/billing/money";
 import { AppShell } from "@/components/layout/AppShell";
 import { Coins, TrendingUp, Calendar, RefreshCw, Bot, Loader2, AlertCircle } from "lucide-react";
@@ -95,6 +95,8 @@ export default function UsagePage() {
   // and "لا توجد بيانات" reads as a month with no usage. Both are claims the
   // page never verified.
   const [failed, setFailed] = useState({ wallet: false, daily: false, transactions: false });
+  // الرقم المعروض مقصوص عند حدّ الخطة: الخادم يقولها في `legacy`، والصفحة تعرضها.
+  const [legacyClamped, setLegacyClamped] = useState(false);
 
   const fetchAll = useCallback(async () => {
     if (!user) return;
@@ -125,6 +127,7 @@ export default function UsagePage() {
       if (walletRes.ok) {
         const json = await walletRes.json();
         setWallet(json as WalletData);
+        setLegacyClamped(json?.legacy === true);
       }
     } catch {
       setError("تعذّر تحميل بيانات الاستخدام. تحقق من اتصالك وحاول مجدداً.");
@@ -197,6 +200,12 @@ export default function UsagePage() {
                 color="text-emerald-300"
               />
             </div>
+            )}
+
+            {legacyBalanceNotice(legacyClamped) && (
+              <p className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4 text-xs leading-relaxed text-amber-300">
+                {legacyBalanceNotice(legacyClamped)}
+              </p>
             )}
 
             {/* Progress Bars */}

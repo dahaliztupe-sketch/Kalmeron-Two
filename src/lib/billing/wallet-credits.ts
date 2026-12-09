@@ -66,6 +66,18 @@ export function creditView(wallet: WalletLike | null | undefined): CreditView {
   };
 }
 
+/**
+ * الرقم المخزَّن أكبر من حدّ الخطة الحالية، فالسطح يعرض الحدّ لا الرصيد.
+ *
+ * `/api/user/credits` يقول ذلك صراحةً في `legacy`، وكانت صفحة الاستخدام تُسقط
+ * الحقل: صاحب محفظة على سلم قديم يرى 100 ثابتة ولا يعرف أن عدّاده الحقيقي أعلى
+ * وأن المعروض مقصوص. القصّ الصامت هو العيب؛ هذا السطر يجعله مقروءاً.
+ */
+export function legacyBalanceNotice(legacy: unknown): string | null {
+  if (legacy !== true) return null;
+  return "رصيدك المخزَّن أكبر من حدّ خطتك الحالية، فالمعروض هنا مقصوص عند الحد. لا يعني ذلك أنك استهلكت الفرق.";
+}
+
 /** الصيغة الوحيدة لرقم الرصيد: أرقام لاتينية داخل نص عربي، بفواصل الآلاف. */
 export function formatCredits(value: number): string {
   if (!Number.isFinite(value)) return "—";
