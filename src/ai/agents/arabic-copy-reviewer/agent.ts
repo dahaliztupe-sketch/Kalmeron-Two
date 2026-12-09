@@ -7,11 +7,14 @@
  * in code means the same copy gets the same findings twice, and a test can pin
  * them; a prompt alone would drift.
  */
-import { generateText } from 'ai';
+
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { ARABIC_COPY_REVIEWER_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('arabic-copy-reviewer');
 
 export interface CopyFinding {
   code: string;
@@ -121,7 +124,7 @@ ${findingLines}
 
 اكتب: الحكم في سطر، الملاحظات مرتّبة بالأهمية (المقتطف / المشكلة / التعديل)، ثم فقرة معدّلة واحدة توضّح الاتجاه.`;
 
-      const { text } = await generateText({ model: MODELS.FLASH, system, prompt });
+      const { text } = await gov.generateText({ model: MODELS.FLASH, system, prompt });
       return text;
     },
     { model: 'gemini-flash', input: { dialect: input.dialect, channel: input.channel }, toolsUsed: ['copy.scan'] },

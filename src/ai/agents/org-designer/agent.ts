@@ -2,11 +2,14 @@
  * Org Structure Designer — مصمّم الهيكل التنظيمي
  * Department: الموارد البشرية | Reports to: CHRO
  */
-import { generateText } from 'ai';
+
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { ORG_DESIGNER_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('org-designer');
 const SYSTEM_PROMPT = ORG_DESIGNER_PROMPT;
 
 
@@ -22,7 +25,7 @@ export async function orgDesignerAction(input: {
     const learnedAddon = getCurrentLearnedSkillsAddon();
     const systemPrompt = learnedAddon ? `${SYSTEM_PROMPT}\n\n${learnedAddon}` : SYSTEM_PROMPT;
 
-    const { text } = await generateText({
+    const { text } = await gov.generateText({
       model: MODELS.FLASH,
       system: systemPrompt,
       prompt: `المهمة: ${input.task}

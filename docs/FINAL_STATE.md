@@ -126,6 +126,15 @@ pull requests with green CI, not typed by hand from scratch. That is the accurat
 description and it should be the one used anywhere the project is described. The
 repository's history, its pull requests and its loop log are the evidence.
 
+## 7b. Release
+
+`docs/RELEASE_CHECKLIST.md` is the release procedure: which Vercel variables are
+load-bearing and what each one breaks without it, Firestore rules and indexes
+before app code, the `/api/version` check that proves which commit is live, and
+the five live smoke tests (guest cap, abort refund, council pricing, `turn_costs`
+against `usage_daily`, and the owner's single real-card Stripe purchase and
+refund). The Stripe step is the owner's alone.
+
 ## 8. To resume
 
 1. Read this file, then `NEEDS_HUMAN.md` for open decisions.

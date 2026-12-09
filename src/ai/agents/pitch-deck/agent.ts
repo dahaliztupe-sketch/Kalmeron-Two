@@ -2,12 +2,15 @@
  * Pitch Deck Creator — منشئ عروض الاستثمار
  * Department: المبيعات + الاستراتيجية | Reports to: CSO/CMO
  */
-import { generateText } from 'ai';
+
 import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { PITCH_DECK_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('pitch-deck');
 const SYSTEM_PROMPT = PITCH_DECK_PROMPT;
 
 
@@ -30,7 +33,7 @@ export async function pitchDeckAction(input: {
     const learnedAddon = getCurrentLearnedSkillsAddon();
     const systemPrompt = learnedAddon ? `${SYSTEM_PROMPT}\n\n${learnedAddon}` : SYSTEM_PROMPT;
 
-    const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
+    const { text } = await withModelCeiling((abortSignal) => gov.generateText({ abortSignal,
       model: MODELS.FLASH,
       system: systemPrompt,
       prompt: `اصنع عرض استثماري ${input.format === 'outline' ? 'مخططًا' : input.format === 'slide-by-slide' ? 'شريحة بشريحة' : 'شاملاً'} للشركة:

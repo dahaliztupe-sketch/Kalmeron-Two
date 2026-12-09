@@ -2,11 +2,14 @@
  * Cash Runway Manager — مدير السيولة والمدرج النقدي
  * Department: المالية | Reports to: CFO
  */
-import { generateText } from 'ai';
+
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { CASH_RUNWAY_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('cash-runway');
 const SYSTEM_PROMPT = CASH_RUNWAY_PROMPT;
 
 
@@ -25,7 +28,7 @@ export async function cashRunwayAction(input: {
       ? Math.round(input.cashOnHand / input.monthlyBurn)
       : null;
 
-    const { text } = await generateText({
+    const { text } = await gov.generateText({
       model: MODELS.FLASH,
       system: systemPrompt,
       prompt: `حلّل الوضع النقدي للشركة:

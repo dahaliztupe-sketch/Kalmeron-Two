@@ -2,10 +2,13 @@
  * Expert Factory — يولّد خبراء متخصصين من وصف باللغة الطبيعية.
  */
 import { geminiModel } from '@/src/lib/model-ids';
-import { generateText } from 'ai';
+
 import { MODELS } from '@/src/lib/gemini';
 import { adminDb } from '@/src/lib/firebase-admin';
 import { FieldValue, Timestamp, type Query, type CollectionReference } from 'firebase-admin/firestore';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('experts');
 
 export interface Expert {
   id?: string;
@@ -44,7 +47,7 @@ export async function createExpertFromDescription(
   creatorId: string,
   opts: { workspaceId?: string } = {}
 ): Promise<Expert> {
-  const { text } = await generateText({
+  const { text } = await gov.generateText({
     model: MODELS.FLASH,
     system: `أنت مصنع خبراء. حوّل وصفاً باللغة الطبيعية إلى تعريف خبير رقمي متكامل.
 أجب JSON فقط:
@@ -143,7 +146,7 @@ export async function listExperts(filter: { workspaceId?: string; creatorId?: st
 export async function invokeExpert(expertId: string, userMessage: string): Promise<string> {
   const expert = await loadExpert(expertId);
   if (!expert) throw new Error(`Expert not found: ${expertId}`);
-  const { text } = await generateText({
+  const { text } = await gov.generateText({
     model: MODELS.FLASH,
     system: expert.systemPrompt,
     prompt: userMessage,

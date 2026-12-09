@@ -14,7 +14,12 @@ vi.mock('@/src/lib/firebase-admin', () => ({
   },
 }));
 
-vi.mock('@/src/lib/gemini', () => ({ MODELS: { FLASH: 'flash-stub' } }));
+// The gateway reads MODEL_IDS for its pro-model quota check, so the stub has to
+// carry it now that the factory calls the model through the gateway.
+vi.mock('@/src/lib/gemini', () => ({
+  MODELS: { FLASH: 'flash-stub' },
+  MODEL_IDS: { FLASH: 'gemini-2.5-flash', PRO: 'gemini-2.5-pro' },
+}));
 
 vi.mock('ai', () => ({
   generateText: vi.fn(async () => ({

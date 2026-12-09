@@ -139,7 +139,7 @@ const MODE_PROMPTS: Record<string, (d: Record<string, string>) => string> = {
 };
 
 export const POST = withMeteredAIGuard(
-  { agent: 'LegalAI', rateLimit: { limit: 15, guestLimit: 3 } },
+  { agent: 'LegalAI', redactPii: false, rateLimit: { limit: 15, guestLimit: 3 } },
   async (request, ctx) => {
 
   try {

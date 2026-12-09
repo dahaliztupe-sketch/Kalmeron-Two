@@ -1,10 +1,13 @@
-import { generateText } from 'ai';
+
 import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { CLO_SYSTEM_PROMPT } from './prompt';
 import { inferComplianceTask, buildCompliancePrompt, type ComplianceTaskId } from './compliance';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('clo');
 
 export interface CLOInput {
   message: string;
@@ -30,7 +33,7 @@ export async function cloAgentAction(input: CLOInput): Promise<string> {
         ? buildCompliancePrompt({ task, message: input.message, companyType: input.companyType, jurisdiction: input.jurisdiction })
         : null;
 
-      const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
+      const { text } = await withModelCeiling((abortSignal) => gov.generateText({ abortSignal,
         model: MODELS.FLASH,
         system: systemPrompt,
         prompt:

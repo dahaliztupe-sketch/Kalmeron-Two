@@ -60,6 +60,16 @@ export interface MeteredAIGuardOptions {
    * handed a guest allowance it never had.
    */
   requireAuth?: boolean;
+  /**
+   * Mask phone numbers and emails before they reach a prompt. Default true.
+   *
+   * Injection screening is NOT covered by this flag and never turns off:
+   * `sanitize()` always strips prompt-injection markers. This only decides
+   * whether contact details are masked, because a legal contract or a business
+   * template legitimately carries the parties' phone numbers and emails, and
+   * `[هاتف]` in place of them corrupts the document the user asked for.
+   */
+  redactPii?: boolean;
   rateLimit: {
     /** Requests per window for a signed-in caller. */
     limit: number;
@@ -171,7 +181,11 @@ export function withMeteredAIGuard(
     const ctx: MeteredContext = {
       userId,
       isGuest,
-      sanitize: (input: string) => redactPii(sanitizeInput(input)).redacted,
+      sanitize: (input: string) => {
+        // Injection markers always go; PII only when the route asked for it.
+        const screened = sanitizeInput(input);
+        return options.redactPii === false ? screened : redactPii(screened).redacted;
+      },
       gateway: () => ({ agent: options.agent, userId: userId ?? 'guest' }),
       charge,
     };

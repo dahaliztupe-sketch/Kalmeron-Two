@@ -1,4 +1,4 @@
-import { generateObject, generateText } from 'ai';
+
 import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { OPPORTUNITY_RADAR_SYSTEM_PROMPT } from './prompt';
@@ -6,6 +6,9 @@ import { z } from 'zod';
 import { unstable_cache } from 'next/cache';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { webSearchMany, type WebSearchResult } from '@/src/lib/integrations/web-search';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('opportunity-radar');
 
 // 1. هيكل الفرصة
 export const OpportunitySchema = z.object({
@@ -104,7 +107,7 @@ ${latestUpdates}
 - إذا لم تجد فرصاً كافية في النتائج، أعد قائمة أقصر بدلاً من تلفيق فرص غير موجودة.
 `;
 
-      const { object } = await withModelCeiling((abortSignal) => generateObject({ abortSignal,
+      const { object } = await withModelCeiling((abortSignal) => gov.generateObject({ abortSignal,
         model: MODELS.FLASH,
         system: OPPORTUNITY_RADAR_SYSTEM_PROMPT,
         prompt: prompt,
@@ -146,7 +149,7 @@ ${evidence}
 - في النهاية، اذكر المصادر المستخدمة كقائمة روابط.
 `;
 
-  const result = await withModelCeiling((abortSignal) => generateText({ abortSignal,
+  const result = await withModelCeiling((abortSignal) => gov.generateText({ abortSignal,
     model: MODELS.FLASH,
     system: OPPORTUNITY_RADAR_SYSTEM_PROMPT,
     prompt: prompt,

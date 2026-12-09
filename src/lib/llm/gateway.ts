@@ -398,7 +398,7 @@ function approxCostUsd(model: string, inputLen: number, outputLen: number): numb
  * actually use — the AI SDK's full `Parameters<typeof generateText<TOOLS>>[0]`
  * pulls in deeply-conditional generics that recurse and crash `tsc`.
  */
-type SafeGenerateTextArgs<TOOLS extends ToolSet = ToolSet> = {
+export type SafeGenerateTextArgs<TOOLS extends ToolSet = ToolSet> = {
   model: LanguageModel;
   prompt?: string;
   system?: string;
@@ -635,7 +635,7 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
  * shape keeps inference linear and lets us forward to the SDK without losing
  * the caller's schema type.
  */
-type SafeGenerateObjectArgs<SCHEMA extends z.ZodType> = {
+export type SafeGenerateObjectArgs<SCHEMA extends z.ZodType> = {
   model: LanguageModel;
   schema: SCHEMA;
   prompt?: string;

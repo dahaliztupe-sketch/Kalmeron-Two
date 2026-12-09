@@ -2,11 +2,14 @@
  * Ads Campaign Manager — مدير الحملات الإعلانية
  * Department: التسويق | Reports to: CMO
  */
-import { generateText } from 'ai';
+
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { ADS_MANAGER_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('ads-manager');
 const SYSTEM_PROMPT = ADS_MANAGER_PROMPT;
 
 
@@ -23,7 +26,7 @@ export async function adsManagerAction(input: {
     const learnedAddon = getCurrentLearnedSkillsAddon();
     const systemPrompt = learnedAddon ? `${SYSTEM_PROMPT}\n\n${learnedAddon}` : SYSTEM_PROMPT;
 
-    const { text } = await generateText({
+    const { text } = await gov.generateText({
       model: MODELS.FLASH,
       system: systemPrompt,
       prompt: `المهمة: ${input.task}

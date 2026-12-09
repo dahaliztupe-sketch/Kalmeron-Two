@@ -1,10 +1,13 @@
 // ts-nocheck: reason=complex agent/crew patterns; scheduled for typed refactor
 // @ts-nocheck
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('receptionist');
   /**
    * Receptionist Agent — الواجهة الوحيدة للمستخدم (/chat).
    * نموذج: gemini-2.5-flash (زمن استجابة منخفض جدًا).
    */
-  import { generateText } from 'ai';
+  
   import { MODELS } from '@/src/lib/gemini';
   import { orchestrate } from '../organization/governance/orchestrator';
   import { observe, reflect } from '@/src/lib/memory/shared-memory';
@@ -73,7 +76,7 @@
     const { contextSummary } = await getAgentContext(args.userId);
 
     // 2. Quick intent triage with Lite model — decide if delegation is needed.
-    const { text: triage } = await generateText({
+    const { text: triage } = await gov.generateText({
       model: MODELS.LITE,
       system: `أنت وكيل الاستقبال في كلميرون. أجب بكلمة واحدة فقط:
   DELEGATE — إذا كان الطلب يحتاج فريقًا متخصصًا (تحليل، خطة، استراتيجية، عقد، تمويل، حملة...).
@@ -84,7 +87,7 @@
     const route = triage.toUpperCase().includes('DELEGATE') ? 'DELEGATE' : 'DIRECT';
 
     if (route === 'DIRECT') {
-      const { text } = await generateText({
+      const { text } = await gov.generateText({
         model: MODELS.LITE,
         system: `أنت كلميرون، المساعد الذكي لرواد الأعمال المصريين. ردّ بإيجاز ولطف بالعربية.
   إذا كانت لديك معلومات في السياق فاستخدمها.`,
@@ -110,7 +113,7 @@
     const progressMessages = plan.departments.map(d => PROGRESS_MESSAGES[d] || `فريق ${d} يعمل...`);
 
     // 4. Compose final response
-    const summary = await generateText({
+    const summary = await gov.generateText({
       model: MODELS.FLASH,
       system: `أنت كلميرون. اجمع نتائج الفرق التالية في رد واحد منظّم بالعربية، مع عناوين فرعية لكل قسم.
   كن عمليًا ومباشرًا، وقدّم خطوات قابلة للتنفيذ.`,

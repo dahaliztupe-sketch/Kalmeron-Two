@@ -3,12 +3,15 @@
  * ثم تحليل استراتيجي للدروس المستفادة، وتخزين التقرير + إرسال ملخص للمستخدم.
  */
 import { geminiModel } from '@/src/lib/model-ids';
-import { generateText } from 'ai';
+
 import { google } from '@ai-sdk/google';
 import { adminDb } from '@/src/lib/firebase-admin';
 import { listCurrentWeekOKRs } from '@/src/lib/okr/okr-store';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { publishEvent } from './event-mesh';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('orchestrator');
 
 const MODEL = google(geminiModel('flash'));
 
@@ -36,7 +39,7 @@ export async function runWeeklyReview(userId: string) {
         const pct = Math.round(((k.current || 0) / (k.target || 1)) * 100);
         return `- ${k.description}: ${k.current}/${k.target} ${k.unit} (${pct}%)`;
       }).join('\n');
-      const { text } = await generateText({
+      const { text } = await gov.generateText({
         model: MODEL,
         prompt: `أنت قائد قسم ${okr.department}. هدف الأسبوع: "${okr.objective}".
 التقدم الفعلي:
@@ -46,7 +49,7 @@ ${progress}
       reports.push({ okrId: okr.id as string, department: okr.department as string, summary: text });
     }
 
-    const { text: lessons } = await generateText({
+    const { text: lessons } = await gov.generateText({
       model: MODEL,
       prompt: `أنت وكيل الاستراتيجية. تقارير الأقسام:\n${reports.map((r) => `[${r.department}] ${r.summary}`).join('\n\n')}\n
 استخلص 3 دروس مستفادة و3 توصيات استراتيجية للأسبوع القادم. أجب بنقاط مرقمة بالعربية.`,

@@ -2,11 +2,14 @@
  * Valuation Expert — خبير التقييم
  * Department: المالية | Reports to: CFO
  */
-import { generateText } from 'ai';
+
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { VALUATION_EXPERT_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('valuation-expert');
 const SYSTEM_PROMPT = VALUATION_EXPERT_PROMPT;
 
 
@@ -27,7 +30,7 @@ export async function valuationExpertAction(input: {
     const learnedAddon = getCurrentLearnedSkillsAddon();
     const systemPrompt = learnedAddon ? `${SYSTEM_PROMPT}\n\n${learnedAddon}` : SYSTEM_PROMPT;
 
-    const { text } = await generateText({
+    const { text } = await gov.generateText({
       model: MODELS.PRO,
       system: systemPrompt,
       prompt: `قيّم الشركة التالية باستخدام ${input.method === 'all' ? 'جميع المنهجيات المناسبة' : 'منهجية ' + input.method}:

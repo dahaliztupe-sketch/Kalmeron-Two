@@ -1,4 +1,4 @@
-import { generateText } from 'ai';
+
 import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { CFO_SYSTEM_PROMPT } from './prompt';
@@ -6,6 +6,9 @@ import * as tools from './tools';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { z } from 'zod';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('cfo-agent');
 
 export const ScenarioAnalysisSchema = z.object({
   baseModel: z.record(z.string(), z.unknown()),
@@ -74,7 +77,7 @@ export async function cfoAgentAction(task: string, parameters: Record<string, un
         ? `${CFO_SYSTEM_PROMPT}\n\n${learnedAddon}`
         : CFO_SYSTEM_PROMPT;
 
-      const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
+      const { text } = await withModelCeiling((abortSignal) => gov.generateText({ abortSignal,
         model: MODELS.FLASH,
         system: systemPrompt,
         prompt: `النتيجة التقنية هي: ${JSON.stringify(result)}. قم بشرحها وإعطاء رؤية استراتيجية للمستخدم.`,
@@ -93,7 +96,7 @@ export async function cfoQueryAction(query: string, context?: string): Promise<s
     async () => {
       const learnedAddon = getCurrentLearnedSkillsAddon();
       const systemPrompt = learnedAddon ? `${CFO_SYSTEM_PROMPT}\n\n${learnedAddon}` : CFO_SYSTEM_PROMPT;
-      const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
+      const { text } = await withModelCeiling((abortSignal) => gov.generateText({ abortSignal,
         model: MODELS.FLASH,
         system: systemPrompt,
         prompt: context ? `السياق: ${context}\n\nالسؤال: ${query}` : query,

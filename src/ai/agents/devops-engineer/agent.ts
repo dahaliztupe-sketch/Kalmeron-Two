@@ -2,13 +2,16 @@
  * DevOps Engineer — مهندس DevOps
  * Department: التقنية | Reports to: CTO
  */
-import { generateText, stepCountIs } from 'ai';
+import { stepCountIs } from 'ai';
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { safeMcpTools } from '@/src/lib/mcp/ai-sdk';
 import { mcpToolNote } from '@/src/lib/mcp/tool-note';
 import { DEVOPS_ENGINEER_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('devops-engineer');
 const SYSTEM_PROMPT = DEVOPS_ENGINEER_PROMPT;
 
 
@@ -28,7 +31,7 @@ export async function devopsEngineerAction(input: {
     // prompt alone, exactly as before this existed.
     const { tools } = await safeMcpTools('devops_engineer');
 
-    const { text } = await generateText({
+    const { text } = await gov.generateText({
       model: MODELS.FLASH,
       system: `${systemPrompt}${mcpToolNote(tools)}`,
       prompt: `المهمة: ${input.task}

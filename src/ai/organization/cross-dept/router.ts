@@ -16,12 +16,15 @@
  *   4. إطلاق أحداث SSE على delegationBus لكل مرحلة
  */
 
-import { generateText } from 'ai';
+
 import { routeModel } from '@/src/lib/model-router';
 import { runCouncilSafe } from '@/src/ai/panel';
 import { delegationBus } from '../delegation/engine';
 import type { DelegationEvent, DelegationEventType } from '../delegation/engine';
 import type { Company, CompanyTask, CrossDeptTaskResult, CompanyDepartment } from '@/src/lib/company-builder/types';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('cross-dept');
 
 // ─── مساعدات ──────────────────────────────────────────────────────────────────
 
@@ -70,7 +73,7 @@ ${deptList}
 
   try {
     const model = routeModel('fast').model;
-    const { text } = await generateText({
+    const { text } = await gov.generateText({
       model,
       prompt,
       temperature: 0.2,
@@ -159,7 +162,7 @@ ${r.output}
 
   try {
     const model = routeModel('complex').model;
-    const { text } = await generateText({ model, prompt: summaryPrompt, temperature: 0.3 });
+    const { text } = await gov.generateText({ model, prompt: summaryPrompt, temperature: 0.3 });
     return text;
   } catch {
     return successResults.map(r => `**${r.departmentNameAr}:**\n${r.output}`).join('\n\n---\n\n');

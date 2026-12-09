@@ -1,4 +1,4 @@
-import { generateText } from 'ai';
+
 import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { CEO_SYSTEM_PROMPT } from './prompt';
@@ -7,6 +7,9 @@ import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { ENTERPRISE_EXECUTIVES } from '@/src/ai/organization/enterprise/hierarchy';
 
 import { z } from 'zod';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('ceo');
 
 export const CEOInputSchema = z.object({
   message: z.string().min(1).max(8000),
@@ -50,7 +53,7 @@ export async function ceoAgentAction(input: CEOInput): Promise<CEOOutput> {
 ${EXECUTIVE_ROSTER}
 `;
 
-      const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
+      const { text } = await withModelCeiling((abortSignal) => gov.generateText({ abortSignal,
         model: MODELS.FLASH,
         system: systemPrompt + executiveContext,
         prompt: `${urgencyNote}

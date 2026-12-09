@@ -1,9 +1,12 @@
-import { generateObject } from 'ai';
+
 import { MODELS } from '@/src/lib/gemini';
 import { z } from 'zod';
 import { Persona } from './types';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { PERSONA_GENERATOR_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('persona-generator');
 
 export const PersonaSchema = z.object({
   id: z.string(),
@@ -20,7 +23,7 @@ export const PersonaSchema = z.object({
 
 export async function generatePersonas(marketDescription: string, count: number): Promise<Persona[]> {
   return instrumentAgent('persona_generator', async () => {
-    const { object } = await generateObject({
+    const { object } = await gov.generateObject({
       model: MODELS.FLASH,
       temperature: 0.8,
       system: PERSONA_GENERATOR_PROMPT,

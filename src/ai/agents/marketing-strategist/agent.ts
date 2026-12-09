@@ -1,9 +1,12 @@
-import { generateText } from 'ai';
+
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { MARKETING_STRATEGIST_PROMPT } from './prompt';
 import { z } from 'zod';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('marketing-strategist');
 
 export const MarketingInputSchema = z.object({
   business: z.string().min(3).max(2000),
@@ -22,7 +25,7 @@ export async function marketingStrategistAction(business: string, budget?: strin
       const parts = [`صمّم خطة تسويق شاملة لـ "${business}"`];
       if (budget) parts.push(`بميزانية "${budget}"`);
       if (goals) parts.push(`الهدف: "${goals}"`);
-      const { text } = await generateText({ model: MODELS.PRO, system, prompt: parts.join('. ') });
+      const { text } = await gov.generateText({ model: MODELS.PRO, system, prompt: parts.join('. ') });
       return text;
     },
     { model: 'gemini-pro', input: { business, budget, goals }, toolsUsed: ['marketing.strategy'] }

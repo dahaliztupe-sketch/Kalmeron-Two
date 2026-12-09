@@ -2,11 +2,14 @@
  * SEO Manager — مدير تحسين محركات البحث
  * Department: التسويق | Reports to: CMO
  */
-import { generateText } from 'ai';
+
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { SEO_MANAGER_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('seo-manager');
 const SYSTEM_PROMPT = SEO_MANAGER_PROMPT;
 
 
@@ -29,7 +32,7 @@ export async function seoManagerAction(input: {
       'strategy': 'ضع استراتيجية SEO شاملة لـ 6-12 شهرًا',
     };
 
-    const { text } = await generateText({
+    const { text } = await gov.generateText({
       model: MODELS.FLASH,
       system: systemPrompt,
       prompt: `${taskMap[input.task]}

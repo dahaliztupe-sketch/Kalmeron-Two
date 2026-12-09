@@ -4,11 +4,13 @@
  * available, falls back to a deterministic stub when not.
  */
 import { z } from 'zod';
-import { generateText } from 'ai';
 import { routeModel } from '@/src/lib/model-router';
 import { redactPii } from '@/src/lib/security/pii-redactor';
 import { adminDb } from '@/src/lib/firebase-admin';
 import { buildKey, withCache, TTL } from '@/src/lib/cache/firestore-cache';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('daily-brief');
 
 export interface BriefBlock {
   type: 'anomaly' | 'decision' | 'message';
@@ -191,7 +193,7 @@ async function generateBlocks(signals: string): Promise<BriefBlock[] | null> {
   if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) return null;
   try {
     const routed = routeModel('انتقاء وتلخيص لإيجاز يومي قصير', 'medium');
-    const { text } = await generateText({
+    const { text } = await gov.generateText({
       model: routed.model,
       system: SYSTEM_PROMPT,
       prompt: `سياق اليوم:\n${signals}`,

@@ -2,11 +2,14 @@
  * OKR Agent — توليد الأهداف الأسبوعية، تتبع التقدم، تقرير ذاتي.
  */
 import { geminiModel } from '@/src/lib/model-ids';
-import { generateText } from 'ai';
+
 import { google } from '@ai-sdk/google';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { createOKR, listCurrentWeekOKRs, updateOKRProgress, getOKR, type KeyResult } from '@/src/lib/okr/okr-store';
 import { OKR_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('okr');
 
 const DEPARTMENTS = ['marketing', 'sales', 'product', 'finance', 'hr', 'legal', 'operations', 'strategy'];
 
@@ -21,7 +24,7 @@ export async function generateWeeklyGoals(userId: string) {
 
     const created: unknown[] = [];
     for (const dept of DEPARTMENTS) {
-      const { text } = await generateText({
+      const { text } = await gov.generateText({
         model: MODEL,
         system: OKR_PROMPT,
         prompt: `أنت مدير قسم ${dept}. اقترح هدف أسبوعي واحد ذو 2-3 نتائج رئيسية قابلة للقياس بالأرقام.

@@ -16,7 +16,7 @@
  */
 
 import { z } from 'zod';
-import { generateObject } from 'ai';
+
 import { EventEmitter } from 'events';
 import {
   ENTERPRISE_EXECUTIVES,
@@ -26,6 +26,9 @@ import {
 import { runCouncilSafe } from '../../panel';
 import { routeModel } from '@/src/lib/model-router';
 import { logTrace, type AgentTrace } from '../../meta/tracer';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('delegation');
 
 /** الحد الأقصى لعدد القفزات في سلسلة تفويض واحدة. */
 const MAX_DELEGATION_HOPS = 4;
@@ -127,7 +130,7 @@ async function selectBestSubordinate(
       .map((id) => `- ${id}`)
       .join('\n');
 
-    const { object } = await generateObject({
+    const { object } = await gov.generateObject({
       model: routed.model,
       schema: AgentSelectionSchema,
       system: `أنت نظام توجيه مهام داخلي في كلميرون. مهمتك اختيار أفضل وكيل من القائمة لتنفيذ المهمة المُعطاة.

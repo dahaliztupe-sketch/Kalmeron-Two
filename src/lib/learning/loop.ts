@@ -5,9 +5,12 @@
  * MaxHermes / Memento-Skills / AutoAgent / ReasoningBank.
  */
 import { adminDb } from '@/src/lib/firebase-admin';
-import { generateText, embed } from 'ai';
+import { embed } from 'ai';
 import { MODELS, MODEL_IDS, google } from '@/src/lib/gemini';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('learning');
 
 export type SkillSource = 'extracted' | 'merged' | 'refined';
 
@@ -183,7 +186,7 @@ export async function updateAgentLearnedSummary(
       .map(t => `[${t.role === 'user' ? 'المستخدم' : 'الوكيل'}]: ${t.content.slice(0, 600)}`)
       .join('\n');
 
-    const { text } = await generateText({
+    const { text } = await gov.generateText({
       model: MODELS.FLASH,
       system: 'أنت مُقطّر دروس مستفادة. لخّص المحادثة التالية في ٣-٥ نقاط بالعربية تُبيّن: ما الذي يهتم به المستخدم، ما الأنماط المتكررة، ما الخلاصات الإجرائية. أجب بنقاط فقط بدون مقدمة.',
       prompt: `محادثة الوكيل (${agentId}):\n${turnText}`,
@@ -275,7 +278,7 @@ ${input.output.slice(0, 4000)}`;
 
   let raw = '';
   try {
-    const res = await generateText({ model: MODELS.FLASH, system, prompt });
+    const res = await gov.generateText({ model: MODELS.FLASH, system, prompt });
     raw = res.text || '';
   } catch (e) {
     logErr('extract.generate', e);
@@ -541,7 +544,7 @@ export async function consolidateSkills(workspaceId: string): Promise<Consolidat
 
   for (const s of topPerformers) {
     try {
-      const { text } = await generateText({
+      const { text } = await gov.generateText({
         model: MODELS.FLASH,
         system: `أنت مُحسّن مهارات (Skill Refiner). ستُعطى مهارة عالية الأداء.
 حسّن خطواتها لتصبح أكثر وضوحاً ودقة وقابلية للتعميم دون إضافة خطوات سطحية.

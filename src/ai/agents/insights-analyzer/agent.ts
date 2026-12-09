@@ -1,8 +1,11 @@
-import { generateText } from 'ai';
+
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { INSIGHTS_ANALYZER_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('insights-analyzer');
 
 export async function analyzeInterviewResults(ideaDescription: string, results: unknown[]) {
   return instrumentAgent(
@@ -10,7 +13,7 @@ export async function analyzeInterviewResults(ideaDescription: string, results: 
     async () => {
       const baseSystem = INSIGHTS_ANALYZER_PROMPT;
       const learnedAddon = getCurrentLearnedSkillsAddon();
-      const { text } = await generateText({
+      const { text } = await gov.generateText({
         model: MODELS.PRO,
         system: learnedAddon ? `${baseSystem}\n\n${learnedAddon}` : baseSystem,
         prompt: `فكرة المنتج: "${ideaDescription}"

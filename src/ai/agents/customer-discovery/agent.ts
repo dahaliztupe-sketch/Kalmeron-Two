@@ -1,9 +1,12 @@
-import { generateText } from 'ai';
+
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { CUSTOMER_DISCOVERY_PROMPT } from './prompt';
 import { z } from 'zod';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('customer-discovery');
 
 export const CustomerDiscoveryInputSchema = z.object({
   businessIdea: z.string().min(5).max(2000),
@@ -105,7 +108,7 @@ ${answersText ? `## 📝 تحليل مقابلاتك الحالية\nماذا ت
 }
 [PERSONA_JSON_END]`;
 
-      const { text } = await generateText({ model: MODELS.PRO, system, prompt });
+      const { text } = await gov.generateText({ model: MODELS.PRO, system, prompt });
       return text;
     },
     { model: 'gemini-pro', input: { businessIdea: input.businessIdea, segment: input.targetSegment }, toolsUsed: ['discovery.mom_test', 'discovery.hypothesis'] }
@@ -121,7 +124,7 @@ export async function generateInterviewScriptAction(businessIdea: string, target
     'customer_discovery_script',
     async () => {
       const system = `أنت خبير Mom Test. اكتب سكريبت مقابلة عميل عربي قصير وفعّال.`;
-      const { text } = await generateText({
+      const { text } = await gov.generateText({
         model: MODELS.FLASH,
         system,
         prompt: `اكتب سكريبت مقابلة (15-20 دقيقة) لاكتشاف عملاء "${businessIdea}" من شريحة "${targetSegment}" في مصر. اجعله طبيعياً وودوداً.`,

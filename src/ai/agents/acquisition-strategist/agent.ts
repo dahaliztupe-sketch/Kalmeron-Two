@@ -2,11 +2,14 @@
  * Acquisition Strategist — استراتيجي اكتساب العملاء
  * Department: التسويق | Reports to: CMO
  */
-import { generateText } from 'ai';
+
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { ACQUISITION_STRATEGIST_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('acquisition-strategist');
 const SYSTEM_PROMPT = ACQUISITION_STRATEGIST_PROMPT;
 
 
@@ -22,7 +25,7 @@ export async function acquisitionStrategistAction(input: {
     const learnedAddon = getCurrentLearnedSkillsAddon();
     const systemPrompt = learnedAddon ? `${SYSTEM_PROMPT}\n\n${learnedAddon}` : SYSTEM_PROMPT;
 
-    const { text } = await generateText({
+    const { text } = await gov.generateText({
       model: MODELS.FLASH,
       system: systemPrompt,
       prompt: `المهمة: ${input.task}

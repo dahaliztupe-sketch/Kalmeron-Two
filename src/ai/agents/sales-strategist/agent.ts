@@ -2,11 +2,14 @@
  * Sales Strategy Developer — مطوّر استراتيجية المبيعات
  * Department: المبيعات | Reports to: CMO
  */
-import { generateText } from 'ai';
+
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { SALES_STRATEGIST_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('sales-strategist');
 const SYSTEM_PROMPT = SALES_STRATEGIST_PROMPT;
 
 
@@ -22,7 +25,7 @@ export async function salesStrategistAction(input: {
     const learnedAddon = getCurrentLearnedSkillsAddon();
     const systemPrompt = learnedAddon ? `${SYSTEM_PROMPT}\n\n${learnedAddon}` : SYSTEM_PROMPT;
 
-    const { text } = await generateText({
+    const { text } = await gov.generateText({
       model: MODELS.PRO,
       system: systemPrompt,
       prompt: `ضع ${input.task === 'gtm-strategy' ? 'استراتيجية Go-to-Market' : input.task === 'sales-playbook' ? 'Playbook مبيعات' : input.task === 'pricing-strategy' ? 'استراتيجية تسعير' : input.task === 'channel-strategy' ? 'استراتيجية قنوات التوزيع' : 'هيكل فريق المبيعات'} للشركة:

@@ -1,9 +1,12 @@
-import { generateText } from 'ai';
+
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { OPERATIONS_MANAGER_PROMPT } from './prompt';
 import { z } from 'zod';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('operations-manager');
 
 export const OperationsInputSchema = z.object({
   challenge: z.string().min(5).max(5000),
@@ -21,7 +24,7 @@ export async function operationsManagerAction(challenge: string, context?: strin
       const prompt = context
         ? `التحدي التشغيلي: "${challenge}". السياق: "${context}". ساعدني بحل تشغيلي فعّال.`
         : `التحدي التشغيلي: "${challenge}". ساعدني بتحسين العمليات وتجاوز هذا التحدي.`;
-      const { text } = await generateText({ model: MODELS.FLASH, system, prompt });
+      const { text } = await gov.generateText({ model: MODELS.FLASH, system, prompt });
       return text;
     },
     { model: 'gemini-flash', input: { challenge, context }, toolsUsed: ['operations.optimize'] }

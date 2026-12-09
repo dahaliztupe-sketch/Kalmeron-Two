@@ -1,8 +1,11 @@
-import { generateText } from 'ai';
+
 import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { MISTAKE_SHIELD_SYSTEM_PROMPT } from './prompt';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('mistake-shield');
 
 export const COMMON_MISTAKES = [
   { id: 'mixing-finances', title: 'خلط الحسابات الشخصية بحسابات الشركة', stage: 'launch', category: 'مالي' },
@@ -31,7 +34,7 @@ ${marketKnowledge}
 بناءً على هذه المعلومات، ولد تحذيراً استباقياً يمنع الكارثة قبل وقوعها.
 `;
 
-    const result = await withModelCeiling((abortSignal) => generateText({ abortSignal,
+    const result = await withModelCeiling((abortSignal) => gov.generateText({ abortSignal,
       model: MODELS.FLASH,
       system: MISTAKE_SHIELD_SYSTEM_PROMPT,
       prompt: prompt,
@@ -47,7 +50,7 @@ export async function getMistakeDetails(mistakeId: string) {
 استخدم أحدث البيانات (2026) حول التحديات القانونية والمالية في مصر.
 `;
 
-  const result = await withModelCeiling((abortSignal) => generateText({ abortSignal,
+  const result = await withModelCeiling((abortSignal) => gov.generateText({ abortSignal,
     model: MODELS.FLASH,
     system: MISTAKE_SHIELD_SYSTEM_PROMPT,
     prompt: prompt,

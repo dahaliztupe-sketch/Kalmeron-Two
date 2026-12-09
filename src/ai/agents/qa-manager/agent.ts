@@ -2,13 +2,16 @@
  * QA Manager — مدير ضبط الجودة
  * Department: التقنية | Reports to: CTO
  */
-import { generateText, stepCountIs } from 'ai';
+import { stepCountIs } from 'ai';
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { safeMcpTools } from '@/src/lib/mcp/ai-sdk';
 import { mcpToolNote } from '@/src/lib/mcp/tool-note';
 import { QA_MANAGER_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('qa-manager');
 const SYSTEM_PROMPT = QA_MANAGER_PROMPT;
 
 
@@ -28,7 +31,7 @@ export async function qaManagerAction(input: {
     // prompt alone, exactly as before this existed.
     const { tools } = await safeMcpTools('qa_manager');
 
-    const { text } = await generateText({
+    const { text } = await gov.generateText({
       model: MODELS.FLASH,
       system: `${systemPrompt}${mcpToolNote(tools)}`,
       prompt: `المهمة: ${input.task}
