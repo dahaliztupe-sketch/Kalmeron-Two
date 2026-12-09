@@ -278,6 +278,17 @@ Two ways to unblock, either is fine:
 
 This is the same shape as item 17: a CI fix that needs a scope only he can grant.
 
+Measured 2026-12-09, because this item was being quoted as "the known hang" every time the job looked
+slow: fifteen Playwright E2E runs on main, fourteen between 1.5 and 2.4 minutes and one at 7.2 (the #634
+run). The 7.2-minute run finished green on its own and needed no cancel, so that one was a slow run, not a
+stuck one, and calling it a hang was wrong. The 2026-12-03 case was real: twelve minutes, twice, cleared by
+hand.
+
+Every job in every workflow carries a `timeout-minutes` ceiling, and `test/ci-timeouts.test.ts` now fails
+when a job is added without one or with a ceiling over an hour, so the worst case is bounded instead of
+open. What is left here is only the part that needs him: the fine-grained token has no Actions write scope,
+so the agent cannot cancel or rerun a run by itself.
+
 ## 20. The daily brief stays manual until there are real users (deferred by the owner 2026-12-04)
 
 `/api/cron/daily-brief` exists and is safe to call by hand: it walks users in
