@@ -201,16 +201,15 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   compress: true,
   typescript: {
-    // 2026-12-09 (بعد #665): عاد الـ stack-overflow فعلاً، لكن على مُشغّل Vercel
-    // لا على CI. فحص الأنواع داخل `next build` على Vercel يشتغل كعملية tsc
-    // منفصلة بمكدّس Node الافتراضي، و`--stack-size` ممنوع في NODE_OPTIONS فلا
-    // يصل إلى العملية الابنة. CI (Node 20) يمرّر نفس البناء، وVercel (Node 22+)
-    // يسقط بـ RangeError: Maximum call stack size exceeded قبل أن يبني شيئاً.
-    //
-    // البوابة لم تُفقد: مهمة typecheck في CI تشغّل `npm run typecheck`
-    // (‏--stack-size=32768) على كل PR، والدمج إلى main لا يمرّ بدونها.
-    // لو أصلح Vercel/Next هذا لاحقاً، أعِد القيمة false.
-    ignoreBuildErrors: true,
+    // 2026-12-09: الفحص مطلوب هنا، لا معطّل. السبب الذي أوقف البناء على Vercel
+    // ليس عمق الأنواع في حد ذاته بل نسخة Node على المُشغّل: CI يبني على Node 20
+    // فيمرّ، وVercel كان يبني على Node 22 فيسقط بـ RangeError: Maximum call
+    // stack size exceeded داخل عملية tsc الابنة، ولا يمكن تمرير --stack-size
+    // إليها لأن NODE_OPTIONS يرفضه. الحل هو تثبيت نسخة Node 20 في package.json
+    // (engines) و.nvmrc حتى يبني Vercel على نفس النسخة التي يبني عليها CI.
+    // لا تُعِد ignoreBuildErrors إلى true: مهمة typecheck في CI هي البوابة، لكن
+    // فحص البناء هو خط الدفاع الأخير لو توقفت تلك المهمة يوماً.
+    ignoreBuildErrors: false,
   },
   async rewrites() {
     // Firebase auth handler served from our own origin.

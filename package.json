@@ -6,7 +6,7 @@
     "dev": "./node_modules/.bin/next dev --webpack -p 5000 -H 0.0.0.0",
     "dev:turbo": "next dev --turbopack -p 5000 -H 0.0.0.0",
     "typecheck": "node --stack-size=32768 --max-old-space-size=8192 ./node_modules/typescript/bin/tsc --noEmit",
-    "build": "node --stack-size=32768 ./node_modules/next/dist/bin/next build",
+    "build": "next build",
     "analyze": "ANALYZE=true next build",
     "start": "next start -p 5000 -H 0.0.0.0",
     "lint": "eslint . --max-warnings=0",
@@ -143,7 +143,7 @@
     "zod": "^4.4.3"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": "20.x"
   },
   "overrides": {
     "@qdrant/js-client-rest": "1.17.0",
