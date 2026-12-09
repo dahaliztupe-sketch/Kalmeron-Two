@@ -5,12 +5,14 @@
  *   - Referrer is meant to earn: +1 free month on their current plan (or 500 bonus credits if free)
  *   - Referee is meant to earn: +50% bonus credits for first month
  *
- * NOT DELIVERED YET, and this is the important line: the reward is written as
- * `users/{uid}.credits_bonus` and nothing in the codebase reads that field. The
+ * NOT DELIVERED YET, and this is the important line: no reward is granted. The
  * balance the app enforces lives in `user_credits` (monthlyBalance and
- * rolledOverCredits), so a referral records an amount that never reaches a
- * wallet. The dashboard copy now says so; wiring the grant is a decision about
- * granting value, not a cleanup.
+ * rolledOverCredits); a referral only records attribution. It used to write a
+ * bonus amount onto the user document, which nothing read and which never reached
+ * a wallet, so the path claimed a payout that did not happen. That field is gone
+ * (2026-12-09), the record no longer marks either side rewarded, and the stats
+ * report zero earned. Wiring the grant is a decision about granting value, not a
+ * cleanup.
  *
  * When it is wired, the amount goes to `rolledOverCredits`, never to
  * `monthlyBalance`: the nightly wallet reconcile clamps monthlyBalance back to
@@ -103,24 +105,24 @@ export async function recordReferral(refereeUid: string, code: string): Promise<
       referrerUid,
       code: code.toUpperCase(),
       createdAt: Date.now(),
+      // Neither side is marked rewarded, because neither side is rewarded: no
+      // grant reaches the wallet until the programme is wired. The flags used to
+      // say `true` here, which made the record claim a payout that never
+      // happened - and would have made the real grant skip these records later.
       rewardedReferrer: false,
-      rewardedReferee: true, // immediate bonus credits
+      rewardedReferee: false,
       refereeUpgradedToPaid: false,
     };
     await ref.set(record);
 
-    // Grant referee a 500-credit bonus immediately.
+    // Attribution only. The old write put `credits_bonus: 500` on the user
+    // document, which nothing reads and which never reached a wallet; keeping it
+    // would leave a phantom credit in data. The amount lives in the record's
+    // comment and in the owner's decision, not in a field no code honours.
     await adminDb
       .collection('users')
       .doc(refereeUid)
-      .set(
-        {
-          credits_bonus: 500,
-          credits_bonus_source: 'referral_signup',
-          referredBy: referrerUid,
-        },
-        { merge: true }
-      );
+      .set({ referredBy: referrerUid }, { merge: true });
 
     return true;
   } catch (e) {
@@ -138,25 +140,11 @@ export async function rewardReferrerOnUpgrade(refereeUid: string): Promise<void>
     const data = snap.data() as ReferralRecord;
     if (data.rewardedReferrer) return;
 
-    await adminDb
-      .collection('users')
-      .doc(data.referrerUid)
-      .set(
-        {
-          credits_bonus: 5000, // ~ equivalent of one free month on Pro
-          credits_bonus_source: 'referral_conversion',
-        },
-        { merge: true }
-      );
-
-    await ref.set(
-      {
-        rewardedReferrer: true,
-        refereeUpgradedToPaid: true,
-        rewardedAt: Date.now(),
-      },
-      { merge: true }
-    );
+    // No phantom grant: `credits_bonus` is read by nothing, so writing 5000 here
+    // claimed a reward the wallet never saw. `rewardedReferrer` stays false for
+    // the same reason - marking it true would make the real grant skip this
+    // referrer once the programme is wired.
+    await ref.set({ refereeUpgradedToPaid: true }, { merge: true });
   } catch (e) {
     logger.warn({ err: e, refereeUid, msg: 'Failed to reward referrer' });
   }
@@ -192,7 +180,10 @@ export async function getReferralStats(uid: string, baseUrl?: string): Promise<R
     code,
     totalSignups,
     totalConversions,
-    totalRewardsEarned: totalConversions * 5000,
+    // Nothing has been granted, so nothing is reported as earned. The old value
+    // multiplied conversions by 5000 and told a user they had earned credits that
+    // no wallet ever received.
+    totalRewardsEarned: 0,
     shareUrl,
   };
 }

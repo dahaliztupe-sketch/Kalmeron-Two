@@ -51,5 +51,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, message: 'Code invalid or already used' }, { status: 200 });
   }
 
-  return NextResponse.json({ ok: true, message: 'تم تطبيق كود الإحالة! حصلت على 500 رصيد إضافي.' });
+  // The old answer said "you got 500 extra credits" while nothing reached the
+  // wallet. It now says what happened: the code is recorded against the referrer,
+  // and no credits are added because the reward is not connected yet.
+  return NextResponse.json({
+    ok: true,
+    rewarded: false,
+    message: 'تم تسجيل كود الإحالة باسم صاحب الكود. لا يُضاف رصيد الآن: المكافأة غير موصولة بالمحفظة بعد.',
+  });
 }
