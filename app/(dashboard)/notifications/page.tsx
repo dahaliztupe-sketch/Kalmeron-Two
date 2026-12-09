@@ -51,6 +51,10 @@ export default function NotificationsPage() {
   const [items, setItems] = useState<NotifItem[]>([]);
   const [unread, setUnread] = useState(0);
   const [loading, setLoading] = useState(true);
+  // The toast below fades. Without this, a failed read left the page showing
+  // "لا توجد إشعارات" for as long as it stayed open: a claim about the account
+  // that nothing verified.
+  const [loadError, setLoadError] = useState(false);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -59,7 +63,9 @@ export default function NotificationsPage() {
       const res = await apiJson<{ items: NotifItem[]; unread: number }>("/api/account/notifications");
       setItems(res.items || []);
       setUnread(res.unread || 0);
+      setLoadError(false);
     } catch {
+      setLoadError(true);
       toast.error("تعذّر تحميل الإشعارات");
     } finally {
       setLoading(false);
@@ -123,6 +129,20 @@ export default function NotificationsPage() {
 
         {loading ? (
           <CardSkeleton rows={5} />
+        ) : loadError ? (
+          <div className="glass-panel rounded-3xl p-16 text-center">
+            <div className="w-16 h-16 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center mx-auto mb-4">
+              <ShieldAlert className="w-8 h-8 text-rose-400" />
+            </div>
+            <p className="text-white font-bold text-lg mb-2">تعذّر تحميل الإشعارات</p>
+            <p className="text-neutral-400 text-sm">هذه ليست قائمة فارغة: الطلب فشل. أعد المحاولة.</p>
+            <button
+              onClick={() => void load()}
+              className="mt-4 inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2 text-xs text-neutral-300 hover:text-white"
+            >
+              <RefreshCw className="w-3.5 h-3.5" /> إعادة المحاولة
+            </button>
+          </div>
         ) : items.length === 0 ? (
           <div className="glass-panel rounded-3xl p-16 text-center">
             <div className="w-16 h-16 rounded-2xl bg-white/[0.03] border border-white/[0.06] flex items-center justify-center mx-auto mb-4">

@@ -41,8 +41,15 @@ a failed daily or transactions read rendered "لا توجد بيانات" as a m
 usage. Each read now records its own failure and the section says the read
 failed instead of rendering the empty or zero state.
 
-Known good already: `investor/page.tsx` and `investor/health/page.tsx` render
-honest error text.
+Also fixed: `app/(dashboard)/notifications/page.tsx` showed a toast when
+`/api/account/notifications` failed and nothing else, so the page went on
+rendering "لا توجد إشعارات" for as long as it stayed open. A toast that fades is
+not a correction. It now keeps a `loadError` state and shows the failure with a
+retry in place of the empty state.
+
+Checked and already honest, so do not "fix" them again: `departments/page.tsx`
+keeps a `failed` state for `/api/org-chart`; `investor/page.tsx` and
+`investor/health/page.tsx` render honest error text.
 
 ## What is left
 
