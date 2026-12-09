@@ -2,8 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
+  MAX_TIMING_WINDOW_DAYS,
   MIN_SAMPLES_FOR_PERCENTILES,
   percentile,
+  timingWindow,
   rankSlowest,
   summariseDay,
   summariseRoute,
@@ -88,5 +90,56 @@ describe('cron routes are timed', () => {
       const src = readFileSync(join(process.cwd(), dir, name, 'route.ts'), 'utf8');
       expect(src, name).toContain(`timedRoute('/api/cron/${name}'`);
     }
+  });
+});
+
+/**
+ * 2026-12-09: a route that runs once a night produces one sample a day, so the
+ * twenty-sample floor made "too few samples" the permanent answer for every cron
+ * route. The window is what makes a real percentile possible without lowering
+ * the floor or inventing a distribution out of one run.
+ */
+describe('timingWindow', () => {
+  it('one day means that day', () => {
+    expect(timingWindow('2026-12-09', 1)).toEqual({
+      sinceIso: '2026-12-09T00:00:00.000Z',
+      untilIso: '2026-12-10T00:00:00.000Z',
+    });
+  });
+
+  it('a week reaches back seven days and stops at the end of the given day', () => {
+    expect(timingWindow('2026-12-09', 7)).toEqual({
+      sinceIso: '2026-12-03T00:00:00.000Z',
+      untilIso: '2026-12-10T00:00:00.000Z',
+    });
+  });
+
+  it('refuses a window it cannot honour', () => {
+    expect(timingWindow('2026-12-09', 0)).toBeNull();
+    expect(timingWindow('2026-12-09', MAX_TIMING_WINDOW_DAYS + 1)).toBeNull();
+    expect(timingWindow('2026-12-09', 2.5)).toBeNull();
+    expect(timingWindow('2026-02-30', 1)).toBeNull();
+    expect(timingWindow('9 December', 1)).toBeNull();
+  });
+
+  it('a nightly route reaches percentiles only across days', () => {
+    const oneDay = Array.from({ length: 1 }, (_, i) => ({
+      route: '/api/cron/nightly',
+      ms: 900 + i,
+      status: 200,
+      at: '2026-12-09T01:00:00.000Z',
+    }));
+    expect(summariseDay(oneDay).routes[0]!.p95Ms).toBeUndefined();
+
+    const acrossDays = Array.from({ length: MIN_SAMPLES_FOR_PERCENTILES }, (_, i) => ({
+      route: '/api/cron/nightly',
+      ms: 900 + i * 10,
+      status: 200,
+      at: new Date(Date.parse('2026-11-15T01:00:00.000Z') + i * 86_400_000).toISOString(),
+    }));
+    const summary = summariseDay(acrossDays).routes[0]!;
+    expect(summary.samples).toBe(MIN_SAMPLES_FOR_PERCENTILES);
+    expect(summary.p50Ms).toBeGreaterThan(0);
+    expect(summary.p95Ms).toBeGreaterThanOrEqual(summary.p50Ms!);
   });
 });

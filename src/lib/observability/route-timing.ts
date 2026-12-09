@@ -101,6 +101,36 @@ export function percentile(sorted: number[], p: number): number {
   return sorted[Math.min(sorted.length - 1, Math.max(0, rank))];
 }
 
+/** How many days a rollup may span. A quarter is enough to reach twenty samples on a daily job. */
+export const MAX_TIMING_WINDOW_DAYS = 90;
+
+/**
+ * The window a rollup reads: the given UTC day and the `days - 1` days before it.
+ *
+ * Why a window at all (2026-12-09): a route that runs once a night produces one
+ * sample a day, so "twenty samples in one day" is a rule no daily cron route can
+ * ever satisfy - the honest answer would be "too few samples" forever. Spanning
+ * days is the smallest change that lets a real percentile exist without
+ * pretending a single run is a distribution. The refusal below twenty samples
+ * stays exactly where it is.
+ */
+export function timingWindow(
+  day: string,
+  days: number,
+): { sinceIso: string; untilIso: string } | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const startOfDayMs = Date.parse(`${day}T00:00:00.000Z`);
+  if (!Number.isFinite(startOfDayMs)) return null;
+  // An impossible date (2026-02-30) is refused: a day that did not exist has no rows.
+  if (new Date(startOfDayMs).toISOString().slice(0, 10) !== day) return null;
+  if (!Number.isInteger(days) || days < 1 || days > MAX_TIMING_WINDOW_DAYS) return null;
+  const untilMs = startOfDayMs + 86_400_000;
+  return {
+    sinceIso: new Date(untilMs - days * 86_400_000).toISOString(),
+    untilIso: new Date(untilMs).toISOString(),
+  };
+}
+
 export function summariseRoute(route: string, values: number[]): RouteTimingSummary {
   const sorted = [...values].sort((a, b) => a - b);
   const samples = sorted.length;
