@@ -3,6 +3,10 @@
 Things the code cannot settle: accounts, settings, money, legal exposure, or a judgement call about what the product is. Each item says what is blocked, what I checked, and what the smallest decision looks like.
 
 Last reviewed: 2026-12-07 (night loop, against the tree; production was not deployed to).
+Final state: 2026-12-09, development paused on the owner's instruction. Nothing below was deleted:
+every item keeps the state it reached, because the reasoning is the useful part. Items still needing
+the owner say so in their own text; closed items carry the date and the decision. `docs/FINAL_STATE.md`
+is the one-page summary of where the project stands.
 
 ## Decisions the agent took on 2026-12-03 (reverse any of them with one word)
 

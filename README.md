@@ -29,7 +29,18 @@
 
 </div>
 
-> **Project status (Nov 2026):** early-stage and built with AI-assisted tooling. Chat and Google sign-in work in production; payments, email, scheduled jobs, monitoring and the Python services (PDF, tax calculator) require configuration and are not all live. Feature lists below describe what the code contains, not what is verified live. **حالة المشروع:** مرحلة مبكرة، بُني بمساعدة أدوات الذكاء الاصطناعي. الدردشة وتسجيل الدخول يعملان؛ الدفع والبريد والمهام المجدولة والمراقبة والخدمات الجانبية تحتاج ضبطاً ولم تُفعَّل كلها.
+> **Project status (9 Dec 2026): development is paused.** The owner stopped work on this project on
+> 9 December 2026. What is live, what is only built, how to run it, what was decided and what is
+> still open are all in [`docs/FINAL_STATE.md`](docs/FINAL_STATE.md) - read that first. In short: the
+> chat and Google sign-in work in production, the credit wallet is the only gate, and payments are
+> not live because no merchant credential exists. The code and documentation were built AI-assisted
+> and reviewed through pull requests with green CI; they were not hand-written from scratch.
+>
+> **حالة المشروع (٩ ديسمبر ٢٠٢٦): التطوير متوقّف.** أوقف صاحب المشروع العمل عليه في ٩ ديسمبر ٢٠٢٦.
+> ما يعمل فعلاً، وما هو مبنيّ فقط، وكيف تشغّله، وما اتُّخذ من قرارات وما بقي مفتوحاً، كل ذلك في
+> [`docs/FINAL_STATE.md`](docs/FINAL_STATE.md) — ابدأ منه. باختصار: الدردشة وتسجيل الدخول بجوجل
+> يعملان في الإنتاج، والمحفظة هي البوابة الوحيدة، والدفع غير مفعّل لعدم وجود بيانات تاجر. الكود
+> والتوثيق بُنيا بمساعدة أدوات الذكاء الاصطناعي ورُوجعا عبر طلبات سحب باختبارات خضراء.
 
 ---
 

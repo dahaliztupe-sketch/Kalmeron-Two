@@ -8,6 +8,7 @@ updated when the code changes. Read them as history, not as the tree.
 
 | File | What it answers |
 | --- | --- |
+| `FINAL_STATE.md` | **Start here.** What is live, what is only built, how to run it, what was decided, what is open. Written when development paused on 2026-12-09. |
 | `NEEDS_HUMAN.md` | Every decision or credential that only the owner can supply, with the state of each. Start here. |
 | `LOOP_LOG.md` | One line per merged pull request: what changed, what proved it, and the command that undoes it. |
 | `RUNBOOK.md` | What to do in an incident, including how to tell whether a release reached production. |
