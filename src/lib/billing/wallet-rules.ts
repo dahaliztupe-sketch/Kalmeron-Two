@@ -89,6 +89,28 @@ export function splitCharge(wallet: WalletNumbers | null | undefined, amount: nu
   return { monthly, rollover, shortfall: remaining };
 }
 
+/**
+ * سقف الردّ: **حدّ المحفظة المخزَّن**، لا حدّ الخطة. وهذا فرق مقصود.
+ *
+ * قرار المالك 2026-12-09: التبديل إلى القواعد يجب أن يكون بلا تغيير في السلوك،
+ * ومحفظة على سلم قديم (حدّها المخزَّن 3,000 ورصيدها 2,875) دُفع مقابل رصيدها
+ * فعلاً، فلا يجوز أن يُمنع عنها ردّ رسالة فشلت. لو قُصَّ الردّ عند حدّ الخطة
+ * (100) لكان الردّ صفراً، وهو رفض ردّ حقيقي.
+ *
+ * الأثر المعروف، ومسجَّل في NEEDS_HUMAN البند 29: الردّ قد يرفع المحفظة إلى
+ * 2,876، ثم تقصّها تسوية الليل إلى 100، فيظهر رصيد ويختفي. ذلك فعل التسوية لا
+ * فعل الردّ، وإصلاحه تغيير في التسوية لا هنا.
+ */
+export function refundCeiling(
+  currentMonthly: number,
+  refundAmount: number,
+  storedMonthlyLimit: unknown,
+): number {
+  const target = Math.max(0, num(currentMonthly)) + Math.max(0, num(refundAmount));
+  const limit = num(storedMonthlyLimit);
+  return limit > 0 ? Math.min(limit, target) : target;
+}
+
 /** مدة الدورة الشهرية كما يكتبها الجدول اليوم: ثلاثون يوماً بالثواني. */
 export const MONTH_SECONDS = 2_592_000;
 
