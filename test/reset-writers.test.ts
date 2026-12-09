@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
  * كاتبا التصفير لم يُنفّذهما اختبار قط: المهمة اليومية وحدها تشغّلهما، وهي
  * تعمل الليلة على أرصدة حقيقية. هنا يُثبَّت ما يكتبانه فعلاً.
  */
-const state: any = { wallets: [] as any[], updates: [] as any[] };
+const state: any = { wallets: [] as any[], updates: [] as any[], warnings: [] as any[] };
 
 vi.mock('@/src/lib/firebase-admin', () => ({
   adminDb: {
@@ -12,6 +12,9 @@ vi.mock('@/src/lib/firebase-admin', () => ({
       where: () => ({
         get: async () => {
           const docs = state.wallets.map((w: any) => ({
+            // `id` هنا لأن الكاتب يسجّل معرّف الوثيقة عند التخطي، والـ snapshot
+            // الحقيقي يحمله إلى جانب `ref`.
+            id: w.id,
             ref: { id: w.id },
             data: () => w,
           }));
@@ -28,7 +31,12 @@ vi.mock('@/src/lib/firebase-admin', () => ({
 }));
 
 vi.mock('@/src/lib/logger', () => {
-  const stub: any = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
+  const stub: any = {
+    info: () => {},
+    warn: (payload: any) => state.warnings.push(payload),
+    error: () => {},
+    debug: () => {},
+  };
   stub.child = () => stub;
   return { logger: stub };
 });
@@ -37,6 +45,7 @@ describe('reset writers', () => {
   beforeEach(() => {
     state.wallets = [];
     state.updates = [];
+    state.warnings = [];
   });
 
   it('monthly reset refills the month and rolls the unused forward', async () => {
@@ -67,7 +76,7 @@ describe('جدول توصيف لكاتب التصفير الشهري', () => {
   const MONTH = 2_592_000;
   // القيم المتوقّعة مكتوبة صراحةً: هي حصيلة صيغة اليوم، لا صيغة أُعيد اشتقاقها
   // في الاختبار (صيغة ثانية في الاختبار كانت ستُخفي الفرق الذي نبحث عنه).
-  const rows: { name: string; wallet: any; monthly: any; rollover: any }[] = [
+  const rows: { name: string; wallet: any; monthly?: any; rollover?: any; skipped?: boolean }[] = [
     { name: 'محفظة فارغة', wallet: { monthlyBalance: 0, monthlyLimit: 100, rolledOverCredits: 0 }, monthly: 100, rollover: 0 },
     { name: 'بالضبط عند الحدّ', wallet: { monthlyBalance: 100, monthlyLimit: 100, rolledOverCredits: 0 }, monthly: 100, rollover: 100 },
     {
@@ -83,18 +92,31 @@ describe('جدول توصيف لكاتب التصفير الشهري', () => {
       monthly: 100,
       rollover: 200,
     },
-    // حالة لا ينتجها أي كاتب (كل محفظة تُنشأ بحدّ)، لكنها في الجدول لأن سؤال
-    // «ماذا يُكتب حين لا حدّ؟» هو بالضبط ما يتغيّر عند تبديل الحساب.
-    { name: 'بلا حدّ شهري', wallet: { monthlyBalance: 40, rolledOverCredits: 0 }, monthly: undefined, rollover: 0 },
+    // حالة لا ينتجها أي كاتب (كل محفظة تُنشأ بحدّ). قرار صاحب المنتج 2026-12-09:
+    // تُترك كما هي، وتُسجَّل، وتكمل بقيّة الحزمة — لا تُكتب صفراً ولا تُسقط الحزمة.
+    { name: 'بلا حدّ شهري', wallet: { monthlyBalance: 40, rolledOverCredits: 0 }, skipped: true },
   ];
 
-  it.each(rows)('$name: نفس ما يكتبه الكاتب اليوم', async ({ wallet, monthly, rollover }) => {
+  it.each(rows)('$name: نفس ما يكتبه الكاتب اليوم', async ({ wallet, monthly, rollover, skipped }) => {
     state.wallets = [{ id: 'u1', ...wallet }];
     state.updates = [];
+    state.warnings = [];
     const { resetMonthlyCredits } = await import('@/src/lib/billing/reset-scheduler');
     const before = Math.floor(Date.now() / 1000);
-    await resetMonthlyCredits();
+    const result = await resetMonthlyCredits();
+
+    if (skipped) {
+      // لا كتابة على هذه المحفظة، وسطر تحذير واحد بمعرّفها وحده.
+      expect(state.updates).toHaveLength(0);
+      expect(state.warnings).toHaveLength(1);
+      expect(state.warnings[0].msg).toBe('monthly_reset_skipped_no_limit');
+      expect(state.warnings[0].walletId).toBe('u1');
+      expect(result.usersReset).toBe(0);
+      return;
+    }
+
     const patch = state.updates[0].patch;
+    expect(result.usersReset).toBe(1);
 
     expect(patch.monthlyBalance).toBe(monthly);
     expect(patch.rolledOverCredits).toBe(rollover);
@@ -145,5 +167,30 @@ describe('فحص ظلّ: nextPeriod مقابل صيغة الكاتب', () => {
       expect({ monthlyBalance: next.monthlyBalance, rolledOverCredits: next.rolledOverCredits }).toEqual(old);
       expect(next.resetAtSeconds).toBe(now + 2_592_000);
     }
+  });
+});
+
+describe('قرار 2026-12-09: محفظة بلا حدّ لا تُسقط الحزمة', () => {
+  it('المحافظ السليمة تُكتب، والمشوّهة تُترك وتُسجَّل، والعدد يقول الحقيقة', async () => {
+    state.wallets = [
+      { id: 'bad', monthlyBalance: 40, rolledOverCredits: 0 },
+      { id: 'good', monthlyBalance: 40, monthlyLimit: 100, rolledOverCredits: 10 },
+    ];
+    state.updates = [];
+    state.warnings = [];
+    const { resetMonthlyCredits } = await import('@/src/lib/billing/reset-scheduler');
+    const result = await resetMonthlyCredits();
+
+    expect(state.updates).toHaveLength(1);
+    expect(state.updates[0].id).toBe('good');
+    expect(state.updates[0].patch.monthlyBalance).toBe(100);
+    expect(state.updates[0].patch.rolledOverCredits).toBe(50);
+
+    expect(state.warnings).toHaveLength(1);
+    expect(state.warnings[0]).toEqual({ msg: 'monthly_reset_skipped_no_limit', walletId: 'bad' });
+    // لا معرّف مستخدم آخر في السطر: معرّف وثيقة المحفظة وحده.
+    expect(Object.keys(state.warnings[0]).sort()).toEqual(['msg', 'walletId']);
+
+    expect(result.usersReset).toBe(1);
   });
 });

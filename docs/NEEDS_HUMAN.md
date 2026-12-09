@@ -579,6 +579,14 @@ and must pass unchanged; the owner's condition on 2026-12-09 was that no table r
 which does change comes back to him rather than being re-baselined. Order: reset-scheduler, reconcile,
 refundCredits, plan-transition, then consumeCredits last.
 
+Decision taken, 2026-12-09 (his, and his to reopen): a wallet with no `monthlyLimit` at all is skipped by the
+monthly reset, written to nowhere, logged as `monthly_reset_skipped_no_limit` with the wallet document id only,
+and the rest of the batch still commits. Neither alternative was acceptable: writing 0 silently zeroes a
+balance nobody can explain, and the behaviour before this (an `undefined` in the batch) made Firestore reject
+the whole commit, so one malformed wallet took every healthy wallet down with it. `usersReset` now reports the
+wallets actually reset. Tests: the skip row in the characterization table, and a two-wallet batch where the
+healthy one is written, the malformed one is untouched, and exactly one warning is emitted.
+
 ## 30. Six pages promised numbers the code does not produce (read-only finding, 2026-12-07)
 
 Same class, six times in one day: `app/(dashboard)/settings/referrals/page.tsx` promised +500 and +5,000
