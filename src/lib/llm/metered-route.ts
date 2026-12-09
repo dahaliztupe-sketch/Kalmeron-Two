@@ -44,6 +44,13 @@ import {
 import { creditRefusalBody } from '@/src/lib/billing/refusal';
 import { refundLogFields } from '@/src/lib/chat/refund-log';
 import { safeGenerateText, type GatewayContext } from '@/src/lib/llm/gateway';
+import {
+  addCallUsage,
+  emptyUsage,
+  flushUsage,
+  GUEST_USAGE_BUCKET,
+  type UsageAccumulator,
+} from '@/src/lib/billing/route-usage';
 
 export interface MeteredAIGuardOptions {
   /** Label for the credit ledger and the gateway audit, e.g. `LegalAI`. */
@@ -89,6 +96,11 @@ export interface MeteredContext {
   gateway: () => GatewayContext;
   /** What was charged, so a handler can log it. Null for anonymous callers. */
   charge: { manager: CreditManager; charged: ChargedBreakdown } | null;
+  /**
+   * عدّاد استهلاك الطلب: `meteredText` يضيف إليه أرقام المزوّد، والغلاف يكتبه
+   * في `usage_daily` بعد الردّ. مسار لا ينادي النموذج لا يضيف شيئاً.
+   */
+  usage: UsageAccumulator;
 }
 
 export type MeteredHandler = (req: NextRequest, ctx: MeteredContext) => Promise<NextResponse>;
@@ -178,9 +190,15 @@ export function withMeteredAIGuard(
       if (result.charged) charge = { manager, charged: result.charged };
     }
 
+    // بلا هذا العدّاد يبقى استهلاك هذه المسارات خارج `usage_daily` تماماً:
+    // لا محادثة هنا، فلا دور يُفتح ولا سطر يُجمع.
+    const usage = emptyUsage();
+    const usageBucket = isGuest || !userId ? GUEST_USAGE_BUCKET : userId;
+
     const ctx: MeteredContext = {
       userId,
       isGuest,
+      usage,
       sanitize: (input: string) => {
         // Injection markers always go; PII only when the route asked for it.
         const screened = sanitizeInput(input);
@@ -201,6 +219,8 @@ export function withMeteredAIGuard(
         userId,
         err: e instanceof Error ? e.message : String(e),
       });
+      // النداء الذي وقع قبل الرمي استُهلك عند المزوّد، فيُكتب وإن رُدّ الخصم.
+      await flushUsage(usageBucket, usage);
       return NextResponse.json({ error: 'internal_error', retryable: true }, { status: 500 });
     }
 
@@ -210,6 +230,8 @@ export function withMeteredAIGuard(
     if (response.status >= 400) {
       await refund(charge, options.agent, userId, `status_${response.status}`);
     }
+    // الاستهلاك يُكتب في الحالتين: الخصم قد يُرَدّ، أما رموز المزوّد فلا يُرَدّ.
+    await flushUsage(usageBucket, usage);
     return response;
   };
 }
@@ -252,6 +274,8 @@ export async function meteredText(
   ctx: MeteredContext,
   args: Parameters<typeof safeGenerateText>[0],
 ): Promise<string> {
-  const { result } = await safeGenerateText(args, ctx.gateway());
+  const { result, meta } = await safeGenerateText(args, ctx.gateway());
+  // أرقام المزوّد لهذا النداء تُجمع على الطلب، فتُكتب مرة واحدة في `usage_daily`.
+  addCallUsage(ctx.usage, meta);
   return result.text;
 }

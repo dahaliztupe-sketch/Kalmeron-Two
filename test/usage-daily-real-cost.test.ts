@@ -56,6 +56,20 @@ describe('recordProviderUsage', () => {
     expect(data.costUsd.operand).toBe(0);
     expect(data.unpricedTurns.operand).toBe(1);
   });
+
+  it('writes a guest turn into the guest bucket and no wallet', async () => {
+    state.writes = [];
+    await recordProviderUsage('guest-system', {
+      inputTokens: 100,
+      outputTokens: 20,
+      costUsd: 0.0004,
+      priced: true,
+    });
+    expect(state.writes).toHaveLength(1);
+    expect(state.writes[0].id.startsWith('usage_daily/guest-system_')).toBe(true);
+    const data = state.writes[0].data as Record<string, { operand?: number }>;
+    expect(data.costUsd.operand).toBe(0.0004);
+  });
 });
 
 describe('the fake numbers are gone', () => {
@@ -70,5 +84,14 @@ describe('the fake numbers are gone', () => {
     expect(source).not.toMatch(/trackAgentUsage\([^)]*,\s*1000\)/);
     expect(source).toContain('peekTurnCost(turnId)');
     expect(source).toContain('recordProviderUsage(');
+  });
+
+  it('a guest turn is metered, not skipped', () => {
+    const source = readFileSync('app/api/chat/route.ts', 'utf8');
+    // The telemetry block must not sit inside the signed-in-only guard: that is
+    // what made every guest turn invisible to the cost dashboard while
+    // `turn_costs` still recorded the spend.
+    expect(source).not.toMatch(/if \(userId !== 'guest-system'\) \{\s*after\(/);
+    expect(source).toContain('recordProviderUsage(usageBucket');
   });
 });

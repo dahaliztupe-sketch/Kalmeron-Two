@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { MODELS } from '@/src/lib/gemini';
 import { safeGenerateObject } from '@/src/lib/llm/gateway';
+import type { CallUsageMeta } from '@/src/lib/billing/route-usage';
 import {
   PanelRouteSchema,
   type PanelRoute,
@@ -45,7 +46,7 @@ export async function routePanel(
   userMessage: string,
   uiContext?: unknown,
   userId?: string,
-): Promise<PanelRoute> {
+): Promise<PanelRoute & { _usage?: CallUsageMeta }> {
   const prompt = `الوكيل المُستهدف: ${agentName}
 سياق الواجهة: ${JSON.stringify(uiContext || {})}
 رسالة المستخدم: ${userMessage}
@@ -55,7 +56,7 @@ export async function routePanel(
 أرجع JSON بالحقول: domain, rationale, experts (3-4 معرفات).`;
 
   try {
-    const { result } = await safeGenerateObject(
+    const { result, meta } = await safeGenerateObject(
       {
         model: MODELS.LITE,
         system: ROUTER_SYSTEM,
@@ -82,7 +83,7 @@ export async function routePanel(
       return fallbackRoute();
     }
 
-    return { ...route, experts: cleanedExperts };
+    return { ...route, experts: cleanedExperts, _usage: meta };
   } catch (e) {
     return fallbackRoute();
   }

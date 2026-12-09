@@ -30,6 +30,12 @@ const stripeSecret = process.env.STRIPE_SECRET_KEY;
 const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 const stripe = stripeSecret ? new Stripe(stripeSecret, { apiVersion: '2026-11-18.endive' }) : null;
 
+/**
+ * حجز أقدم من هذا يُعدّ مهجوراً: العملية التي أخذته ماتت قبل أن تُتمّ الحدث،
+ * فتُترك المحاولة التالية تعالجه بدل أن يُجاب `dedup` إلى الأبد.
+ */
+const STALE_CLAIM_MS = 10 * 60_000;
+
 /** Resolve user email for notification sending */
 async function getUserEmail(userId: string): Promise<string | null> {
   try {
@@ -64,12 +70,27 @@ export async function POST(req: NextRequest) {
   }
 
   // Idempotency guard: dedupe by event.id in `stripe_events` collection.
+  //
+  // الوثيقة إعلان حجز لا إيصال: تُكتب قبل العمل حتى لا يعالج تسليم متزامن
+  // الحدث مرتين، وتُحذف إن فشل العمل بعده. Stripe يعيد المحاولة ثلاثة أيام،
+  // ومحاولة تجد الحجز قائماً كانت تُجاب `dedup` بينما خطة العميل لم تُطبَّق
+  // أصلاً: مالٌ دُفع والتزام لم يصل.
   const eventRef = adminDb.collection('stripe_events').doc(event.id);
   const eventSnap = await eventRef.get();
   if (eventSnap.exists) {
-    return Response.json({ ok: true, dedup: true });
+    const claim = eventSnap.data() as { status?: string; createdAt?: number } | undefined;
+    // وثائق كُتبت قبل هذا التغيير بلا `status`: وجودها كان يعني «تمّت».
+    const status = claim?.status ?? 'done';
+    const staleClaim =
+      status === 'processing' && Date.now() - (claim?.createdAt ?? 0) > STALE_CLAIM_MS;
+    if (!staleClaim) return Response.json({ ok: true, dedup: true });
+    // حجز بهذا العمر يعني أن العملية ماتت في منتصف الحدث: المحاولة تأخذه.
+    logger.warn({ event: 'stripe_webhook_stale_claim', id: event.id, type: event.type });
   }
-  await eventRef.set({ type: event.type, createdAt: Date.now() });
+  await eventRef.set(
+    { type: event.type, status: 'processing', createdAt: Date.now() },
+    { merge: true },
+  );
 
   try {
     switch (event.type) {
@@ -160,9 +181,13 @@ export async function POST(req: NextRequest) {
     }
   } catch (err: unknown) {
     logger.error({ event: 'stripe_webhook_handler_failed', type: event.type, error: toErrorMessage(err) });
+    // يُطلق الحجز حتى تعالج المحاولة القادمة الحدث فعلاً. بقاؤه يعني أن خطأً
+    // عابراً واحداً يحوّل حدثاً مدفوعاً إلى حدث ضائع إلى الأبد.
+    await eventRef.delete().catch(() => {});
     return new Response('Handler failed', { status: 500 });
   }
 
+  await eventRef.set({ status: 'done', completedAt: Date.now() }, { merge: true });
   return Response.json({ ok: true });
 }
 

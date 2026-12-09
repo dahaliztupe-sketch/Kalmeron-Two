@@ -9,6 +9,7 @@ import { HIRING_ADVISOR_PROMPT } from '@/src/ai/agents/hiring-advisor/prompt';
 import { sanitizeLogValue } from '@/src/lib/security/sanitize-log';
 import { rateLimitAgentAsync } from '@/src/lib/security/rate-limit';
 import { meteredText } from '@/src/lib/llm/metered-route';
+import { emptyUsage, flushUsage } from '@/src/lib/billing/route-usage';
 import { sanitizeInput } from '@/src/lib/security/prompt-guard';
 import { redactPii } from '@/src/lib/security/pii-redactor';
 
@@ -235,12 +236,14 @@ export async function POST(request: NextRequest) {
     // The webhook has no signed-in user: it bills the model call to a channel
     // principal so `turn_costs` still carries the real tokens and cost, and the
     // inbound text is sanitized before it reaches the prompt.
+    const channelUsage = emptyUsage();
     const channelContext = {
       userId: null,
       isGuest: false,
       sanitize: (input: string) => redactPii(sanitizeInput(input)).redacted,
       gateway: () => ({ agent: 'WhatsAppWebhook', userId: `system:whatsapp:${phoneNumber}` }),
       charge: null,
+      usage: channelUsage,
     };
     const aiReply = await meteredText(channelContext, {
       model: MODEL,
@@ -248,6 +251,9 @@ export async function POST(request: NextRequest) {
       prompt: channelContext.sanitize(body.trim()),
       maxOutputTokens: 500,
     });
+    // الرد عبر واتساب كان يُسجَّل في `turn_costs` وحده، فلا يظهر في `usage_daily`
+    // أبداً. يُكتب الآن في دلو صاحب الرقم نفسه، لأن الاستهلاك على حسابه.
+    await flushUsage(userId, channelUsage);
 
     await adminDb.collection('whatsapp_conversations').add({
       userId,
