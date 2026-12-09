@@ -139,6 +139,34 @@ it changes nothing.
   `error` bodies, plus a contract test that refuses a non-zero `moved` on any verdict
   other than `refunded_credit`.
 
+### 12. The `noteTurnCharge` fold - written down, not taken (2026-12-09)
+
+`openTurn` writes the turn document with `chargePending`, the charge commits the wallet,
+and a second call (`noteTurnCharge`) then writes `charged` onto that document. The two
+writes cannot be atomic today, so there is a window where the document exists and says
+nothing about the charge. A stop that lands inside it answers `charge_unknown`, and the
+sweeper is what eventually settles it.
+
+The fold would write `charged` inside the wallet transaction, on the turn document, in the
+same commit. It saves one round trip on every charged turn and closes that window: a stop
+would never read a record that is charged but does not say so.
+
+The trade-off, which is why it is not taken:
+
+- When the turn document first carries `charged` moves from "shortly after the charge" to
+  "at the instant of the charge". The abort path decides a refund by reading `charged`,
+  so the moment that decision becomes possible moves with it, and the `charge_unknown`
+  branch stops being the normal path for a fresh turn.
+- The wallet transaction would then write to a second collection. Every money test that
+  pins the wallet's shape (`test/wallet-delta`, `wallet-credits`, `wallet-only-gate`,
+  `reconcile-wallet`) reads a transaction that touches the wallet only, and the sweeper's
+  assumptions about which document settles first would need re-deriving.
+- A failed turn-document write would then roll back a charge that today stands on its own,
+  which is the opposite of the current rule that a charge is never undone by a later write.
+
+The owner's answer on 2026-12-09 was no for now: the round trip stays, the window stays,
+and the sweeper keeps being the backstop. Reopening it is his call, not a loop decision.
+
 ## What is still not observed anywhere
 
 - The `wallet_missing` and `charge_unknown` anomalies: test-only. Both need a data state
