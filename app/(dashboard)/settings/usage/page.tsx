@@ -90,6 +90,11 @@ export default function UsagePage() {
   const [wallet, setWallet] = useState<WalletData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Each read can fail on its own. A failed read must not render as a number or
+  // as an empty list: "0 من 0 رسالة" reads as an account with no messages left,
+  // and "لا توجد بيانات" reads as a month with no usage. Both are claims the
+  // page never verified.
+  const [failed, setFailed] = useState({ wallet: false, daily: false, transactions: false });
 
   const fetchAll = useCallback(async () => {
     if (!user) return;
@@ -104,6 +109,8 @@ export default function UsagePage() {
         fetch("/api/usage/transactions", { headers }),
         fetch("/api/user/credits", { headers }),
       ]);
+
+      setFailed({ wallet: !walletRes.ok, daily: !dailyRes.ok, transactions: !txRes.ok });
 
       if (dailyRes.ok) {
         const json = await dailyRes.json();
@@ -170,6 +177,12 @@ export default function UsagePage() {
           <>
             {/* Wallet Stats */}
             {/* رصيد واحد: الشهري. لا بطاقة يومية ولا حد يومي معروض. */}
+            {failed.wallet ? (
+              <div className="flex items-start gap-2 rounded-2xl border border-rose-500/20 bg-rose-500/5 p-5 text-sm text-rose-300">
+                <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+                <span>تعذّر تحميل الرصيد. هذا ليس صفراً: قراءة المحفظة فشلت. اضغط «تحديث» لإعادة المحاولة.</span>
+              </div>
+            ) : (
             <div className="grid grid-cols-2 gap-3">
               <StatCard
                 label="الرصيد الشهري المتبقي"
@@ -184,6 +197,7 @@ export default function UsagePage() {
                 color="text-emerald-300"
               />
             </div>
+            )}
 
             {/* Progress Bars */}
             {wallet && !wallet.unlimited && (
@@ -241,8 +255,10 @@ export default function UsagePage() {
                   </AreaChart>
                 </ResponsiveContainer>
               ) : (
-                <div className="flex items-center justify-center h-48 text-neutral-400 text-sm">
-                  لا توجد بيانات استخدام بعد
+                <div className="flex items-center justify-center h-48 px-4 text-center text-sm text-neutral-400">
+                  {failed.daily
+                    ? "تعذّر تحميل بيانات الاستخدام. هذه ليست قائمة فارغة: الطلب فشل."
+                    : "لا توجد بيانات استخدام بعد"}
                 </div>
               )}
             </div>
@@ -279,8 +295,10 @@ export default function UsagePage() {
                   </table>
                 </div>
               ) : (
-                <div className="flex items-center justify-center h-24 text-neutral-400 text-sm">
-                  لا توجد رسائل مسجّلة بعد
+                <div className="flex items-center justify-center h-24 px-4 text-center text-sm text-neutral-400">
+                  {failed.transactions
+                    ? "تعذّر تحميل التفاصيل. هذه ليست قائمة فارغة: الطلب فشل."
+                    : "لا توجد رسائل مسجّلة بعد"}
                 </div>
               )}
             </div>

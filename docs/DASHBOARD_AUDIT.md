@@ -32,11 +32,14 @@ load rendered "لا مستندات بعد" - the page told the user their docume
 gone. It now keeps a `docsError` state and shows the failure in place of the
 empty-state line.
 
-Half-fixed, worth knowing: `app/(dashboard)/settings/usage/page.tsx` has an
-outer `catch` with honest text, but each of its three reads (`/api/usage/daily`,
-`/api/usage/transactions`, `/api/user/credits`) is wrapped in `if (res.ok)` with
-no else, so one failing endpoint leaves that card blank or at zero while the
-page reports no error. Same shape at a smaller scale.
+Also fixed: `app/(dashboard)/settings/usage/page.tsx` had an honest outer
+`catch`, but each of its three reads (`/api/usage/daily`,
+`/api/usage/transactions`, `/api/user/credits`) was wrapped in `if (res.ok)` with
+no else. A failed wallet read fell through to `creditView(null)` and rendered
+"0 من 0 رسالة" - the balance card told the user they had no messages left - and
+a failed daily or transactions read rendered "لا توجد بيانات" as a month with no
+usage. Each read now records its own failure and the section says the read
+failed instead of rendering the empty or zero state.
 
 Known good already: `investor/page.tsx` and `investor/health/page.tsx` render
 honest error text.
