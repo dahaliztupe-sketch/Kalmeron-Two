@@ -10,6 +10,7 @@ import { creditRefusalBody } from '@/src/lib/billing/refusal';
 import { createSettlement, type Settlement } from '@/src/lib/billing/settlement';
 import { consumeGuestQuota, guestIdentity, GUEST_CAP_MESSAGES } from '@/src/lib/plan/guest-cap';
 import { councilCredits, MAX_COUNCIL_AGENTS } from '@/src/lib/billing/council-cost';
+import { emptyUsage, flushUsage, GUEST_USAGE_BUCKET } from '@/src/lib/billing/route-usage';
 
 export const runtime = 'nodejs';
 
@@ -247,7 +248,14 @@ export async function POST(req: NextRequest) {
   // that ends earlier gives the credits back.
   let deliveredMeaningful = false;
 
+  // استهلاك المجلس كله (كل وكلاء الطلب) يُجمع هنا ويُكتب في `usage_daily`.
+  // المجلس المرفوض أو المقطوع قد يكون قد استهلك رموزاً عند المزوّد، فلا يُسقط
+  // العدّاد مع إسقاط الخصم.
+  const usage = emptyUsage();
+  const usageBucket = isGuest || !userId ? GUEST_USAGE_BUCKET : userId;
+
   const settleOnEnd = async (reason: string): Promise<void> => {
+    await flushUsage(usageBucket, usage);
     if (deliveredMeaningful) {
       settlement.keep();
       return;
@@ -281,13 +289,16 @@ export async function POST(req: NextRequest) {
           resolvedAgents.map(async (agent) => {
             if (cancelled()) return;
             try {
-              const { markdown, error } = await runCouncilSafe({
-                agentName: agent.id,
-                agentDisplayNameAr: agent.labelAr,
-                agentRoleAr: agent.agentRoleAr,
-                userMessage: question,
-                mode,
-              });
+              const { markdown, error } = await runCouncilSafe(
+                {
+                  agentName: agent.id,
+                  agentDisplayNameAr: agent.labelAr,
+                  agentRoleAr: agent.agentRoleAr,
+                  userMessage: question,
+                  mode,
+                },
+                usage,
+              );
               if (!error && markdown.trim().length > 0) deliveredMeaningful = true;
               send('agent_done', { agentId: agent.id, labelAr: agent.labelAr, markdown, error });
             } catch (err) {

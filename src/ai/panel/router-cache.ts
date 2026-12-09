@@ -19,6 +19,7 @@
 import { embedOne } from '@/src/lib/embed-helper';
 import { routePanel as routePanelLite } from './router';
 import type { PanelRoute } from './types';
+import type { CallUsageMeta } from '@/src/lib/billing/route-usage';
 
 const MAX_ENTRIES = 500;
 const SIM_THRESHOLD = 0.92; // tuned for Arabic/English paraphrases on gemini-embedding-001
@@ -113,7 +114,7 @@ export async function routePanelHybrid(
   userMessage: string,
   uiContext?: unknown,
   userId?: string,
-): Promise<PanelRoute & { _cache?: 'exact' | 'semantic' | 'miss' }> {
+): Promise<PanelRoute & { _cache?: 'exact' | 'semantic' | 'miss'; _usage?: CallUsageMeta }> {
   const t0 = Date.now();
   stats.totalCalls += 1;
   const trimmed = userMessage.trim();
@@ -156,6 +157,9 @@ export async function routePanelHybrid(
 
   // 3) Miss → real LITE router, then memoize.
   const route = await routePanelLite(agentName, trimmed, uiContext, userId);
+  // أرقام النداء لا تُخزَّن مع المسار: إصابة لاحقة من الذاكرة لا تكلّف المزوّد
+  // شيئاً، فحمل رقم النداء الأصلي معها يجعل المسار يكتب استهلاكاً لم يحدث.
+  const { _usage: routeUsage, ...cacheableRoute } = route;
   stats.misses += 1;
   stats.lastLatencyMs = Date.now() - t0;
   // Embed lazily if we didn't already (so we don't pay on every miss when
@@ -165,12 +169,12 @@ export async function routePanelHybrid(
     text: trimmed,
     agentName,
     embedding: queryEmbedding,
-    route,
+    route: cacheableRoute,
     hits: 0,
     ts: Date.now(),
   };
   exactCache.set(exactKey, entry);
   embeddingCache.push(entry);
   evictIfNeeded();
-  return { ...route, _cache: 'miss' };
+  return { ...cacheableRoute, _cache: 'miss', ...(routeUsage ? { _usage: routeUsage } : {}) };
 }

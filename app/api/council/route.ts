@@ -12,6 +12,7 @@ import { CreditManager, type ChargedBreakdown } from '@/src/lib/billing/credit-m
 import { creditRefusalBody } from '@/src/lib/billing/refusal';
 import { refundLogFields } from '@/src/lib/chat/refund-log';
 import { geminiModel } from '@/src/lib/model-ids';
+import { emptyUsage, flushUsage, GUEST_USAGE_BUCKET } from '@/src/lib/billing/route-usage';
 
 export const runtime = 'nodejs';
 
@@ -156,15 +157,22 @@ export async function POST(req: NextRequest) {
   }
 
   const body = parsed.data;
-  const { markdown, result, error } = await runCouncilSafe({
-    agentName: body.agentName,
-    agentDisplayNameAr: body.agentDisplayNameAr,
-    agentRoleAr: body.agentRoleAr,
-    userMessage: body.message,
-    uiContext: body.uiContext,
-    draft: body.draft,
-    mode: body.mode,
-  });
+  // استهلاك المجلس يُكتب في `usage_daily` بعد الردّ: مسار المحادثة وحده كان
+  // يكتب، فكان كل ما يستهلكه المجلس غائباً عن المجموع اليومي.
+  const usage = emptyUsage();
+  const { markdown, result, error } = await runCouncilSafe(
+    {
+      agentName: body.agentName,
+      agentDisplayNameAr: body.agentDisplayNameAr,
+      agentRoleAr: body.agentRoleAr,
+      userMessage: body.message,
+      uiContext: body.uiContext,
+      draft: body.draft,
+      mode: body.mode,
+    },
+    usage,
+  );
+  await flushUsage(isGuest ? GUEST_USAGE_BUCKET : userId, usage);
 
   if (error && !result) {
     // مجلس فشل بلا جواب: يُرجع ما خُصم، فلا يُحسب على المستخدم مجلس لم يجبه.

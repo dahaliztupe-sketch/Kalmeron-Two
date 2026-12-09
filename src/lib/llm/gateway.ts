@@ -235,6 +235,14 @@ export interface GatewayMeta {
   /** تكلفة هذا النداء من رقم المزوّد، أو غيابها صريحاً — لا تقدير. */
   costUsd?: number;
   costSource?: 'provider' | 'unpriced' | 'unavailable';
+  /**
+   * رموز هذا النداء من المزوّد. تُعاد هنا لأن المسارات غير المحادثة
+   * (`/api/council`، مسارات `withMeteredAIGuard`) لا تفتح دوراً في `turn_costs`،
+   * فبلا هذين الرقمين لا تستطيع كتابة استهلاكها في `usage_daily` من أرقام
+   * المزوّد، وكانت تختفي من المجموع اليومي تماماً.
+   */
+  inputTokens?: number;
+  outputTokens?: number;
 }
 
 export class PromptInjectionBlockedError extends Error {
@@ -621,7 +629,20 @@ export async function safeGenerateText<TOOLS extends ToolSet = ToolSet>(
     // soft cost budget exceeded — logged via audit trail above
   }
 
-  return { result, meta: { agent: ctx.agent, userId, durationMs, piiHits, injectionBlocked: false, costUsd: cost.costUsd, costSource: cost.costSource } };
+  return {
+    result,
+    meta: {
+      agent: ctx.agent,
+      userId,
+      durationMs,
+      piiHits,
+      injectionBlocked: false,
+      costUsd: cost.costUsd,
+      costSource: cost.costSource,
+      inputTokens: cost.inputTokens,
+      outputTokens: cost.outputTokens,
+    },
+  };
 }
 
 /**
@@ -807,7 +828,20 @@ export async function safeGenerateObject<SCHEMA extends z.ZodType>(
     costUsd: cost.costUsd,
   });
 
-  return { result: result as never, meta: { agent: ctx.agent, userId, durationMs, piiHits, injectionBlocked: false, costUsd: cost.costUsd, costSource: cost.costSource } };
+  return {
+    result: result as never,
+    meta: {
+      agent: ctx.agent,
+      userId,
+      durationMs,
+      piiHits,
+      injectionBlocked: false,
+      costUsd: cost.costUsd,
+      costSource: cost.costSource,
+      inputTokens: cost.inputTokens,
+      outputTokens: cost.outputTokens,
+    },
+  };
 }
 
 /** Wrapper around `streamText` (preflight on inputs only). */

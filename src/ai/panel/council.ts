@@ -24,6 +24,7 @@ import { buildPanelRoster } from './router';
 import { routePanelHybrid } from './router-cache';
 import { ALL_EXPERTS } from './experts';
 import { councilEnabled } from '@/src/lib/llm/turn-budget';
+import { addCallUsage, emptyUsage, type UsageAccumulator } from '@/src/lib/billing/route-usage';
 
 export interface CouncilInput {
   /** اسم الوكيل الأصلي (مثل: idea-validator، cfo-agent…). */
@@ -95,7 +96,11 @@ ${roster}
 /**
  * تشغيل المجلس على رسالة مستخدم. يُرجع المخرج المنظم + Markdown جاهز للعرض.
  */
-export async function runCouncil(input: CouncilInput): Promise<CouncilResult> {
+export async function runCouncil(
+  input: CouncilInput,
+  // عدّاد استهلاك يمرّره المسار، فيبقى معه حتى لو رُمي خطأ بعد نداء مدفوع.
+  usage: UsageAccumulator = emptyUsage(),
+): Promise<CouncilResult> {
   /** Ceiling for one council attempt, and for all attempts of one council call. */
 // 25s for the first attempt: the council has never answered inside 12s on
 // prod, so 25s is enough to tell "slow but working" from "never answers".
@@ -120,6 +125,7 @@ const t0 = Date.now();
     roster = FAST_MODE_ROSTER;
   } else {
     const route = await routePanelHybrid(input.agentName, input.userMessage, input.uiContext, input.userId);
+    if (route._usage) addCallUsage(usage, route._usage);
     routeDomain = route.domain;
     routeRationale = route.rationale;
     routeExperts = route.experts;
@@ -162,20 +168,20 @@ const t0 = Date.now();
   let result: { object: unknown };
   let refusal: ProviderRefusal | null = null;
   try {
-    result = (
-      await safeGenerateObject({ model: MODELS.PRO, ...callArgs }, ctx)
-    ).result;
+    const first = await safeGenerateObject({ model: MODELS.PRO, ...callArgs }, ctx);
+    addCallUsage(usage, first.meta);
+    result = first.result;
   } catch (e) {
     // رفض المزوّد (429 / حصة) ليس عيباً في الطلب: نُكمل على نموذج أخف داخل
     // نفس الميزانية بدلاً من إفشال الدور، ونعلن في المخرج أنه أخف.
     refusal = providerRefusal(e);
     if (!refusal) throw e;
-    result = (
-      await safeGenerateObject(
-        { model: MODELS.FLASH, ...callArgs },
-        { ...ctx, agent: `${input.agentName}:council:${mode}:degraded` },
-      )
-    ).result;
+    const degraded = await safeGenerateObject(
+      { model: MODELS.FLASH, ...callArgs },
+      { ...ctx, agent: `${input.agentName}:council:${mode}:degraded` },
+    );
+    addCallUsage(usage, degraded.meta);
+    result = degraded.result;
   }
 
   const output = result.object as CouncilOutput;
@@ -279,7 +285,11 @@ export function formatCouncilAsMarkdown(
 /**
  * نسخة آمنة تُعيد رسالة عربية واضحة عند الفشل — لا ترفع استثناءات.
  */
-export async function runCouncilSafe(input: CouncilInput): Promise<{
+export async function runCouncilSafe(
+  input: CouncilInput,
+  // العدّاد يبقى مع المسار حتى لو ابتلع هذا الغلاف الخطأ: النداء وقع واستُهلك.
+  usage: UsageAccumulator = emptyUsage(),
+): Promise<{
   markdown: string;
   result?: CouncilResult;
   error?: string;
@@ -292,7 +302,7 @@ export async function runCouncilSafe(input: CouncilInput): Promise<{
     };
   }
   try {
-    const result = await runCouncil(input);
+    const result = await runCouncil(input, usage);
     return { markdown: result.markdown, result };
   } catch (e) {
     if (e instanceof PromptInjectionBlockedError) {
