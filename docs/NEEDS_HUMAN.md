@@ -569,6 +569,17 @@ and requires each hit to come from the plans config, a declared-baseline constan
 why the number is written by hand. `test/plan-numbers.test.ts` already does this for the ladder; extending the
 same idea to the other four surfaces would have caught all six before they shipped.
 
+Done 2026-12-09 (#634), in the narrower form the tree actually needed. `test/number-claims.test.ts` scans
+`src/lib/seo`, `app` and `components` for a digit next to a claim word (`رسالة`, `رصيد`, `credits`,
+`messages`) and fails on any hit that is neither interpolated from the plans config nor declared with a
+reason; a declaration that stops matching also fails, so the list cannot outlive what it was written for.
+The eight hardcoded free-plan lines in `src/lib/seo/comparisons.ts` now come from
+`PLANS.free.monthlyCredits`, so the public comparison pages cannot drift from the ladder.
+
+What this does not cover: percentages and durations (uptime, accuracy, retention). There is no config to
+derive those from today, so a scan would only record current copy as approved. That needs a declared
+baseline first, and it is the next step if he wants the full guard.
+
 ## 31. NEEDS_HUMAN claims go stale because nothing dates the check (read-only finding, 2026-12-07)
 
 #534 was a correction of a claim in this file that was wrong when it was written (three components described
