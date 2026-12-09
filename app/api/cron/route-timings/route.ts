@@ -16,11 +16,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/src/lib/firebase-admin';
 import { logger } from '@/src/lib/logger';
 import {
+  MAX_TIMING_WINDOW_DAYS,
   ROUTE_TIMINGS_COLLECTION,
   summariseDay,
+  timingWindow,
   type RouteTimingRow,
 } from '@/src/lib/observability/route-timing';
-import { dayWindowUtc, todayUtc } from '@/src/lib/llm/turn-cost-audit';
+import { todayUtc } from '@/src/lib/llm/turn-cost-audit';
 import { timedRoute } from '@/src/lib/observability/route-timing';
 
 export const runtime = 'nodejs';
@@ -39,12 +41,19 @@ async function handleGET(req: NextRequest) {
   }
 
   const day = req.nextUrl.searchParams.get('day') ?? todayUtc();
-  const window = dayWindowUtc(day);
+  // `days` spans the day and the ones before it. A nightly job has one sample a
+  // day, so a single day can never reach the twenty-sample floor; the window is
+  // what lets its percentile be real rather than never.
+  const daysRaw = req.nextUrl.searchParams.get('days');
+  const days = daysRaw === null ? 1 : Number(daysRaw);
+  const window = timingWindow(day, days);
   if (!window) {
-    return NextResponse.json({ error: 'invalid day, expected YYYY-MM-DD' }, { status: 400 });
+    return NextResponse.json(
+      { error: `invalid day (YYYY-MM-DD) or days (1-${MAX_TIMING_WINDOW_DAYS})` },
+      { status: 400 },
+    );
   }
-  const sinceIso = new Date(window.sinceMs).toISOString();
-  const untilIso = new Date(window.untilMs).toISOString();
+  const { sinceIso, untilIso } = window;
 
   let rows: RouteTimingRow[] = [];
   let truncated = false;
@@ -71,12 +80,16 @@ async function handleGET(req: NextRequest) {
   logger.info({
     msg: 'cron_route_timings',
     day,
+    days,
     rows: rows.length,
     routes: routes.length,
     truncated,
   });
   return NextResponse.json({
     day,
+    days,
+    since: sinceIso,
+    until: untilIso,
     source: 'route_timings',
     rows: rows.length,
     truncated,

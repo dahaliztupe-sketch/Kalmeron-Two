@@ -36,6 +36,17 @@ fails if an identifier-shaped field appears in that row.
 - `/api/chat` and `/api/chat/stream`
 - every route under `/api/cron/*`, through `timedRoute(...)`
 
+## The window, and why a daily job needed one
+
+A route that runs once a night writes one row a day, so a rule of "twenty samples
+in one day" could never be satisfied by any cron route: the honest answer would
+have stayed "too few samples" forever. The rollup therefore takes
+`?days=N` (1 to 90, default 1) and reads the given UTC day plus the `N - 1` days
+before it, returning `since` and `until` so the span is never implicit.
+
+The twenty-sample floor does not move. What changes is that a nightly route can
+reach it: twenty runs is twenty days. Until then it keeps saying so.
+
 ## The rollup
 
 `GET /api/cron/route-timings?day=YYYY-MM-DD`, behind `CRON_SECRET`. It reports
