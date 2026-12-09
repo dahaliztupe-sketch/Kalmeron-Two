@@ -26,10 +26,68 @@ also wrong: every one of those 21 routes still has its page component in
 `app/(dashboard)/`, between 67 and 533 lines, calling a matching `/api/...`
 route. Checked against the tree on 2026-12-03.
 
-### Still frozen (code in the repo, redirect active)
+### Redirects in `next.config.ts` (51 paths, checked 2026-12-09)
 
-| Route | Page lines | API routes it calls |
+None of these is a frozen feature any more: every one is a consolidation. The
+page it named was folded into the destination below, and the redirect keeps old
+links, bookmarks and search results working. `src/lib/seo/redirected-paths.ts`
+carries the same list and `test/sitemap-redirects.test.ts` fails if the two
+disagree, so this table is the third copy - it is generated from the config, not
+written from memory.
+
+| Source | Destination | Status |
 | --- | --- | --- |
+| `/en` | `/` | 301 |
+| `/value-proposition` | `/` | 301 |
+| `/why-arabic` | `/` | 301 |
+| `/vs/chatgpt` | `/` | 301 |
+| `/roi` | `/pricing` | 301 |
+| `/first-100` | `/onboarding` | 301 |
+| `/founder-mode` | `/` | 301 |
+| `/founder-network` | `/` | 301 |
+| `/founder-agreement` | `/terms` | 301 |
+| `/setup-egypt` | `/onboarding` | 301 |
+| `/success-museum` | `/` | 301 |
+| `/decision-journal` | `/dashboard` | 301 |
+| `/market-pulse` | `/dashboard` | 301 |
+| `/investors` | `/` | 301 |
+| `/investor-deck` | `/` | 301 |
+| `/cities` | `/` | 301 |
+| `/cities/:city` | `/` | 301 |
+| `/industries` | `/` | 301 |
+| `/industries/:slug` | `/` | 301 |
+| `/glossary` | `/blog` | 301 |
+| `/glossary/:term` | `/blog` | 301 |
+| `/compare` | `/pricing` | 301 |
+| `/compare/:slug` | `/pricing` | 301 |
+| `/mcp-server` | `/api-docs` | 301 |
+| `/crews` | `/dashboard` | 301 |
+| `/crews/:path*` | `/dashboard` | 301 |
+| `/operations` | `/dashboard` | 301 |
+| `/market-lab` | `/ideas/analyze` | 301 |
+| `/market-lab/:path*` | `/ideas/analyze` | 301 |
+| `/marketplace` | `/dashboard` | 301 |
+| `/brain` | `/chat` | 301 |
+| `/experts` | `/chat` | 301 |
+| `/hr` | `/company-builder` | 301 |
+| `/org-chart` | `/company-builder` | 301 |
+| `/cash-runway` | `/dashboard` | 301 |
+| `/cfo` | `/dashboard` | 301 |
+| `/okr` | `/dashboard` | 301 |
+| `/sales` | `/dashboard` | 301 |
+| `/launchpad` | `/dashboard` | 301 |
+| `/roadmap` | `/dashboard` | 301 |
+| `/daily-brief` | `/dashboard` | 301 |
+| `/trending-tools` | `/ideas/analyze` | 301 |
+| `/wellbeing` | `/dashboard` | 301 |
+| `/virtual-office` | `/dashboard` | 301 |
+| `/supply-chain` | `/company-builder` | 301 |
+| `/real-estate` | `/dashboard` | 301 |
+| `/meetings` | `/chat` | 301 |
+| `/skills` | `/settings` | 301 |
+| `/learned-skills` | `/settings` | 301 |
+| `/usage` | `/settings/usage` | 301 |
+| `/labs` | `/lab` | 301 |
 
 ### Restored
 
