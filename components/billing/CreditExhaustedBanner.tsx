@@ -6,10 +6,19 @@ import Link from "next/link";
 
 interface CreditExhaustedBannerProps {
   remainingBalance?: number;
+  /**
+   * رسالة الخادم كما هي. هي التي تحمل تاريخ التجدّد من المحفظة، وكانت الصفحة
+   * ترميها وتظهر نصاً ثابتاً بدلاً منها.
+   */
+  serverMessage?: string;
   onRetry?: () => void;
 }
 
-export function CreditExhaustedBanner({ remainingBalance, onRetry }: CreditExhaustedBannerProps) {
+export function CreditExhaustedBanner({
+  remainingBalance,
+  serverMessage,
+  onRetry,
+}: CreditExhaustedBannerProps) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
@@ -22,9 +31,13 @@ export function CreditExhaustedBanner({ remainingBalance, onRetry }: CreditExhau
           <AlertCircle className="w-5 h-5 text-rose-400" />
         </div>
         <div className="flex-1 min-w-0">
-          <h3 className="font-bold text-white text-sm mb-1">نفد رصيدك اليومي</h3>
+          {/* كان النص يقول «حدّك اليومي»، والدلو اليومي أُزيل من مسار الخصم
+              في 2026-12-07: رصيد واحد لكل رسالة من رصيد الخطة الشهري. نصٌّ
+              يعد بحدّ يومي غير موجود يجعل المستخدم يظنّ أن غداً سيعود. */}
+          <h3 className="font-bold text-white text-sm mb-1">انتهى رصيدك</h3>
           <p className="text-xs text-neutral-400 leading-relaxed">
-            استنفذت حد استخدامك اليومي من نقاط الذكاء الاصطناعي. قم بترقية خطتك للحصول على رصيد أكبر والاستمرار في الاستفادة من المساعدين الذكيين.
+            {serverMessage ??
+              "كل رسالة تخصم رصيداً واحداً من رصيد خطتك، وقد نفد. ارفع خطتك أو اشترِ أرصدة إضافية للاستمرار."}
           </p>
           {typeof remainingBalance === "number" && (
             <p className="text-xs text-rose-300/70 mt-1">

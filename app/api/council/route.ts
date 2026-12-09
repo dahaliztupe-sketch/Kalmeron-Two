@@ -7,6 +7,7 @@ import { logger } from '@/src/lib/logger';
 import { resolvePlanId } from '@/src/lib/billing/authoritative-plan';
 import { councilEnabled, councilTurnCost } from '@/src/lib/llm/turn-budget';
 import { CreditManager, type ChargedBreakdown } from '@/src/lib/billing/credit-manager';
+import { creditRefusalBody } from '@/src/lib/billing/refusal';
 import { refundLogFields } from '@/src/lib/chat/refund-log';
 import { geminiModel } from '@/src/lib/model-ids';
 
@@ -93,20 +94,8 @@ export async function POST(req: NextRequest) {
       resetsAt: creditResult.resetsAt,
     });
     if (!creditResult.success) {
-      // تاريخ التجدّد من المحفظة نفسها، لا من تقويم شهر منفصل.
-      const resetNote = creditResult.resetsAt
-        ? ` يتجدّد رصيدك في ${creditResult.resetsAt.slice(0, 10)}.`
-        : '';
-      return NextResponse.json(
-        {
-          error: 'Insufficient credits',
-          code: 'credits_exhausted',
-          message: creditResult.message + resetNote,
-          resetsAt: creditResult.resetsAt,
-          suggestion: 'ترقية الحساب أو شراء أرصدة إضافية من صفحة الفوترة.',
-        },
-        { status: 402 },
-      );
+      // جسم واحد للرفض في كل المسارات. انظر src/lib/billing/refusal.ts.
+      return NextResponse.json(creditRefusalBody(creditResult), { status: 402 });
     }
     if (creditResult.charged) councilCharge = { manager: creditManager, charged: creditResult.charged };
   }

@@ -92,6 +92,7 @@ function ChatPageContent() {
   const [chatWaiting, setChatWaiting] = useState<string | null>(null);
   const [chatCreditExhausted, setChatCreditExhausted] = useState(false);
   const [chatCreditBalance, setChatCreditBalance] = useState<number | undefined>(undefined);
+  const [chatRefusalMessage, setChatRefusalMessage] = useState<string | undefined>(undefined);
 /** Silence allowed mid-answer before the client gives up. Sits above the
  * route's own 50s deadline so the server's clean error wins the race. */
 const CHAT_IDLE_TIMEOUT_MS = 55_000;
@@ -319,11 +320,16 @@ const CHAT_IDLE_TIMEOUT_MS = 55_000;
       // Detect 402 (credit exhaustion) before reading the stream
       if (res.status === 402) {
         let remainingBalance: number | undefined;
+        let refusalMessage: string | undefined;
         try {
           const errData = await res.clone().json();
           remainingBalance = errData.remainingBalance ?? errData.balance;
+          // رسالة الخادم تحمل تاريخ التجدّد من المحفظة؛ كانت تُرمى هنا ويُعرض
+          // نصّ ثابت بدلاً منها. انظر components/billing/CreditExhaustedBanner.
+          refusalMessage = typeof errData.message === "string" ? errData.message : undefined;
         } catch {}
         setChatCreditBalance(remainingBalance);
+        setChatRefusalMessage(refusalMessage);
         setChatCreditExhausted(true);
         setMessages((prev) => prev.filter((m) => m.id !== assistantId));
         return;
@@ -1017,6 +1023,7 @@ const CHAT_IDLE_TIMEOUT_MS = 55_000;
                   <TurnCounter />
                   <CreditExhaustedBanner
                     remainingBalance={chatCreditBalance}
+                    serverMessage={chatRefusalMessage}
                     onRetry={() => setChatCreditExhausted(false)}
                   />
                 </motion.div>

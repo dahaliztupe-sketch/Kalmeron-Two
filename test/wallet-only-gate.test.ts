@@ -82,7 +82,7 @@ describe('the wallet is the only gate', () => {
     expect(route).not.toContain('reserveTurns');
     expect(route).not.toContain('releaseTurns');
     expect(route).not.toContain('turn_budget_exhausted');
-    expect(route).toContain('credits_exhausted');
+    expect(route).toContain('creditRefusalBody(');
   });
 });
 
@@ -94,7 +94,7 @@ describe('no second gate anywhere in the app routes', () => {
     expect(route).not.toContain('reserveTurns');
     expect(route).not.toContain('releaseTurns');
     expect(route).not.toContain('turn_budget_exhausted');
-    expect(route).toContain('credits_exhausted');
+    expect(route).toContain('creditRefusalBody(');
     expect(route).toContain('refundCredits');
   });
 
