@@ -11,6 +11,7 @@
  */
 import type { PlanId } from '@/src/lib/billing/plans';
 import { getPlan } from '@/src/lib/billing/plans';
+import { clampMonthly, monthlyCeiling } from '@/src/lib/billing/wallet-rules';
 
 export interface WalletLike {
   dailyBalance?: number;
@@ -51,10 +52,13 @@ export function planTransition(planId: PlanId, wallet: WalletLike): PlanTransiti
     };
   }
 
-  const monthlyLimit = num(plan.monthlyCredits);
+  // الحدّ الشهري من قاعدة واحدة (`monthlyCeiling`)، والفائض هو ما يتركه القصّ
+  // عند الحدّ (`clampMonthly`). الحسابان كانا مكتوبين هنا مباشرة، والتبديل لا
+  // يغيّر أي صف من جدول التوصيف في test/plan-transition-table.test.ts.
+  const monthlyLimit = monthlyCeiling(planId);
   const dailyLimit = num(plan.dailyCredits);
   const monthlyBefore = num(wallet.monthlyBalance);
-  const moved = Math.max(0, monthlyBefore - monthlyLimit);
+  const moved = Math.max(0, monthlyBefore - clampMonthly(monthlyBefore, planId));
 
   return {
     // الترقية تملأ الحدّ الجديد، والتخفيض يقصّ إلى الحدّ بعد ترحيل الفائض.
