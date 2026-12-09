@@ -2,7 +2,7 @@ import { adminDb } from '@/src/lib/firebase-admin';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { getPlan, PLANS, type PlanId } from './plans';
 import { planTransition } from './plan-transition';
-import { refundCeiling } from './wallet-rules';
+import { refundCeiling, splitCharge } from './wallet-rules';
 import { pickPlanId } from '@/src/lib/billing/plan-source';
 
 /** Atomically increments today's usage_daily document for a user. */
@@ -317,30 +317,17 @@ export class CreditManager {
         };
       }
 
-      let remaining = amount;
-      let monthlyConsumed = 0;
-      let rolloverConsumed = 0;
+      // التوزيع على الدلاء من القاعدة الواحدة: الشهري أولاً لأنه الرقم الذي يراه
+      // المستخدم ويقرؤه الرفض، ثم الترحيل. كان هذا الحساب مكتوباً هنا في فرعين.
+      // فرق واحد مقصود عن الحساب القديم: دلواً سالباً يُقرأ فارغاً لا رصيداً
+      // يخصم من الطلب، وهو ما تفعله `splitCharge`؛ الحالة لا تُنتجها أي كتابة
+      // (الخصم لا يتجاوز الرصيد، والتسوية تقصّ عند صفر)، وسجّلها NEEDS_HUMAN
+      // البند 29 كسؤال للمالك في 2026-12-09.
+      const split = splitCharge(workingWallet, amount);
+      const monthlyConsumed = split.monthly;
+      const rolloverConsumed = split.rollover;
 
-      // الرصيد الشهري أولاً، لأنه الرقم الوحيد الذي يراه المستخدم ويقرؤه الرفض.
-      // كان الدلو اليومي يُستهلك قبله وحجمه يساوي الحد الشهري، فكان الرقم الظاهر
-      // لا يتحرك أبداً: مئة في اليوم بدل مئة في الشهر، وشاشة تقول «مستخدَم 0».
-      if (workingWallet.monthlyBalance >= remaining) {
-        monthlyConsumed = remaining;
-        remaining = 0;
-      } else {
-        monthlyConsumed = workingWallet.monthlyBalance;
-        remaining -= workingWallet.monthlyBalance;
-      }
-
-      if (remaining > 0 && workingWallet.rolledOverCredits >= remaining) {
-        rolloverConsumed = remaining;
-        remaining = 0;
-      } else if (remaining > 0) {
-        rolloverConsumed = workingWallet.rolledOverCredits;
-        remaining -= workingWallet.rolledOverCredits;
-      }
-
-      if (remaining > 0) {
+      if (split.shortfall > 0) {
         // الرصيد المعلن هو ما يمكن إنفاقه فعلاً: الشهري والمرحّل.
         const total = workingWallet.monthlyBalance + workingWallet.rolledOverCredits;
         // تاريخ تجدّد الرصيد من المحفظة نفسها، لا من تقويم منفصل: رسالة الرفض
