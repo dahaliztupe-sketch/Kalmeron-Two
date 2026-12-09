@@ -4,6 +4,7 @@ import {
   clampMonthly,
   monthlyCeiling,
   nextPeriod,
+  refundCeiling,
   spendable,
   splitCharge,
 } from '@/src/lib/billing/wallet-rules';
@@ -99,5 +100,20 @@ describe('القاعدة 3: معنى تاريخ التجدّد', () => {
   it('لا شيء مستهلك: لا زيادة في الترحيل', () => {
     const next = nextPeriod({ monthlyBalance: 0, monthlyLimit: 100, rolledOverCredits: 12 }, now);
     expect(next.rolledOverCredits).toBe(12);
+  });
+});
+
+describe('سقف الردّ: حدّ المحفظة المخزَّن، لا حدّ الخطة', () => {
+  it('محفظة على سلم قديم تحتفظ بردّها: 2,875 + 1 = 2,876', () => {
+    expect(refundCeiling(2_875, 1, 3_000)).toBe(2_876);
+  });
+
+  it('لا يتجاوز الحدّ المخزَّن', () => {
+    expect(refundCeiling(3_000, 1, 3_000)).toBe(3_000);
+  });
+
+  it('محفظة بلا حدّ مخزَّن: الردّ يمرّ كما هو', () => {
+    expect(refundCeiling(40, 1, undefined)).toBe(41);
+    expect(refundCeiling(40, 1, 0)).toBe(41);
   });
 });

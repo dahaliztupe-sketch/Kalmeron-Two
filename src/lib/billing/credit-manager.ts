@@ -2,6 +2,7 @@ import { adminDb } from '@/src/lib/firebase-admin';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { getPlan, PLANS, type PlanId } from './plans';
 import { planTransition } from './plan-transition';
+import { refundCeiling } from './wallet-rules';
 import { pickPlanId } from '@/src/lib/billing/plan-source';
 
 /** Atomically increments today's usage_daily document for a user. */
@@ -163,10 +164,9 @@ export class CreditManager {
         typeof wallet.dailyLimit === 'number' && wallet.dailyLimit > 0
           ? Math.min(wallet.dailyLimit, wallet.dailyBalance + charged.daily)
           : wallet.dailyBalance + charged.daily;
-      const capMonthly =
-        typeof wallet.monthlyLimit === 'number' && wallet.monthlyLimit > 0
-          ? Math.min(wallet.monthlyLimit, wallet.monthlyBalance + charged.monthly)
-          : wallet.monthlyBalance + charged.monthly;
+      // السقف من القاعدة الواحدة، ومعه سبب اختلافه عن حدّ الخطة: انظر
+      // `refundCeiling` في wallet-rules.ts.
+      const capMonthly = refundCeiling(wallet.monthlyBalance, charged.monthly, wallet.monthlyLimit);
 
       // ما دخل المحفظة فعلاً بعد سقف الخطة، لا ما طُلب: هذا رقم محاسب.
       const movedDaily = capDaily - wallet.dailyBalance;

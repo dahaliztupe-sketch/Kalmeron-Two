@@ -579,6 +579,14 @@ and must pass unchanged; the owner's condition on 2026-12-09 was that no table r
 which does change comes back to him rather than being re-baselined. Order: reset-scheduler, reconcile,
 refundCredits, plan-transition, then consumeCredits last.
 
+Decision taken, 2026-12-09 (his, and his to reopen): the refund keeps capping at the wallet's **stored**
+`monthlyLimit`, not at the plan ceiling. `refundCeiling` in `wallet-rules.ts` names that rule and says why: a
+wallet on the old ladder really was charged for its balance, so refusing it a refund would deny a real refund,
+and the swap to the rules module is meant to change no behaviour. The known interaction, recorded here as his
+to reopen rather than ours to fix: a refund into a stale-ladder wallet can raise it to 2,876 while the nightly
+reconcile clamps it back to 100 the same night, so a credit appears and vanishes. That is the reconcile's
+doing, and changing it is a change to the reconcile, not to the refund.
+
 Decision taken, 2026-12-09 (his, and his to reopen): a wallet with no `monthlyLimit` at all is skipped by the
 monthly reset, written to nowhere, logged as `monthly_reset_skipped_no_limit` with the wallet document id only,
 and the rest of the batch still commits. Neither alternative was acceptable: writing 0 silently zeroes a
