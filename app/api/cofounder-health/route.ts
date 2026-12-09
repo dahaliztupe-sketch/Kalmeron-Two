@@ -1,32 +1,18 @@
 import { geminiModel } from '@/src/lib/model-ids';
 import { NextRequest, NextResponse } from 'next/server';
+import { withMeteredAIGuard, meteredText } from '@/src/lib/llm/metered-route';
 import { cofounderHealthCheckAction } from '@/src/ai/agents/cofounder-coach/agent';
-import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
-import { adminAuth } from '@/src/lib/firebase-admin';
-import xss from 'xss';
 
-async function softAuth(req: NextRequest): Promise<{ userId: string; isGuest: boolean }> {
-  const auth = req.headers.get('Authorization');
-  if (auth?.startsWith('Bearer ')) {
-    try {
-      const dec = await adminAuth.verifyIdToken(auth.slice(7).trim());
-      return { userId: dec.uid, isGuest: false };
-    } catch { /* fall through */ }
-  }
-  return { userId: 'guest', isGuest: true };
-}
-
-export async function POST(request: NextRequest) {
-  const { userId, isGuest } = await softAuth(request);
-  const rl = rateLimit(request, { limit: isGuest ? 2 : 8, windowMs: 60_000, userId: isGuest ? undefined : userId, scope: isGuest ? 'guest' : 'user' });
-  if (!rl.success) return rateLimitResponse();
+export const POST = withMeteredAIGuard(
+  { agent: 'CofounderHealth', rateLimit: { limit: 8, guestLimit: 2 } },
+  async (request, ctx) => {
 
   try {
     const body = await request.json();
     const mode = body.mode as string | undefined;
     const founders = body.founders ?? [];
-    const companyStage = xss(String(body.companyStage ?? 'idea').slice(0, 100));
-    const specificChallenges = body.specificChallenges ? xss(String(body.specificChallenges).slice(0, 1000)) : undefined;
+    const companyStage = ctx.sanitize(String(body.companyStage ?? 'idea').slice(0, 100));
+    const specificChallenges = body.specificChallenges ? ctx.sanitize(String(body.specificChallenges).slice(0, 1000)) : undefined;
 
     if (!Array.isArray(founders) || founders.length < 1) {
       return NextResponse.json({ error: 'At least 1 founder required' }, { status: 400 });
@@ -37,15 +23,15 @@ export async function POST(request: NextRequest) {
       const { generateText } = await import('ai');
       const { google } = await import('@/src/lib/gemini');
       const MODEL = google(geminiModel('pro'));
-      const companyName = xss(String(body.companyName ?? 'الشركة').slice(0, 200));
-      const companyType = xss(String(body.companyType ?? 'LLC').slice(0, 50));
+      const companyName = ctx.sanitize(String(body.companyName ?? 'الشركة').slice(0, 200));
+      const companyType = ctx.sanitize(String(body.companyType ?? 'LLC').slice(0, 50));
       const terms = body.terms ?? {};
 
       const foundersText = founders.map((f: { name: string; role: string; equity: number; answers?: Record<string, string> }) =>
         `- ${f.name || 'مؤسس'} (${f.role || 'دور'}): ${f.equity}% — مسؤوليات: ${f.answers?.responsibilities || 'غير محددة'}, الالتزام: ${f.answers?.commitment || 'full-time'}`
       ).join('\n');
 
-      const { text } = await generateText({
+      const text = await meteredText(ctx, {
         model: MODEL,
         maxOutputTokens: 6000,
         system: `أنت مستشار قانوني متخصص في اتفاقيات التأسيس للشركات الناشئة في مصر. أنشئ مسودة اتفاقية مؤسسين شاملة باللغة العربية.`,
@@ -67,4 +53,4 @@ ${foundersText}
     const msg = e instanceof Error ? e.message : 'unknown error';
     return NextResponse.json({ error: msg }, { status: 500 });
   }
-}
+});

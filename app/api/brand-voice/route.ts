@@ -4,10 +4,10 @@
  */
 import { geminiModel } from '@/src/lib/model-ids';
 import { NextRequest, NextResponse } from 'next/server';
+import { withMeteredAIGuard, meteredText } from '@/src/lib/llm/metered-route';
 import { z } from 'zod';
 import { adminAuth, adminDb } from '@/src/lib/firebase-admin';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
-import { generateText } from 'ai';
 import { google } from '@/src/lib/gemini';
 
 export const runtime = 'nodejs';
@@ -54,11 +54,11 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ data: snap?.exists ? snap.data() : null });
 }
 
-export async function POST(req: NextRequest) {
-  const rl = rateLimit(req, { limit: 10, windowMs: 60_000 });
-  if (!rl.success) return rateLimitResponse();
+export const POST = withMeteredAIGuard(
+  { agent: 'BrandVoice', requireAuth: true, rateLimit: { limit: 10, guestLimit: 3 } },
+  async (req, ctx) => {
 
-  const uid = await getUid(req);
+  const uid = ctx.userId;
   if (!uid) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 
   let body: unknown;
@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
     : 'نبرة احترافية وودية';
 
   try {
-    const { text } = await generateText({
+    const text = await meteredText(ctx, {
       model: MODEL,
       prompt: `أنت كاتب محتوى محترف متخصص في بناء هوية العلامات التجارية العربية.
 
@@ -110,4 +110,4 @@ ${scenarioText}
     logger.error({ event: 'brand_voice_ai_error', error: e instanceof Error ? e.message : String(e) });
     return NextResponse.json({ error: 'ai_error' }, { status: 500 });
   }
-}
+});

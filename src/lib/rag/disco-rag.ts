@@ -1,5 +1,5 @@
 import { geminiModel } from '@/src/lib/model-ids';
-import { generateText } from 'ai';
+import { governedGenerateText } from '@/src/lib/llm/governed';
 import { google } from '@ai-sdk/google';
 import { quarantineCorpus } from '@/src/lib/security/context-quarantine';
 
@@ -52,7 +52,7 @@ export async function analyzeDiscourse(documents: string[]): Promise<DiscourseAn
   
   تحليل JSON:`;
   
-  const result = await generateText({
+  const result = await governedGenerateText({
     model: google(geminiModel('pro')), // نموذج أقوى للتحليل العميق
     prompt,
     maxOutputTokens: 1000,
@@ -140,7 +140,7 @@ export async function discoGenerateAnswer(
   
   الإجابة:`;
   
-  const result = await generateText({
+  const result = await governedGenerateText({
     model: google(geminiModel('pro')),
     prompt,
     maxOutputTokens: 1000,

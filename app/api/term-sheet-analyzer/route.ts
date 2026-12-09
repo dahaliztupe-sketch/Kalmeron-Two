@@ -4,49 +4,29 @@
  */
 import { geminiModel } from '@/src/lib/model-ids';
 import { NextRequest, NextResponse } from 'next/server';
-import { generateText } from 'ai';
+import { withMeteredAIGuard, meteredText } from '@/src/lib/llm/metered-route';
 import { google } from '@/src/lib/gemini';
-import { adminAuth } from '@/src/lib/firebase-admin';
-import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
-import xss from 'xss';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const MODEL = google(geminiModel('pro'));
 
-async function softAuth(req: NextRequest): Promise<{ userId: string; isGuest: boolean }> {
-  const auth = req.headers.get('Authorization');
-  if (auth?.startsWith('Bearer ')) {
-    try {
-      const dec = await adminAuth.verifyIdToken(auth.slice(7).trim());
-      return { userId: dec.uid, isGuest: false };
-    } catch { /* fall through */ }
-  }
-  return { userId: 'guest', isGuest: true };
-}
-
-export async function POST(request: NextRequest) {
-  const { userId, isGuest } = await softAuth(request);
-  const rl = rateLimit(request, {
-    limit: isGuest ? 2 : 8,
-    windowMs: 60_000,
-    userId: isGuest ? undefined : userId,
-    scope: isGuest ? 'guest' : 'user',
-  });
-  if (!rl.success) return rateLimitResponse();
+export const POST = withMeteredAIGuard(
+  { agent: 'TermSheetAnalyzer', rateLimit: { limit: 8, guestLimit: 2 } },
+  async (request, ctx) => {
 
   try {
     const body = await request.json();
-    const termSheetText = xss(String(body.termSheetText ?? '').slice(0, 15000));
-    const investmentAmount = xss(String(body.investmentAmount ?? '').slice(0, 200));
-    const roundType = xss(String(body.roundType ?? 'Seed').slice(0, 50));
+    const termSheetText = ctx.sanitize(String(body.termSheetText ?? '').slice(0, 15000));
+    const investmentAmount = ctx.sanitize(String(body.investmentAmount ?? '').slice(0, 200));
+    const roundType = ctx.sanitize(String(body.roundType ?? 'Seed').slice(0, 50));
 
     if (!termSheetText.trim() || termSheetText.trim().length < 100) {
       return NextResponse.json({ error: 'term sheet text required (min 100 chars)' }, { status: 400 });
     }
 
-    const { text } = await generateText({
+    const text = await meteredText(ctx, {
       model: MODEL,
       system: `أنت مستشار قانوني ومالي متخصص في صفقات الاستثمار في الشركات الناشئة في مصر ومنطقة MENA. خبرتك في تحليل Term Sheets ووثائق الاستثمار وتحديد البنود الخطيرة.
 
@@ -90,4 +70,4 @@ ${termSheetText}
     const msg = e instanceof Error ? e.message : 'unknown error';
     return NextResponse.json({ error: msg }, { status: 500 });
   }
-}
+});

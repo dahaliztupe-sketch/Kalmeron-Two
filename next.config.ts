@@ -37,6 +37,10 @@ function buildCsp(): string {
     'frame-src': ["'self'", 'https://js.stripe.com', 'https://hooks.stripe.com', 'https://accounts.google.com', 'https://*.firebaseapp.com'],
     'media-src': ["'self'", 'blob:', 'data:'],
     'worker-src': ["'self'", 'blob:'],
+    // Inline event handlers (onclick=...) are the one inline script vector a
+    // nonce cannot cover; the app never uses them (React attaches listeners),
+    // so they are refused outright.
+    'script-src-attr': ["'none'"],
     'object-src': ["'none'"],
     'base-uri': ["'self'"],
     'form-action': ["'self'"],
@@ -58,7 +62,10 @@ const securityHeaders = [
     key: 'Permissions-Policy',
     value: 'camera=(), microphone=(), geolocation=(), browsing-topics=(), interest-cohort=()',
   },
-  { key: 'X-XSS-Protection', value: '1; mode=block' },
+  // OWASP: the legacy XSS auditor was removed from every browser and its
+  // "1; mode=block" mode introduced vulnerabilities of its own. `0` is the
+  // current recommendation - it disables the auditor explicitly.
+  { key: 'X-XSS-Protection', value: '0' },
   { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
   { key: 'Cross-Origin-Resource-Policy', value: 'same-site' },
   {
@@ -157,14 +164,14 @@ const nextConfig: NextConfig = {
   },
 
   // ── Output File Tracing (top-level — مطلوب في Next.js 15+) ───────────────
-  // @vercel/nft يفحص الكود بعد البناء لتحديد الملفات اللازمة لكل serverless function.
-  // بعض مجلدات المشروع (مثل .agents/skills/) تحتوي ملفات SKILL.md تُقرأ ديناميكياً
-  // في runtime-loader.ts عبر path.join(SKILLS_ROOT, relPath) — وهذا يُربك NFT لأنه
-  // يحاول تتبّع المسارات النسبية من جذر المشروع بدلاً من .agents/skills/ مما يُنتج
-  // أخطاء ENOENT (engineering-team/adversarial-reviewer/SKILL.md، إلخ).
-  //
-  // الحل الجذري: استبعاد المجلدات الداخلية من التتبع. runtime-loader.ts يتعامل
-  // بأمان مع الملفات الغائبة عبر existsSync (يُرجع null بدلاً من الانهيار).
+  // @vercel/nft فحص الكود بعد البناء لتحديد ما تحتاجه كل دالة serverless.
+  // ملاحظة 2026-12-09: صار الـ skills يُبنى إلى وحدة TS
+  // (src/lib/agent-skills/compiled-skills.generated.ts) عبر scripts/compile-skills.ts،
+  // وruntime-loader.ts لم يعد يقرأ .agents/skills من القرص إطلاقاً. فالاستبعاد أدناه
+  // لم يعد يمنع شيئاً يحتاجه التشغيل؛ بقي لأنه ما زال يمنع NFT من محاولة lstat على
+  // نصوص مثل '<team>/<skill>/SKILL.md' الموجودة في registry.ts (مسارها نسبي إلى
+  // .agents/skills لا إلى جذر المشروع، فكانت تُنتج ENOENT على Vercel).
+  // إزالته تحتاج مراجعة صاحب المنتج لأن هذا الملف يستحق مراجعة عند التغيير.
   outputFileTracingExcludes: {
     '*': [
       '.agents/**',
@@ -175,20 +182,17 @@ const nextConfig: NextConfig = {
       'docs/**',
       'test/**',
       'qa/**',
-      // NFT picks up string literals like 'c-level-advisor/ceo-advisor/SKILL.md'
-      // from registry.ts and tries to lstat them relative to the project root
-      // (not relative to the runtime SKILLS_ROOT = .agents/skills/).
-      // Excluding **/SKILL.md prevents the resulting ENOENT on Vercel.
-      // runtime-loader.ts uses existsSync before readFileSync so missing
-      // files are handled gracefully at runtime.
+      // NFT still reads the string literals in registry.ts ('<team>/<skill>/SKILL.md')
+      // and tries to lstat them relative to the project root rather than
+      // .agents/skills/. Nothing loads these files at runtime any more (the
+      // compiled module is the only source), but the literals remain in the tree,
+      // so the exclusion stays until the registry moves behind the build script.
       '**/SKILL.md',
     ],
   },
-  // ملاحظة: outputFileTracingIncludes أُزيلت عمداً.
-  // كانت تُسبّب خطأ ENOENT على Vercel لأنّ NFT يحاول lstat على المسارات
-  // القصيرة مثل (engineering-team/adversarial-reviewer/SKILL.md) المُستخرجة
-  // من registry.ts، وهي غير موجودة في جذر المشروع.
-  // runtime-loader.ts يتعامل بأمان مع الملفات الغائبة عبر existsSync.
+  // ملاحظة: outputFileTracingIncludes أُزيلت عمداً: كانت تُسبّب ENOENT على Vercel
+  // لأن NFT يحاول lstat على مسارات قصيرة مستخرجة من registry.ts لا وجود لها في
+  // جذر المشروع. لا شيء يقرأ هذه الملفات في التشغيل بعد بناء compiled-skills.
   logging: {
     fetches: {
       fullUrl: true,
@@ -197,11 +201,13 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   compress: true,
   typescript: {
-    // ⚠️ stack-overflow معروف في Next.js 16 TS-checker على بعض المشاريع
-    // (https://github.com/vercel/next.js/issues — "Maximum call stack size exceeded")
-    // نتجاوزه بتفعيل ignoreBuildErrors=true، ونعتمد على `npm run typecheck`
-    // (الذي يستخدم --stack-size=8192) كحارس قبل البناء/النشر.
-    ignoreBuildErrors: true,
+    // 2026-12-09: صار البناء يفحص الأنواع فعلاً. كان `ignoreBuildErrors: true`
+    // يعفي next build من الفحص، فيمرّ بناء بملفات لا تُترجم لو لم يشغّل أحد
+    // `npm run typecheck`. الـ stack-overflow الذي كان السبب (Next.js 16 TS
+    // checker) لا يظهر على مشغّلات CI، و`npm run typecheck` يستخدم
+    // --stack-size=8192 للبيئة المحلية الصغيرة. لو ظهر الخطأ مجدداً على CI،
+    // عُد إلى true وسجّل السبب هنا بدل تركه صامتاً.
+    ignoreBuildErrors: false,
   },
   async rewrites() {
     // Firebase auth handler served from our own origin.

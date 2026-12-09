@@ -1,10 +1,7 @@
 import { geminiModel } from '@/src/lib/model-ids';
 import { NextRequest, NextResponse } from 'next/server';
-import { generateText } from 'ai';
+import { withMeteredAIGuard, meteredText } from '@/src/lib/llm/metered-route';
 import { google } from '@/src/lib/gemini';
-import { adminAuth } from '@/src/lib/firebase-admin';
-import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
-import xss from 'xss';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -55,41 +52,24 @@ On-Time Delivery: 85-92%  |  CAC: 50-200 جنيه  |  Gross Margin: 10-25%  |  M
 - Day-30 Retention صحي: B2B >60% | B2C >20%
 `;
 
-async function softAuth(req: NextRequest): Promise<{ userId: string; isGuest: boolean }> {
-  const auth = req.headers.get('Authorization');
-  if (auth?.startsWith('Bearer ')) {
-    try {
-      const dec = await adminAuth.verifyIdToken(auth.slice(7).trim());
-      return { userId: dec.uid, isGuest: false };
-    } catch { /* fall through */ }
-  }
-  return { userId: 'guest', isGuest: true };
-}
-
-export async function POST(request: NextRequest) {
-  const { userId, isGuest } = await softAuth(request);
-  const rl = rateLimit(request, {
-    limit: isGuest ? 3 : 10,
-    windowMs: 60_000,
-    userId: isGuest ? undefined : userId,
-    scope: isGuest ? 'guest' : 'user',
-  });
-  if (!rl.success) return rateLimitResponse();
+export const POST = withMeteredAIGuard(
+  { agent: 'Benchmarking', rateLimit: { limit: 15, guestLimit: 3 } },
+  async (request, ctx) => {
 
   try {
     const body = await request.json();
-    const sector = xss(String(body.sector ?? 'SaaS').slice(0, 100));
-    const stage = xss(String(body.stage ?? 'Seed').slice(0, 50));
-    const mrr = xss(String(body.mrr ?? '').slice(0, 100));
-    const burnRate = xss(String(body.burnRate ?? '').slice(0, 100));
-    const cac = xss(String(body.cac ?? '').slice(0, 100));
-    const churn = xss(String(body.churn ?? '').slice(0, 100));
-    const ltv = xss(String(body.ltv ?? '').slice(0, 100));
-    const teamSize = xss(String(body.teamSize ?? '').slice(0, 50));
-    const runway = xss(String(body.runway ?? '').slice(0, 100));
-    const growthRate = xss(String(body.growthRate ?? '').slice(0, 100));
+    const sector = ctx.sanitize(String(body.sector ?? 'SaaS').slice(0, 100));
+    const stage = ctx.sanitize(String(body.stage ?? 'Seed').slice(0, 50));
+    const mrr = ctx.sanitize(String(body.mrr ?? '').slice(0, 100));
+    const burnRate = ctx.sanitize(String(body.burnRate ?? '').slice(0, 100));
+    const cac = ctx.sanitize(String(body.cac ?? '').slice(0, 100));
+    const churn = ctx.sanitize(String(body.churn ?? '').slice(0, 100));
+    const ltv = ctx.sanitize(String(body.ltv ?? '').slice(0, 100));
+    const teamSize = ctx.sanitize(String(body.teamSize ?? '').slice(0, 50));
+    const runway = ctx.sanitize(String(body.runway ?? '').slice(0, 100));
+    const growthRate = ctx.sanitize(String(body.growthRate ?? '').slice(0, 100));
 
-    const { text } = await generateText({
+    const text = await meteredText(ctx, {
       model: MODEL,
       system: `أنت محلل بيانات متخصص في قياس أداء الشركات الناشئة المصرية والعربية.
 استخدم فقط الأرقام المُعطاة لك في الـ prompt — لا تخترع أرقاماً من خارجها.
@@ -137,4 +117,4 @@ ${growthRate ? `معدل النمو الشهري: ${growthRate}` : ''}
     const msg = e instanceof Error ? e.message : 'unknown error';
     return NextResponse.json({ error: msg }, { status: 500 });
   }
-}
+});

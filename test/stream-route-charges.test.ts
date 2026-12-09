@@ -18,7 +18,7 @@ const route = readFileSync(resolve(process.cwd(), 'app/api/chat/stream/route.ts'
 
 describe('/api/chat/stream charges like the chat route', () => {
   const charge = route.indexOf("consumeCredits(1, 'Stream'");
-  const model = route.indexOf('streamText({');
+  const model = route.indexOf('safeStreamText({');
 
   it('takes a credit before it calls the model', () => {
     expect(charge).toBeGreaterThan(-1);

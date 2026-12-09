@@ -1,38 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { generateText } from 'ai';
+import { withMeteredAIGuard, meteredText } from '@/src/lib/llm/metered-route';
 import { MODELS } from '@/src/lib/gemini';
-import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
-import { adminAuth } from '@/src/lib/firebase-admin';
-import xss from 'xss';
 
-async function softAuth(req: NextRequest): Promise<{ userId: string; isGuest: boolean }> {
-  const auth = req.headers.get('Authorization');
-  if (auth?.startsWith('Bearer ')) {
-    try {
-      const dec = await adminAuth.verifyIdToken(auth.slice(7).trim());
-      return { userId: dec.uid, isGuest: false };
-    } catch { /* fall through */ }
-  }
-  return { userId: 'guest', isGuest: true };
-}
-
-export async function POST(request: NextRequest) {
-  const { userId, isGuest } = await softAuth(request);
-  const rl = rateLimit(request, { limit: isGuest ? 3 : 15, windowMs: 60_000, userId: isGuest ? undefined : userId, scope: isGuest ? 'guest' : 'user' });
-  if (!rl.success) return rateLimitResponse();
+export const POST = withMeteredAIGuard(
+  { agent: 'PitchPractice', rateLimit: { limit: 15, guestLimit: 3 } },
+  async (request, ctx) => {
 
   try {
     const body = await request.json();
     const mode = body.mode as string;
 
     if (mode === 'feedback') {
-      const pitch = xss(String(body.pitch ?? '').slice(0, 5000));
-      const audience = xss(String(body.audience ?? 'مستثمر').slice(0, 200));
+      const pitch = ctx.sanitize(String(body.pitch ?? '').slice(0, 5000));
+      const audience = ctx.sanitize(String(body.audience ?? 'مستثمر').slice(0, 200));
       if (!pitch.trim() || pitch.length < 50) {
         return NextResponse.json({ error: 'pitch is required (min 50 chars)' }, { status: 400 });
       }
 
-      const { text } = await generateText({
+      const text = await meteredText(ctx, {
         model: MODELS.PRO,
         system: `أنت مدرب متخصص في Pitch Coaching للشركات الناشئة في مصر والمنطقة العربية.
 مهمتك: تقييم عروض المؤسسين وتقديم تغذية راجعة قابلة للتطبيق فوراً.
@@ -71,11 +56,11 @@ ${pitch}
     }
 
     if (mode === 'questions') {
-      const idea = xss(String(body.idea ?? '').slice(0, 2000));
-      const stage = xss(String(body.stage ?? 'early').slice(0, 100));
+      const idea = ctx.sanitize(String(body.idea ?? '').slice(0, 2000));
+      const stage = ctx.sanitize(String(body.stage ?? 'early').slice(0, 100));
       if (!idea.trim()) return NextResponse.json({ error: 'idea required' }, { status: 400 });
 
-      const { text } = await generateText({
+      const text = await meteredText(ctx, {
         model: MODELS.FLASH,
         system: `أنت مستثمر متمرّس في السوق المصري (مثل Algebra Ventures / Flat6Labs).
 مهمتك: توليد الأسئلة الصعبة التي ستطرحها على المؤسسين خلال الـ pitch.`,
@@ -95,4 +80,4 @@ ${pitch}
     const msg = e instanceof Error ? e.message : 'unknown error';
     return NextResponse.json({ error: msg }, { status: 500 });
   }
-}
+});

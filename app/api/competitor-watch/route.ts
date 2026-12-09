@@ -4,28 +4,14 @@
  */
 import { geminiModel } from '@/src/lib/model-ids';
 import { NextRequest, NextResponse } from 'next/server';
-import { generateText } from 'ai';
+import { withMeteredAIGuard, meteredText } from '@/src/lib/llm/metered-route';
 import { google } from '@/src/lib/gemini';
-import { adminAuth } from '@/src/lib/firebase-admin';
-import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import { buildKey, hashInputs, withCache, TTL } from '@/src/lib/cache/firestore-cache';
-import xss from 'xss';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const MODEL = google(geminiModel('flash'));
-
-async function softAuth(req: NextRequest): Promise<{ userId: string; isGuest: boolean }> {
-  const auth = req.headers.get('Authorization');
-  if (auth?.startsWith('Bearer ')) {
-    try {
-      const dec = await adminAuth.verifyIdToken(auth.slice(7).trim());
-      return { userId: dec.uid, isGuest: false };
-    } catch { /* fall through */ }
-  }
-  return { userId: 'guest', isGuest: true };
-}
 
 const MODE_PROMPTS: Record<string, (d: Record<string, string>) => string> = {
   full: (d) => `أجرِ تحليلاً تنافسياً شاملاً:
@@ -108,18 +94,18 @@ const MODE_PROMPTS: Record<string, (d: Record<string, string>) => string> = {
 كيف تبني سمعتك وتُثبّت موقعك في السوق خلال 6 أشهر؟`,
 };
 
-export async function POST(req: NextRequest) {
-  const rl = rateLimit(req, { limit: 15, windowMs: 60_000 });
-  if (!rl.success) return rateLimitResponse();
+export const POST = withMeteredAIGuard(
+  { agent: 'CompetitorWatch', rateLimit: { limit: 15, guestLimit: 3 } },
+  async (req, ctx) => {
 
-  const { isGuest } = await softAuth(req);
+  const isGuest = ctx.isGuest;
 
   const body = await req.json().catch(() => ({})) as Record<string, string>;
-  const industry = xss(body.industry?.trim() || '');
-  const companyName = xss(body.companyName?.trim() || '');
-  const competitors = (body.knownCompetitors as unknown as string[])?.filter(Boolean).map(c => xss(c)).join('، ') || '';
+  const industry = ctx.sanitize(body.industry?.trim() || '');
+  const companyName = ctx.sanitize(body.companyName?.trim() || '');
+  const competitors = (body.knownCompetitors as unknown as string[])?.filter(Boolean).map(c => ctx.sanitize(c)).join('، ') || '';
   const analysisType = body.analysisType || 'full';
-  const targetCustomer = xss(body.targetCustomer?.trim() || '');
+  const targetCustomer = ctx.sanitize(body.targetCustomer?.trim() || '');
 
   if (!industry) {
     return NextResponse.json({ error: 'يرجى تحديد القطاع أو الصناعة' }, { status: 400 });
@@ -138,7 +124,7 @@ export async function POST(req: NextRequest) {
       cacheKey,
       TTL.ONE_DAY,
       async () => {
-        const { text } = await generateText({
+        const text = await meteredText(ctx, {
           model: MODEL,
           system: `أنت خبير استراتيجية تنافسية متخصص في الأسواق المصرية والعربية.
 تكتب بالعربية الاحترافية مع أمثلة من السوق المحلي.
@@ -155,4 +141,4 @@ export async function POST(req: NextRequest) {
     const msg = e instanceof Error ? e.message : 'فشل التحليل';
     return NextResponse.json({ error: msg }, { status: 500 });
   }
-}
+});

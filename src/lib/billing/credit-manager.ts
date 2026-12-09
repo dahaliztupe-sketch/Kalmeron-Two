@@ -5,7 +5,15 @@ import { planTransition } from './plan-transition';
 import { refundCeiling, splitCharge } from './wallet-rules';
 import { pickPlanId } from '@/src/lib/billing/plan-source';
 
-/** Atomically increments today's usage_daily document for a user. */
+/**
+ * Atomically increments today's usage_daily document for a user.
+ *
+ * `costUsd` is only ever a real provider number. This used to be fed
+ * a made-up exchange rate between credits and dollars, which
+ * made the admin cost dashboard disagree with what `turn_costs` says was spent.
+ * The wallet charge now records tokens only, and the real cost is written by
+ * `recordProviderUsage` from the gateway's own numbers.
+ */
 async function recordDailyUsage(userId: string, costUsd: number, tokens: number): Promise<void> {
   if (!adminDb?.collection) return;
   const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
@@ -23,6 +31,45 @@ async function recordDailyUsage(userId: string, costUsd: number, tokens: number)
     );
   } catch {
     // Non-critical — swallow silently
+  }
+}
+
+/**
+ * Writes one turn's real provider numbers into `usage_daily`: the tokens and the
+ * USD cost the provider itself reported, read from the settled `turn_costs`
+ * document. Nothing here is estimated - a turn whose cost the provider did not
+ * report increments the token counters and leaves `costUsd` alone, and the
+ * document records how many turns were priced so a reader can tell the
+ * difference.
+ */
+export async function recordProviderUsage(
+  userId: string,
+  usage: { inputTokens?: number; outputTokens?: number; costUsd?: number; priced?: boolean },
+): Promise<void> {
+  if (!adminDb?.collection) return;
+  const today = new Date().toISOString().slice(0, 10);
+  const docId = `${userId}_${today}`;
+  const inputTokens = Math.max(0, Math.round(usage.inputTokens ?? 0));
+  const outputTokens = Math.max(0, Math.round(usage.outputTokens ?? 0));
+  const costUsd = usage.priced ? Math.max(0, usage.costUsd ?? 0) : 0;
+  try {
+    await adminDb.collection('usage_daily').doc(docId).set(
+      {
+        userId,
+        date: today,
+        inputTokens: FieldValue.increment(inputTokens),
+        outputTokens: FieldValue.increment(outputTokens),
+        tokens: FieldValue.increment(inputTokens + outputTokens),
+        costUsd: FieldValue.increment(costUsd),
+        pricedTurns: FieldValue.increment(usage.priced ? 1 : 0),
+        unpricedTurns: FieldValue.increment(usage.priced ? 0 : 1),
+        costSource: 'provider',
+        updatedAt: Timestamp.now(),
+      },
+      { merge: true },
+    );
+  } catch {
+    // Non-critical - swallow silently
   }
 }
 
@@ -445,10 +492,11 @@ export class CreditManager {
       };
     });
 
-    // Record daily usage outside the transaction (fire-and-forget, non-critical)
-    if (result.success) {
-      // 1 credit ≈ $0.001 USD — rough estimate for chart display
-      void recordDailyUsage(this.userId, +(amount * 0.001).toFixed(4), tokens);
+    // Record the charge outside the transaction (fire-and-forget, non-critical).
+    // No dollar figure here: credits are not dollars, and the only honest cost
+    // is the one the provider reported for the call (see recordProviderUsage).
+    if (result.success && tokens > 0) {
+      void recordDailyUsage(this.userId, 0, tokens);
     }
 
     return result;

@@ -40,6 +40,30 @@ export default defineConfig([
     rules: {},
   },
   {
+    // A feature route or a RAG helper must not reach a model provider directly.
+    // The gateway is what writes `turn_costs`, applies the injection/PII
+    // preflight, and owns the timeout and retry policy; a direct `generateText`
+    // import is how 102 call sites bypassed all of it. Low-level adapters inside
+    // src/lib/llm are the one place allowed to import the SDK, and they are not
+    // matched by these globs.
+    files: ["app/api/**/*.ts", "src/lib/rag/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "ai",
+              importNames: ["generateText", "generateObject", "streamText"],
+              message:
+                "Call the model through src/lib/llm/gateway.ts (safeGenerateText / safeGenerateObject / safeStreamText, or the meteredText / governedGenerateText helpers) so the call is metered and screened.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Discourage new `as any` casts in TS source. Existing files that
     // legitimately need it (e.g. `firebase-admin.ts` with `@ts-nocheck`,
     // generated code) are exempted below.

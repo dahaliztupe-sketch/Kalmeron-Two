@@ -1,5 +1,5 @@
 import { geminiModel } from '@/src/lib/model-ids';
-import { generateText } from 'ai';
+import { governedGenerateText } from '@/src/lib/llm/governed';
 import { google } from '@ai-sdk/google';
 import { quarantineCorpus } from '@/src/lib/security/context-quarantine';
 
@@ -35,7 +35,7 @@ export async function evaluateRetrievalRelevance(query: string, documents: strin
   
   درجة الصلة (0-1):`;
   
-  const result = await generateText({
+  const result = await governedGenerateText({
     model: google(geminiModel('lite')), // نموذج خفيف وسريع للتقييم
     prompt,
     maxOutputTokens: 10,
@@ -58,7 +58,7 @@ export async function rewriteQuery(originalQuery: string, feedback?: string): Pr
   
   الاستعلام المعاد صياغته:`;
   
-  const result = await generateText({
+  const result = await governedGenerateText({
     model: google(geminiModel('flash')),
     prompt,
     maxOutputTokens: 200,

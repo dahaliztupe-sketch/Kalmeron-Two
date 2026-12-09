@@ -4,27 +4,13 @@
  */
 import { geminiModel } from '@/src/lib/model-ids';
 import { NextRequest, NextResponse } from 'next/server';
-import { generateText } from 'ai';
+import { withMeteredAIGuard, meteredText } from '@/src/lib/llm/metered-route';
 import { google } from '@/src/lib/gemini';
-import { adminAuth } from '@/src/lib/firebase-admin';
-import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
-import xss from 'xss';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const MODEL = google(geminiModel('flash'));
-
-async function softAuth(req: NextRequest): Promise<{ userId: string; isGuest: boolean }> {
-  const auth = req.headers.get('Authorization');
-  if (auth?.startsWith('Bearer ')) {
-    try {
-      const dec = await adminAuth.verifyIdToken(auth.slice(7).trim());
-      return { userId: dec.uid, isGuest: false };
-    } catch { /* fall through */ }
-  }
-  return { userId: 'guest', isGuest: true };
-}
 
 const MODE_PROMPTS: Record<string, (d: Record<string, string>) => string> = {
   market: (d) => `حلّل السوق بعمق:
@@ -162,15 +148,9 @@ const MODE_PROMPTS: Record<string, (d: Record<string, string>) => string> = {
 `,
 };
 
-export async function POST(request: NextRequest) {
-  const { userId, isGuest } = await softAuth(request);
-  const rl = rateLimit(request, {
-    limit: isGuest ? 3 : 15,
-    windowMs: 60_000,
-    userId: isGuest ? undefined : userId,
-    scope: isGuest ? 'guest' : 'user',
-  });
-  if (!rl.success) return rateLimitResponse();
+export const POST = withMeteredAIGuard(
+  { agent: 'MarketIntelligence', rateLimit: { limit: 15, guestLimit: 3 } },
+  async (request, ctx) => {
 
   try {
     const body = await request.json();
@@ -180,17 +160,17 @@ export async function POST(request: NextRequest) {
     }
 
     const d = {
-      product: xss(String(body.product ?? '').slice(0, 2000)),
-      sector: xss(String(body.sector ?? 'أخرى').slice(0, 100)),
-      geography: xss(String(body.geography ?? 'مصر').slice(0, 100)),
-      targetSegment: xss(String(body.targetSegment ?? '').slice(0, 500)),
+      product: ctx.sanitize(String(body.product ?? '').slice(0, 2000)),
+      sector: ctx.sanitize(String(body.sector ?? 'أخرى').slice(0, 100)),
+      geography: ctx.sanitize(String(body.geography ?? 'مصر').slice(0, 100)),
+      targetSegment: ctx.sanitize(String(body.targetSegment ?? '').slice(0, 500)),
     };
 
     if (!d.product.trim()) {
       return NextResponse.json({ error: 'product description required' }, { status: 400 });
     }
 
-    const { text } = await generateText({
+    const text = await meteredText(ctx, {
       model: MODEL,
       system: `أنت "محلل السوق الاستراتيجي" في منصة كلميرون — خبير في تحليل الأسواق الناشئة، متخصص في السوق المصري والعربي.
 
@@ -205,4 +185,4 @@ export async function POST(request: NextRequest) {
     const msg = e instanceof Error ? e.message : 'unknown error';
     return NextResponse.json({ error: msg }, { status: 500 });
   }
-}
+});

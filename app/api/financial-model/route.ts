@@ -5,27 +5,13 @@
  */
 import { geminiModel } from '@/src/lib/model-ids';
 import { NextRequest, NextResponse } from 'next/server';
-import { generateText } from 'ai';
+import { withMeteredAIGuard, meteredText } from '@/src/lib/llm/metered-route';
 import { google } from '@/src/lib/gemini';
-import { adminAuth } from '@/src/lib/firebase-admin';
-import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
-import xss from 'xss';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const MODEL = google(geminiModel('flash'));
-
-async function softAuth(req: NextRequest): Promise<{ userId: string; isGuest: boolean }> {
-  const auth = req.headers.get('Authorization');
-  if (auth?.startsWith('Bearer ')) {
-    try {
-      const dec = await adminAuth.verifyIdToken(auth.slice(7).trim());
-      return { userId: dec.uid, isGuest: false };
-    } catch { /* fall through */ }
-  }
-  return { userId: 'guest', isGuest: true };
-}
 
 const PROMPTS: Record<string, (data: Record<string, string>) => string> = {
   model: (d) => `ابنِ توقعات مالية واقعية:
@@ -129,15 +115,9 @@ Break-even = Fixed Costs ÷ (Price - Variable Cost per Unit)
 (متى تصبح Unit Economics غير مستدامة؟)`,
 };
 
-export async function POST(request: NextRequest) {
-  const { userId, isGuest } = await softAuth(request);
-  const rl = rateLimit(request, {
-    limit: isGuest ? 3 : 15,
-    windowMs: 60_000,
-    userId: isGuest ? undefined : userId,
-    scope: isGuest ? 'guest' : 'user',
-  });
-  if (!rl.success) return rateLimitResponse();
+export const POST = withMeteredAIGuard(
+  { agent: 'FinancialModel', rateLimit: { limit: 15, guestLimit: 3 } },
+  async (request, ctx) => {
 
   try {
     const body = await request.json();
@@ -147,20 +127,20 @@ export async function POST(request: NextRequest) {
     }
 
     const d = {
-      description: xss(String(body.description ?? '').slice(0, 2000)),
-      businessType: xss(String(body.businessType ?? 'other').slice(0, 50)),
-      initialRevenue: xss(String(body.initialRevenue ?? '').slice(0, 200)),
-      growthRate: xss(String(body.growthRate ?? '').slice(0, 100)),
-      fixedCosts: xss(String(body.fixedCosts ?? '').slice(0, 300)),
-      variableCosts: xss(String(body.variableCosts ?? '').slice(0, 300)),
-      horizon: xss(String(body.horizon ?? '12').slice(0, 5)),
+      description: ctx.sanitize(String(body.description ?? '').slice(0, 2000)),
+      businessType: ctx.sanitize(String(body.businessType ?? 'other').slice(0, 50)),
+      initialRevenue: ctx.sanitize(String(body.initialRevenue ?? '').slice(0, 200)),
+      growthRate: ctx.sanitize(String(body.growthRate ?? '').slice(0, 100)),
+      fixedCosts: ctx.sanitize(String(body.fixedCosts ?? '').slice(0, 300)),
+      variableCosts: ctx.sanitize(String(body.variableCosts ?? '').slice(0, 300)),
+      horizon: ctx.sanitize(String(body.horizon ?? '12').slice(0, 5)),
     };
 
     if (!d.description.trim()) {
       return NextResponse.json({ error: 'business description required' }, { status: 400 });
     }
 
-    const { text } = await generateText({
+    const text = await meteredText(ctx, {
       model: MODEL,
       system: `أنت "المستشار المالي" في منصة كلميرون — خبير في بناء النماذج المالية للشركات الناشئة المصرية والعربية.
 أسلوبك: دقيق، رقمي، وعملي. تُقدّم أرقاماً واقعية مبنية على الافتراضات المُعطاة.
@@ -173,4 +153,4 @@ export async function POST(request: NextRequest) {
     const msg = e instanceof Error ? e.message : 'unknown error';
     return NextResponse.json({ error: msg }, { status: 500 });
   }
-}
+});

@@ -4,27 +4,13 @@
  */
 import { geminiModel } from '@/src/lib/model-ids';
 import { NextRequest, NextResponse } from 'next/server';
-import { generateText } from 'ai';
+import { withMeteredAIGuard, meteredText } from '@/src/lib/llm/metered-route';
 import { google } from '@/src/lib/gemini';
-import { adminAuth } from '@/src/lib/firebase-admin';
-import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
-import xss from 'xss';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const MODEL = google(geminiModel('flash'));
-
-async function softAuth(req: NextRequest): Promise<{ userId: string; isGuest: boolean }> {
-  const auth = req.headers.get('Authorization');
-  if (auth?.startsWith('Bearer ')) {
-    try {
-      const dec = await adminAuth.verifyIdToken(auth.slice(7).trim());
-      return { userId: dec.uid, isGuest: false };
-    } catch { /* fall through */ }
-  }
-  return { userId: 'guest', isGuest: true };
-}
 
 const TONE_MAP: Record<string, string> = {
   professional: 'رسمي احترافي، مهذّب ومحترم',
@@ -152,15 +138,9 @@ const MODE_PROMPTS: Record<string, (d: Record<string, string>) => string> = {
 `,
 };
 
-export async function POST(request: NextRequest) {
-  const { userId, isGuest } = await softAuth(request);
-  const rl = rateLimit(request, {
-    limit: isGuest ? 5 : 25,
-    windowMs: 60_000,
-    userId: isGuest ? undefined : userId,
-    scope: isGuest ? 'guest' : 'user',
-  });
-  if (!rl.success) return rateLimitResponse();
+export const POST = withMeteredAIGuard(
+  { agent: 'EmailAI', rateLimit: { limit: 25, guestLimit: 5 } },
+  async (request, ctx) => {
 
   try {
     const body = await request.json();
@@ -170,11 +150,11 @@ export async function POST(request: NextRequest) {
     }
 
     const d = {
-      sender: xss(String(body.sender ?? '').slice(0, 200)),
-      recipient: xss(String(body.recipient ?? '').slice(0, 200)),
-      context: xss(String(body.context ?? '').slice(0, 2000)),
-      goal: xss(String(body.goal ?? '').slice(0, 200)),
-      tone: xss(String(body.tone ?? 'professional').slice(0, 50)),
+      sender: ctx.sanitize(String(body.sender ?? '').slice(0, 200)),
+      recipient: ctx.sanitize(String(body.recipient ?? '').slice(0, 200)),
+      context: ctx.sanitize(String(body.context ?? '').slice(0, 2000)),
+      goal: ctx.sanitize(String(body.goal ?? '').slice(0, 200)),
+      tone: ctx.sanitize(String(body.tone ?? 'professional').slice(0, 50)),
       language: (body.language === 'en') ? 'en' : 'ar',
     };
 
@@ -182,7 +162,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'context required' }, { status: 400 });
     }
 
-    const { text } = await generateText({
+    const text = await meteredText(ctx, {
       model: MODEL,
       system: `أنت "كاتب البريد الذكي" في منصة كلميرون — خبير في كتابة رسائل بريد إلكتروني تجارية مُقنعة وفعّالة.
 
@@ -197,4 +177,4 @@ export async function POST(request: NextRequest) {
     const msg = e instanceof Error ? e.message : 'unknown error';
     return NextResponse.json({ error: msg }, { status: 500 });
   }
-}
+});

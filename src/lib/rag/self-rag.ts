@@ -1,5 +1,5 @@
 import { geminiModel } from '@/src/lib/model-ids';
-import { generateText } from 'ai';
+import { governedGenerateText } from '@/src/lib/llm/governed';
 import { google } from '@ai-sdk/google';
 import { quarantineCorpus } from '@/src/lib/security/context-quarantine';
 
@@ -39,7 +39,7 @@ export async function reflectOnRetrieval(query: string, documents: string[]): Pr
   
   تقييم JSON:`;
   
-  const result = await generateText({
+  const result = await governedGenerateText({
     model: google(geminiModel('flash')),
     prompt,
     maxOutputTokens: 300,
@@ -70,7 +70,7 @@ export async function generateHonestDontKnow(query: string): Promise<string> {
   
   الرد:`;
   
-  const result = await generateText({
+  const result = await governedGenerateText({
     model: google(geminiModel('flash')),
     prompt,
     maxOutputTokens: 200,
@@ -107,7 +107,7 @@ export async function selfRAGRetrieve(
       الاستعلام الأصلي: ${currentQuery}
       الاستعلام المحسن:`;
       
-      const refineResult = await generateText({
+      const refineResult = await governedGenerateText({
         model: google(geminiModel('flash')),
         prompt: refinePrompt,
         maxOutputTokens: 200,

@@ -4,7 +4,7 @@ import xss from 'xss';
 import { intelligentOrchestrator, noteThreadUse, releaseThread } from '@/src/ai/orchestrator/supervisor';
 import { HumanMessage } from '@langchain/core/messages';
 import { isFirstDelivery, sanitizeStages } from '@/src/lib/chat/turn-stages';
-import { CreditManager, getUserPlanId } from '@/src/lib/billing/credit-manager';
+import { CreditManager, getUserPlanId, recordProviderUsage } from '@/src/lib/billing/credit-manager';
 import { creditRefusalBody } from '@/src/lib/billing/refusal';
 import { trackAgentUsage } from '@/src/lib/billing/usage-tracker';
 import { adminAuth } from '@/src/lib/firebase-admin';
@@ -33,7 +33,7 @@ import {
   readTurnStatus,
   noteTurnStages,
 } from '@/src/lib/chat/turn-registry';
-import { startTurnCost, settleTurnCost, snapshotTurnCost } from '@/src/lib/llm/turn-cost';
+import { startTurnCost, settleTurnCost, snapshotTurnCost, peekTurnCost } from '@/src/lib/llm/turn-cost';
 import { providerRefusal } from '@/src/lib/llm/provider-refusal';
 import {
   projectCapacityFromError,
@@ -736,9 +736,24 @@ async function handleChat(req: NextRequest) {
         // المستخدم يحصل على آخر دلتا ثم نُحدّث الفوترة/الذاكرة في الخلفية.
         if (userId !== 'guest-system') {
           after(async () => {
-            // 1) فوترة الاستخدام
+            // 1) فوترة الاستخدام — من أرقام المزوّد لا من رقم ثابت.
+            // كان هنا `1000` رمزاً مفترضاً لكل دور، فيقرأ المشرف على التكلفة
+            // رقماً لا علاقة له بما كلّفه الدور فعلاً. الآن تُقرأ وثيقة الدور
+            // المسوّاة في turn_costs: رموز المزوّد وتكلفته بالدولار.
             try {
-              await trackAgentUsage(userId, 'Supervisor', geminiModel('flash'), 1000);
+              const settled = peekTurnCost(turnId);
+              const inputTokens = settled?.inputTokens ?? 0;
+              const outputTokens = settled?.outputTokens ?? 0;
+              const totalTokens = inputTokens + outputTokens;
+              if (totalTokens > 0) {
+                await trackAgentUsage(userId, 'Supervisor', geminiModel('flash'), totalTokens);
+              }
+              await recordProviderUsage(userId, {
+                inputTokens,
+                outputTokens,
+                costUsd: settled?.costUsd ?? 0,
+                priced: (settled?.pricedLines ?? 0) > 0,
+              });
             } catch (e) {
               log.warn({ msg: 'after_track_usage_failed', err: (e as Error)?.message });
             }

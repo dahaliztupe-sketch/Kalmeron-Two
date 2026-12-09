@@ -172,6 +172,14 @@ export interface GatewayContext {
    * server deadline and leaving the user with silence.
    */
   budgetMs?: number;
+  /**
+   * Set when the caller already owns the turn-cost document for this call
+   * (`/api/chat` and `/api/chat/stream` write one line per turn from the
+   * provider's own `onFinish` usage). Without this the gateway's own line would
+   * be a second line for the same tokens, and `turn_costs` would bill the turn
+   * twice. The gateway still logs the call; it just does not add the line.
+   */
+  suppressCostLine?: boolean;
 }
 
 /**
@@ -853,7 +861,7 @@ export async function safeStreamText<TOOLS extends ToolSet = ToolSet>(
       ...cost,
       userId,
     });
-    recordTurnCostLine({ agent: ctx.agent, userId, model: modelId, ...cost });
+    if (!ctx.suppressCostLine) recordTurnCostLine({ agent: ctx.agent, userId, model: modelId, ...cost });
     const chargedUsd = cost.costUsd ?? 0;
     COST_BY_USER.set(userId, (COST_BY_USER.get(userId) || 0) + chargedUsd);
     COST_BY_AGENT.set(ctx.agent, (COST_BY_AGENT.get(ctx.agent) || 0) + chargedUsd);
@@ -876,7 +884,7 @@ export async function safeStreamText<TOOLS extends ToolSet = ToolSet>(
           userId,
         });
         // سطر بلا رموز من المزوّد: يُعدّ على الدور كسطر غير مسعّر، لا يُقدَّر.
-        recordTurnCostLine({ agent: ctx.agent, userId, model: modelId, costSource: 'unavailable' });
+        if (!ctx.suppressCostLine) recordTurnCostLine({ agent: ctx.agent, userId, model: modelId, costSource: 'unavailable' });
       },
     );
   } else {
@@ -892,7 +900,7 @@ export async function safeStreamText<TOOLS extends ToolSet = ToolSet>(
       costUnavailableReason: 'stream_result_has_no_usage_promise',
       userId,
     });
-    recordTurnCostLine({ agent: ctx.agent, userId, model: modelId, costSource: 'unavailable' });
+    if (!ctx.suppressCostLine) recordTurnCostLine({ agent: ctx.agent, userId, model: modelId, costSource: 'unavailable' });
   }
 
   return result;

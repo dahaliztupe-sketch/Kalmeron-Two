@@ -1,26 +1,12 @@
 import { geminiModel } from '@/src/lib/model-ids';
 import { NextRequest, NextResponse } from 'next/server';
-import { generateText } from 'ai';
+import { withMeteredAIGuard, meteredText } from '@/src/lib/llm/metered-route';
 import { google } from '@/src/lib/gemini';
-import { adminAuth } from '@/src/lib/firebase-admin';
-import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
-import xss from 'xss';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const MODEL = google(geminiModel('flash'));
-
-async function softAuth(req: NextRequest): Promise<{ userId: string; isGuest: boolean }> {
-  const auth = req.headers.get('Authorization');
-  if (auth?.startsWith('Bearer ')) {
-    try {
-      const dec = await adminAuth.verifyIdToken(auth.slice(7).trim());
-      return { userId: dec.uid, isGuest: false };
-    } catch { /* fall through */ }
-  }
-  return { userId: 'guest', isGuest: true };
-}
 
 const MODE_PROMPTS: Record<string, (d: Record<string, string>) => string> = {
   'cv-screen': (d) => `أنت خبير Human Resources متخصص في فحص وتقييم السير الذاتية للشركات الناشئة في مصر.
@@ -195,15 +181,9 @@ ${(d.cvText ?? '').slice(0, 10000)}
 `,
 };
 
-export async function POST(request: NextRequest) {
-  const { userId, isGuest } = await softAuth(request);
-  const rl = rateLimit(request, {
-    limit: isGuest ? 3 : 20,
-    windowMs: 60_000,
-    userId: isGuest ? undefined : userId,
-    scope: isGuest ? 'guest' : 'user',
-  });
-  if (!rl.success) return rateLimitResponse();
+export const POST = withMeteredAIGuard(
+  { agent: 'HRAI', rateLimit: { limit: 20, guestLimit: 3 } },
+  async (request, ctx) => {
 
   try {
     const body = await request.json();
@@ -213,12 +193,12 @@ export async function POST(request: NextRequest) {
     }
 
     const d = {
-      role: xss(String(body.role ?? '').slice(0, 200)),
-      department: xss(String(body.department ?? 'هندسة برمجيات').slice(0, 100)),
-      experience: xss(String(body.experience ?? '').slice(0, 100)),
-      skills: xss(String(body.skills ?? '').slice(0, 500)),
-      context: xss(String(body.context ?? '').slice(0, 1000)),
-      salary: xss(String(body.salary ?? '').slice(0, 100)),
+      role: ctx.sanitize(String(body.role ?? '').slice(0, 200)),
+      department: ctx.sanitize(String(body.department ?? 'هندسة برمجيات').slice(0, 100)),
+      experience: ctx.sanitize(String(body.experience ?? '').slice(0, 100)),
+      skills: ctx.sanitize(String(body.skills ?? '').slice(0, 500)),
+      context: ctx.sanitize(String(body.context ?? '').slice(0, 1000)),
+      salary: ctx.sanitize(String(body.salary ?? '').slice(0, 100)),
       cvText: String(body.cvText ?? '').slice(0, 12000),
     };
 
@@ -229,7 +209,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'cvText is required for cv-screen mode' }, { status: 400 });
     }
 
-    const { text } = await generateText({
+    const text = await meteredText(ctx, {
       model: MODEL,
       maxOutputTokens: 4096,
       system: `أنت "مستشار الموارد البشرية" في منصة كلميرون — خبير HR يفهم سوق العمل المصري والعربي جيداً.
@@ -245,4 +225,4 @@ export async function POST(request: NextRequest) {
     const msg = e instanceof Error ? e.message : 'unknown error';
     return NextResponse.json({ error: msg }, { status: 500 });
   }
-}
+});
