@@ -580,6 +580,17 @@ What this does not cover: percentages and durations (uptime, accuracy, retention
 derive those from today, so a scan would only record current copy as approved. That needs a declared
 baseline first, and it is the next step if he wants the full guard.
 
+Read on 2026-12-09 after shipping that guard: the comparison pages are retired. `next.config.ts` redirects
+`/compare` and `/compare/:slug` permanently to `/pricing`, `/compare` is in `REDIRECTED_PATHS` so the sitemap
+filters those URLs out, and `COMPARISONS` is imported by exactly two files - `app/sitemap.ts`, which filters
+the result away, and the test. No page renders it. So the eight rows #634 made config-derived are dead data:
+the change is honest and harmless, and it changed nothing a visitor sees. The guard still matters, because
+it covers every surface that does state a number, and it covers the comparison data the day someone puts
+those pages back.
+
+If he wants the comparison pages back, that is a product decision, not a cleanup: the redirects are
+permanent (a 301 is cached by browsers) and the data was written for pages that no longer exist.
+
 ## 31. NEEDS_HUMAN claims go stale because nothing dates the check (read-only finding, 2026-12-07)
 
 #534 was a correction of a claim in this file that was wrong when it was written (three components described
