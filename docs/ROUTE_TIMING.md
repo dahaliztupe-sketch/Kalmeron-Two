@@ -69,3 +69,23 @@ ways to get a real number, both of them a decision rather than a chore:
 
 Until one of those is chosen, the homepage has no p95, and this file is the
 record of that rather than a silent absence.
+
+## Turn stage marks (2026-12-09, #644)
+
+The chat route has always recorded per-stage marks (`auth`, `rate_limit`,
+`credits`, `context`, `stream_open`, `first_phase`, `first_delta`, `end`) and
+written them as one line per request. That line lives in the runtime log, and
+`/api/cron/route-timings` refuses to report a route under twenty samples, so a
+cold-turn question ("11.69 s to first byte - where did it go?") could only be
+answered by arithmetic from outside: 11.69 s cold minus 3.14 s warm, with the
+difference attributed to boot and nothing measured inside the request.
+
+The marks are now written onto the turn record the ledger already keeps
+(`chat_turns/{requestId}.stages`), sanitised by `sanitizeStages`: stage-shaped
+names only, finite non-negative integers, at most 24 marks. `GET
+/api/cron/turn-timing?requestId=...` behind `CRON_SECRET` returns those marks
+with the turn's status and timestamps, and nothing else - no user id, no
+message content, nothing the record did not already hold. The route is not
+added to `vercel.json`.
+
+Read `stagesTotalMs` as the last mark, not a sum.

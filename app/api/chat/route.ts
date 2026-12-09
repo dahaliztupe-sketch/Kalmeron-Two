@@ -3,6 +3,7 @@ import { NextRequest, after } from 'next/server';
 import xss from 'xss';
 import { intelligentOrchestrator } from '@/src/ai/orchestrator/supervisor';
 import { HumanMessage } from '@langchain/core/messages';
+import { sanitizeStages } from '@/src/lib/chat/turn-stages';
 import { CreditManager } from '@/src/lib/billing/credit-manager';
 import { trackAgentUsage } from '@/src/lib/billing/usage-tracker';
 import { adminAuth } from '@/src/lib/firebase-admin';
@@ -28,6 +29,7 @@ import {
   noteDeliveredChars,
   settleTurnRecord,
   readTurnStatus,
+  noteTurnStages,
 } from '@/src/lib/chat/turn-registry';
 import { startTurnCost, settleTurnCost, snapshotTurnCost } from '@/src/lib/llm/turn-cost';
 import { providerRefusal } from '@/src/lib/llm/provider-refusal';
@@ -808,6 +810,8 @@ async function handleChat(req: NextRequest) {
       } finally {
         mark('end');
         logTiming('finally');
+        // العلامات على وثيقة الدور: دور واحد يُقرأ بلا سجل تشغيل.
+        void noteTurnStages(turnId, sanitizeStages(timing)).catch(() => {});
         clearTimeout(deadlineTimer);
         // Last line of defence: if this request never reached a terminal event,
         // say so and give the credits back instead of closing silently.

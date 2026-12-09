@@ -32,6 +32,8 @@ const INTENTIONALLY_UNSCHEDULED: Record<string, string> = {
     "checks a day of turn_costs against itself: parts against the whole, one outcome per turn, no turn open past the sweeper timeout; it is a read-only check the loop calls after a deploy, and scheduling it would add an eighth job to a capped plan for no gain",
   "/api/cron/route-timings":
     "a read-only rollup of the route_timings rows (p50 and p95 per route per day, slowest three named); the loop calls it after a deploy and it writes nothing, so scheduling it would add an eighth job to a capped plan for no gain",
+  "/api/cron/turn-timing":
+    "read-only: returns one turn's stage marks so the loop can read where a turn's seconds went without the runtime log; it writes nothing, so scheduling it would add an eighth job to a capped plan for no gain",
   "/api/cron/daily-brief":
     "hourly delivery needs a Vercel Pro plan; on Hobby an hourly cron fails the deployment as a configuration error, so it stays callable by hand until the owner decides",
 };

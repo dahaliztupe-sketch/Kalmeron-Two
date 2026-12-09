@@ -52,6 +52,11 @@ export interface TurnRecord {
   probe?: boolean;
   /** متى وصل الخصم إلى الوثيقة: الطرف الثاني من الفجوة بين الكتابتين. */
   chargedAt?: string;
+  /**
+   * علامات توقيت الدور: اسم المرحلة ومتى انتهت بالمللي ثانية من بدء الطلب.
+   * تُكتب عند نهاية الدور، فلا يُحتاج سجل التشغيل لقراءة أين ذهب الوقت.
+   */
+  stages?: Record<string, number>;
   createdAt: string;
   settledAt?: string;
   refundReason?: string;
@@ -191,6 +196,30 @@ export async function noteChargeFailed(requestId: string, cause: string): Promis
  * How much of the answer reached the screen. Written when the first delta goes
  * out, which is the only moment the answer starts existing for the reader.
  */
+/**
+ * يكتب علامات التوقيت على وثيقة الدور. لا يفشل الطلب إن فشلت: القياس مساعد،
+ * وليس سبباً لإسقاط دور اكتمل.
+ */
+export async function noteTurnStages(
+  requestId: string,
+  stages: Record<string, number>,
+): Promise<void> {
+  if (!requestId || Object.keys(stages).length === 0) return;
+  try {
+    const adminDb = await db();
+    await adminDb
+      .collection(CHAT_TURNS_COLLECTION)
+      .doc(requestId)
+      .set({ stages }, { merge: true });
+  } catch (e) {
+    logger.warn({
+      msg: 'chat_turn_stages_failed',
+      requestId,
+      error: e instanceof Error ? e.message : 'unknown',
+    });
+  }
+}
+
 export async function noteDeliveredChars(requestId: string, deliveredChars: number): Promise<void> {
   try {
     const adminDb = await db();
