@@ -567,6 +567,18 @@ those three answers as pure functions, with one test per invariant, and each wri
 re-deriving it. The bugs above are then unrepresentable rather than individually patched. Not started, because
 it is a refactor of the money path and #556 has only just merged.
 
+Update, 2026-12-09: the module exists, and nothing calls it yet. `src/lib/billing/wallet-rules.ts` holds the
+three answers as pure functions (`monthlyCeiling`/`clampMonthly`, `spendable`, `splitCharge`, `nextPeriod`)
+with `test/wallet-rules.test.ts` pinning the edges this item lists. A sixth place had been deciding the
+rollover question on its own and answering no: `src/lib/billing/balance-view.ts` clipped rollover at one
+month's limit until #647.
+
+The swaps are one writer per change, each with a characterization test that pins that writer's current output
+over a table of wallets (empty, exact limit, downgrade with a large rollover, negative rollover, shortfall)
+and must pass unchanged; the owner's condition on 2026-12-09 was that no table row may change, and that a row
+which does change comes back to him rather than being re-baselined. Order: reset-scheduler, reconcile,
+refundCredits, plan-transition, then consumeCredits last.
+
 ## 30. Six pages promised numbers the code does not produce (read-only finding, 2026-12-07)
 
 Same class, six times in one day: `app/(dashboard)/settings/referrals/page.tsx` promised +500 and +5,000
