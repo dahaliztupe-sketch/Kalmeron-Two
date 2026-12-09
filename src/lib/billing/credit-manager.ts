@@ -106,7 +106,7 @@ function buildInitialWallet(userId: string, planId: PlanId): CreditWallet {
   };
 }
 
-async function getUserPlanId(userId: string): Promise<PlanId> {
+export async function getUserPlanId(userId: string): Promise<PlanId> {
   try {
     // `users/{uid}.plan` is client-writable; `user_credits` is not.
     const [walletDoc, userDoc] = await Promise.all([
@@ -222,6 +222,12 @@ export class CreditManager {
     model: string,
     /** Optional actual token count for accurate reporting */
     tokens = 0,
+    /**
+     * الخطة إن كان القارئ قد قرأها بالفعل. قراءة الخطة لا تعتمد على وثيقة
+     * الدور، فالمسار يقرأها مع كتابة الوثيقة لا بعدها، ويُمرّرها هنا بدل
+     * قراءتها مرة ثانية في المسار الحرج. لا يغيّر ما يُكتب ولا ترتيبه.
+     */
+    planIdHint?: PlanId,
   ): Promise<{
     success: boolean;
     message: string;
@@ -236,7 +242,7 @@ export class CreditManager {
     wallet?: WalletDelta;
   }> {
     const walletRef = adminDb.collection('user_credits').doc(this.userId);
-    const planId = await getUserPlanId(this.userId);
+    const planId = planIdHint ?? (await getUserPlanId(this.userId));
 
     const result = await adminDb.runTransaction(async (transaction) => {
       const walletDoc = await transaction.get(walletRef);

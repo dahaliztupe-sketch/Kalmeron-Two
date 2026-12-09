@@ -4,7 +4,7 @@ import xss from 'xss';
 import { intelligentOrchestrator } from '@/src/ai/orchestrator/supervisor';
 import { HumanMessage } from '@langchain/core/messages';
 import { isFirstDelivery, sanitizeStages } from '@/src/lib/chat/turn-stages';
-import { CreditManager } from '@/src/lib/billing/credit-manager';
+import { CreditManager, getUserPlanId } from '@/src/lib/billing/credit-manager';
 import { trackAgentUsage } from '@/src/lib/billing/usage-tracker';
 import { adminAuth } from '@/src/lib/firebase-admin';
 import { rateLimitAgent, rateLimitResponse } from '@/src/lib/security/rate-limit';
@@ -296,10 +296,19 @@ async function handleChat(req: NextRequest) {
   const qaUid = (process.env.QA_TEST_UID || '').trim();
   const isProbe = tokenProbe || (qaUid !== '' && userId === qaUid);
   const turnOpenedAtMs = Date.now();
+  // قراءة الخطة لا تعتمد على وثيقة الدور، فتُقرأ مع كتابتها لا بعدها: جولة
+  // ذهاب وعودة كانت تُدفع مرتين بلا سبب (قياس 2026-12-09: 2.0-2.3 ثانية في
+  // هذه الكتلة). الترتيب الذي يهم لم يتغيّر: الوثيقة تُكتب قبل الخصم، والخصم
+  // هو نفسه بما يكتبه وبترتيبه. القراءة الفاشلة تعود null فيقرأها الخصم بنفسه.
+  const planRead =
+    userId !== 'guest-system'
+      ? getUserPlanId(userId).catch(() => null)
+      : Promise.resolve(null);
   await openTurn(turnId, userId, undefined, {
     chargePending: userId !== 'guest-system',
     probe: isProbe,
   });
+  const planIdForCharge = await planRead;
 
   if (userId !== 'guest-system') {
     const creditManager = new CreditManager(userId);
@@ -307,7 +316,8 @@ async function handleChat(req: NextRequest) {
     // لأن الرقم الذي يراه المستخدم هو الوحيد الذي يجوز أن يُخصم منه.
     let creditResult: Awaited<ReturnType<CreditManager['consumeCredits']>>;
     try {
-      creditResult = await creditManager.consumeCredits(1, 'Supervisor', geminiModel('flash'), 0);
+      const planHint = planIdForCharge ?? undefined;
+      creditResult = await creditManager.consumeCredits(1, 'Supervisor', geminiModel('flash'), 0, planHint);
     } catch (e) {
       // المحفظة لم تُقرأ: لا نعرف كم بقي، فلا نبدأ جواباً لا نعرف من يدفعه.
       // هذا ليس قراراً جديداً بل نفس ما كان يحدث (طلب فاشل)، لكنه صار رسالة
