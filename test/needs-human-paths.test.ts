@@ -18,10 +18,8 @@ const DOC = 'docs/NEEDS_HUMAN.md';
 
 /** Paths the file names on purpose even though they do not exist. */
 const DECLARED: { path: string; why: string }[] = [
-  {
-    path: 'src/lib/billing/wallet-rules.ts',
-    why: 'proposed in item 29 as the file that would own the wallet rules; never built, and the item says so',
-  },
+  // فارغة اليوم: `src/lib/billing/wallet-rules.ts` كان آخر إعلان، وقد بُني في
+  // 2026-12-09. أي مسار يُذكر في الملف ولم يوجد بعد يُضاف هنا بسببه.
 ];
 
 const PATH = /`((?:src|app|components|test|tests|scripts|docs|services|messages|public|\.github)\/[A-Za-z0-9_@./\-]+\.(?:ts|tsx|mjs|js|json|md|yml|yaml|py|css))`/g;
