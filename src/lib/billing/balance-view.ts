@@ -8,8 +8,15 @@
  * (المنفَّذ فعلاً) يقول «41 من 100». رقمان لعملة واحدة.
  *
  * القاعدة هنا: المحفظة تُقرأ كفرق (كم بقي)، والحد الوحيد المسموح عرضه هو ما في
- * `PLANS`. وأي متبقٍّ مخزَّن يُقصّ عند الحد، فلا يمكن أن يعرض سطح رقماً أكبر
- * من خطة لم تُبَع.
+ * `PLANS`. وأي متبقٍّ شهري مخزَّن يُقصّ عند الحد، فلا يمكن أن يعرض سطح رقماً
+ * أكبر من خطة لم تُبَع.
+ *
+ * الاستثناء الوحيد، والمهم: الرصيد المرحّل لا يُقصّ. هو رصيد دُفع ثمنه، والخصم
+ * ينفقه كاملاً (`consumeCredits` يستهلك الشهري ثم المرحّل بلا سقف)، والتسوية
+ * تُبقيه كما هو، وقرار 2026-12-07 أوقف اقتطاعه عمداً حتى لا يُحرق فائض تخفيض
+ * في أول تصفير شهري. قصّه هنا كان آخر مكان يقتطعه: محفظة مؤسس فيها 4,900 في
+ * الترحيل كانت تُعرض 200 إجمالاً، بينما المحفظة تسمح بـ 5,000، ورسالة الرفض
+ * نفسها تقول 4,900. رقمان لعملة واحدة، من جديد. انظر test/balance-view.test.ts.
  */
 import { PLANS, type PlanId } from '@/src/lib/billing/plans';
 
@@ -33,7 +40,7 @@ export interface BalanceView {
   monthlyLimit: number;
   /** المتبقي: من العدّاد إن توفّر، وإلا من المحفظة مقصوصاً عند الحد. */
   monthlyBalance: number;
-  /** رصيد مرحّل مخزَّن، مقصوص عند حد الشهر. */
+  /** رصيد مرحّل مخزَّن كما هو: لا يُقصّ عند حد الشهر (انظر أعلى الملف). */
   rolledOverCredits: number;
   total: number;
   /** من أين جاء المتبقي — للتشخيص فقط. */
@@ -72,7 +79,9 @@ export function balanceView(
   const ledgerOk = Boolean(turns && turns.available);
   const raw = ledgerOk ? num(turns?.remaining) : num(stored?.monthlyBalance);
   const monthlyBalance = clamp(raw, 0, limit);
-  const rolledOverCredits = clamp(num(stored?.rolledOverCredits), 0, limit);
+  // لا قصّ: الرصيد المرحّل رصيد مدفوع ينفقه الخصم كاملاً. القصّ هنا كان يخفي
+  // عن صاحبه رصيداً يملكه، ويخالف رسالة الرفض التي تعدّه كاملاً.
+  const rolledOverCredits = Math.max(0, Math.round(num(stored?.rolledOverCredits)));
   const storedMonthly = stored ? num(stored.monthlyBalance) : null;
   const storedLimit = stored ? num(stored.monthlyLimit) : null;
   return {
