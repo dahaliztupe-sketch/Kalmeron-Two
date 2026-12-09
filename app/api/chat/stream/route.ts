@@ -21,6 +21,7 @@ import { pickProvider } from '@/src/lib/llm/providers';
 import { getModelInstance } from '@/src/lib/llm/adapters';
 import { logger } from '@/src/lib/logger';
 import { CreditManager } from '@/src/lib/billing/credit-manager';
+import { creditRefusalBody } from '@/src/lib/billing/refusal';
 import { refundLogFields } from '@/src/lib/chat/refund-log';
 import { resolvePlanId } from '@/src/lib/billing/authoritative-plan';
 import { readUsage } from '@/src/lib/llm/pricing';
@@ -120,15 +121,9 @@ async function handleStream(req: NextRequest) {
     wallet: charge.wallet ?? null,
   });
   if (!charge.success) {
-    return NextResponse.json(
-      {
-        error: 'Insufficient credits',
-        code: 'credits_exhausted',
-        message: charge.message,
-        resetsAt: charge.resetsAt,
-      },
-      { status: 402 },
-    );
+    // كان هذا المسار ينقصه سطر التجدّد والاقتراح والرقم، فالمستخدم يرى رفضاً
+    // مختلفاً للسبب نفسه حسب أي مسار ناداه. انظر src/lib/billing/refusal.ts.
+    return NextResponse.json(creditRefusalBody(charge), { status: 402 });
   }
 
   // سجل تكلفة الدور، مثل مسار المحادثة: وثيقة واحدة في turn_costs تحمل ما

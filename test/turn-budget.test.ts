@@ -68,7 +68,9 @@ describe('رصيد الأسئلة الشهري', () => {
     // قارئاً قديماً قد يعرضها، لكن لا مسار يستدعيها.
     const route = readFileSync('app/api/chat/route.ts', 'utf8');
     expect(route).not.toContain("code: 'turn_budget_exhausted'");
-    expect(route).toContain("code: 'credits_exhausted'");
+    // الجسم صار في src/lib/billing/refusal.ts وهو الذي يحمل
+    // `credits_exhausted`؛ المسار يبنيه به.
+    expect(route).toContain('creditRefusalBody(');
   });
 
   it('العدّاد يتجدّد على حدّ الشهر: شهر جديد = صفر', async () => {

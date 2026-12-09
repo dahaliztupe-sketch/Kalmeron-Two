@@ -5,6 +5,7 @@ import { intelligentOrchestrator } from '@/src/ai/orchestrator/supervisor';
 import { HumanMessage } from '@langchain/core/messages';
 import { isFirstDelivery, sanitizeStages } from '@/src/lib/chat/turn-stages';
 import { CreditManager, getUserPlanId } from '@/src/lib/billing/credit-manager';
+import { creditRefusalBody } from '@/src/lib/billing/refusal';
 import { trackAgentUsage } from '@/src/lib/billing/usage-tracker';
 import { adminAuth } from '@/src/lib/firebase-admin';
 import { rateLimitAgent, rateLimitResponse } from '@/src/lib/security/rate-limit';
@@ -354,19 +355,12 @@ async function handleChat(req: NextRequest) {
       // تاريخ التجدّد من المحفظة نفسها، لا من تقويم شهر منفصل: الرقم الظاهر
       // والرفض والتاريخ يجب أن تحكي القصة نفسها.
       await noteChargeFailed(turnId, 'credits_exhausted');
-      const resetNote = creditResult.resetsAt
-        ? ` يتجدّد رصيدك في ${creditResult.resetsAt.slice(0, 10)}.`
-        : '';
-      return new Response(
-        JSON.stringify({
-          error: 'Insufficient credits',
-          code: 'credits_exhausted',
-          message: creditResult.message + resetNote,
-          resetsAt: creditResult.resetsAt,
-          suggestion: 'ترقية الحساب أو شراء أرصدة إضافية من صفحة الفوترة.',
-        }),
-        { status: 402, headers: { 'Content-Type': 'application/json' } }
-      );
+      // جسم واحد للرفض في كل المسارات: نفس الرسالة ونفس الرقم ونفس الاقتراح.
+      // انظر src/lib/billing/refusal.ts.
+      return new Response(JSON.stringify(creditRefusalBody(creditResult)), {
+        status: 402,
+        headers: { 'Content-Type': 'application/json' },
+      });
     }
     // The charge is provisional. It is kept only if the stream finishes with a
     // `done` event; every other ending (model error, deadline, visitor closing

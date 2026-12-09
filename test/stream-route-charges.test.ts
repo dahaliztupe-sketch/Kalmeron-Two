@@ -31,7 +31,10 @@ describe('/api/chat/stream charges like the chat route', () => {
   });
 
   it('refuses on the wallet with the same 402 as the chat route', () => {
-    expect(route).toContain('credits_exhausted');
+    // الجسم صار في مكان واحد (src/lib/billing/refusal.ts) وهو الذي يحمل
+    // `credits_exhausted`؛ هذا المسار يبنيه به بدل أن يكتبه بيده، فيبقى
+    // الرفض واحداً في كل المسارات.
+    expect(route).toContain('creditRefusalBody(');
     expect(route).toContain('status: 402');
   });
 
