@@ -84,7 +84,29 @@ export async function POST(req: NextRequest) {
     const plan = await resolvePlanId(userId);
     const credits = councilTurnCost();
     const creditManager = new CreditManager(userId);
-    const creditResult = await creditManager.consumeCredits(credits, 'Council', geminiModel('flash'), 0);
+    // The wallet may be unreadable rather than empty: `getUserPlanId` now throws
+    // instead of answering "free", and so does this charge. That is a 503, not a
+    // 402 - the balance was never checked, so claiming it is exhausted would be
+    // wrong, and serving the answer anyway would be a free one.
+    let creditResult: Awaited<ReturnType<CreditManager['consumeCredits']>>;
+    try {
+      creditResult = await creditManager.consumeCredits(credits, 'Council', geminiModel('flash'), 0);
+    } catch (e) {
+      logger.error({
+        msg: 'council_charge_failed',
+        userId,
+        err: e instanceof Error ? e.message : 'unknown',
+      });
+      return NextResponse.json(
+        {
+          error: 'billing_unavailable',
+          code: 'billing_unavailable',
+          message: 'تعذّر التحقق من رصيدك الآن، فلم يبدأ المجلس. أعد المحاولة بعد قليل، ولن يُخصم منك شيء.',
+          retryable: true,
+        },
+        { status: 503, headers: { 'Retry-After': '30' } },
+      );
+    }
     logger.info({
       msg: 'council_credits',
       userId,

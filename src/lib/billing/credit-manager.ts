@@ -107,22 +107,54 @@ function buildInitialWallet(userId: string, planId: PlanId): CreditWallet {
   };
 }
 
+/**
+ * Billing infrastructure could not answer, so the plan is unknown.
+ *
+ * Not the same fact as "this user is on the free plan", and the two used to
+ * share one return value: any Firestore error inside `getUserPlanId` fell
+ * through to `'free'`. That is a paid wallet read as free, and `consumeCredits`
+ * acts on the difference - it compares the plan it resolved with the plan on the
+ * wallet and runs a plan transition when they differ, so a transient read blip
+ * could refill a paid wallet at the free ceiling or roll credits over as if the
+ * user had downgraded.
+ *
+ * The plan is `'free'` only when the documents were actually read and say so:
+ * no wallet, no server-written plan marker, or a plan id that does not exist.
+ * Every other outcome is this error, which the routes map to HTTP 503
+ * (`billing_unavailable`): no answer rather than a free one.
+ */
+export class BillingServiceUnavailableError extends Error {
+  readonly code = 'billing_unavailable' as const;
+  readonly status = 503 as const;
+
+  constructor(message = 'billing_plan_read_failed', options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = 'BillingServiceUnavailableError';
+  }
+}
+
+export function isBillingServiceUnavailable(
+  error: unknown,
+): error is BillingServiceUnavailableError {
+  return error instanceof BillingServiceUnavailableError;
+}
+
 export async function getUserPlanId(userId: string): Promise<PlanId> {
-  try {
-    // `users/{uid}.plan` is client-writable; `user_credits` is not.
-    const [walletDoc, userDoc] = await Promise.all([
-      adminDb.collection('user_credits').doc(userId).get(),
-      adminDb.collection('users').doc(userId).get(),
-    ]);
-    const wallet = walletDoc.data() as { plan?: unknown } | undefined;
-    const user = userDoc.data() as Record<string, unknown> | undefined;
-    return pickPlanId({
-      walletPlan: wallet?.plan,
-      userPlan: user?.['plan'],
-      hasServerMarker: Boolean(user?.['planUpdatedAt']),
-    }).planId;
-  } catch {}
-  return 'free';
+  // `users/{uid}.plan` is client-writable; `user_credits` is not.
+  const [walletDoc, userDoc] = await Promise.all([
+    adminDb.collection('user_credits').doc(userId).get(),
+    adminDb.collection('users').doc(userId).get(),
+  ]).catch((e: unknown): never => {
+    // Fail closed: an unread plan is not a free plan.
+    throw new BillingServiceUnavailableError('billing_plan_read_failed', { cause: e });
+  });
+  const wallet = walletDoc.data() as { plan?: unknown } | undefined;
+  const user = userDoc.data() as Record<string, unknown> | undefined;
+  return pickPlanId({
+    walletPlan: wallet?.plan,
+    userPlan: user?.['plan'],
+    hasServerMarker: Boolean(user?.['planUpdatedAt']),
+  }).planId;
 }
 
 export class CreditManager {

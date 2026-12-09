@@ -4,8 +4,25 @@ import { runCouncilSafe } from '@/src/ai/panel';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import { adminAuth } from '@/src/lib/firebase-admin';
 import { logger } from '@/src/lib/logger';
+import { geminiModel } from '@/src/lib/model-ids';
+import { CreditManager } from '@/src/lib/billing/credit-manager';
+import { creditRefusalBody } from '@/src/lib/billing/refusal';
+import { createSettlement, type Settlement } from '@/src/lib/billing/settlement';
+import { consumeGuestQuota, guestIdentity, GUEST_CAP_MESSAGES } from '@/src/lib/plan/guest-cap';
 
 export const runtime = 'nodejs';
+
+/**
+ * How many models one council request may run.
+ *
+ * The body asked for up to eight and all eight fired in parallel, each one a
+ * full model call, with no credit charged, no guest cap and no cost line. Five
+ * is what the chat page sends and what one charge covers.
+ */
+const MAX_COUNCIL_AGENTS = 5;
+
+/** The Firestore guest counter this surface draws on. */
+const GUEST_KIND = 'councils' as const;
 
 /**
  * Server-side whitelist of allowed council agents.
@@ -69,7 +86,7 @@ const bodySchema = z.object({
   agentIds: z
     .array(z.string().min(1).max(64))
     .min(1)
-    .max(8)
+    .max(MAX_COUNCIL_AGENTS)
     .default(['ceo-agent', 'cfo-agent', 'marketing-strategist', 'legal-guide', 'operations-manager']),
   mode: z.enum(['fast', 'deep']).default('fast'),
 });
@@ -77,6 +94,14 @@ const bodySchema = z.object({
 function sseEvent(event: string, data: unknown): string {
   return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 }
+
+/** No charge was taken, so there is nothing to settle. */
+const NOTHING_CHARGED: Settlement = {
+  isSettled: () => true,
+  outcome: () => 'kept',
+  keep: () => {},
+  refund: async () => false,
+};
 
 /**
  * POST /api/council/stream
@@ -92,6 +117,11 @@ function sseEvent(event: string, data: unknown): string {
  * Security: agentName and agentRoleAr are derived server-side from the
  * whitelist above — client input is only the agentId key, which is
  * validated against the whitelist before use.
+ *
+ * Cost: up to MAX_COUNCIL_AGENTS model calls per request, so a signed-in
+ * request is charged one credit per requested agent before the first call and
+ * refunded when no agent answers. Guests draw on the same Firestore daily cap
+ * as the other anonymous surfaces.
  */
 export async function POST(req: NextRequest) {
   const { userId, isGuest } = await softAuth(req);
@@ -104,6 +134,18 @@ export async function POST(req: NextRequest) {
   if (!rl.success) return rateLimitResponse();
   if (isGuest) {
     logger.warn({ event: 'council_stream_guest', path: '/api/council/stream' }, 'council_stream_guest');
+  }
+
+  // A guest has no wallet, so the only bound on this surface used to be the
+  // in-memory per-IP limiter: a restart forgets it and a new address resets it,
+  // while those turns are paid for out of the shared project budget every
+  // signed-in user draws on. Guests now hit the same Firestore daily cap the
+  // other anonymous surfaces use, and it fails closed.
+  if (isGuest && !(await consumeGuestQuota(new Date(), GUEST_KIND, guestIdentity(req)))) {
+    return new Response(
+      JSON.stringify({ error: 'guest_cap', message: GUEST_CAP_MESSAGES[GUEST_KIND] }),
+      { status: 429, headers: { 'Content-Type': 'application/json' } },
+    );
   }
 
   let payload: unknown;
@@ -123,18 +165,102 @@ export async function POST(req: NextRequest) {
 
   const { question, agentIds, mode } = parsed.data;
 
-  // Validate every agentId against the server-side whitelist
+  // Validate every agentId against the server-side whitelist, and never run
+  // more than the cap even if the body carries more keys than the schema allows.
   const resolvedAgents = agentIds
     .filter((id) => id in COUNCIL_AGENT_REGISTRY)
+    .slice(0, MAX_COUNCIL_AGENTS)
     .map((id) => ({ id, ...COUNCIL_AGENT_REGISTRY[id] }));
 
   if (resolvedAgents.length === 0) {
     return new Response(JSON.stringify({ error: 'No valid agent IDs provided' }), { status: 400 });
   }
 
+  // One credit per requested agent, charged before the first model call. The
+  // charge is provisional: it is kept only when at least one agent answered.
+  let settlement: Settlement = NOTHING_CHARGED;
+  if (!isGuest) {
+    const creditManager = new CreditManager(userId);
+    const cost = resolvedAgents.length;
+    let charge: Awaited<ReturnType<CreditManager['consumeCredits']>>;
+    try {
+      charge = await creditManager.consumeCredits(cost, 'Council', geminiModel('flash'), 0);
+    } catch (e) {
+      // The wallet could not be read: no answer rather than a free one, the same
+      // refusal /api/chat gives when the charge itself throws.
+      logger.error({
+        msg: 'council_stream_charge_failed',
+        userId,
+        err: e instanceof Error ? e.message : 'unknown',
+      });
+      return new Response(
+        JSON.stringify({
+          error: 'billing_unavailable',
+          code: 'billing_unavailable',
+          message: 'تعذّر التحقق من رصيدك الآن، فلم يبدأ المجلس. أعد المحاولة بعد قليل، ولن يُخصم منك شيء.',
+          retryable: true,
+        }),
+        {
+          status: 503,
+          headers: { 'Content-Type': 'application/json', 'Retry-After': '30' },
+        },
+      );
+    }
+    logger.info({
+      msg: 'council_stream_charge',
+      userId,
+      agents: cost,
+      success: charge.success,
+      charged: charge.charged ?? null,
+    });
+    if (!charge.success) {
+      // جسم واحد للرفض في كل المسارات. انظر src/lib/billing/refusal.ts.
+      return new Response(JSON.stringify(creditRefusalBody(charge)), {
+        status: 402,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    const charged = charge.charged;
+    if (charged) {
+      settlement = createSettlement(
+        async (reason: string) => {
+          const refunded = await creditManager.refundCredits(charged, reason);
+          logger.info({
+            msg: 'council_stream_refunded',
+            userId,
+            reason,
+            outcome: refunded.outcome,
+            moved: refunded.moved.amount,
+          });
+        },
+        {
+          onFailure: (reason, error) =>
+            logger.error({
+              msg: 'council_stream_refund_failed',
+              userId,
+              reason,
+              err: error.message,
+            }),
+        },
+      );
+    }
+  }
+
   // Track client disconnect so we don't continue after the connection closes
   const abort = new AbortController();
   req.signal.addEventListener('abort', () => abort.abort());
+
+  // Set once an agent answers. Nothing was delivered before that, so a request
+  // that ends earlier gives the credits back.
+  let deliveredMeaningful = false;
+
+  const settleOnEnd = async (reason: string): Promise<void> => {
+    if (deliveredMeaningful) {
+      settlement.keep();
+      return;
+    }
+    await settlement.refund(reason);
+  };
 
   const stream = new ReadableStream({
     async start(controller) {
@@ -157,29 +283,46 @@ export async function POST(req: NextRequest) {
       }
 
       // Fire all agents in parallel; emit each result the moment it resolves
-      await Promise.all(
-        resolvedAgents.map(async (agent) => {
-          if (cancelled()) return;
-          try {
-            const { markdown, error } = await runCouncilSafe({
-              agentName: agent.id,
-              agentDisplayNameAr: agent.labelAr,
-              agentRoleAr: agent.agentRoleAr,
-              userMessage: question,
-              mode,
-            });
-            send('agent_done', { agentId: agent.id, labelAr: agent.labelAr, markdown, error });
-          } catch (err) {
-            const msg = (err as Error)?.message || 'unknown';
-            send('agent_done', {
-              agentId: agent.id,
-              labelAr: agent.labelAr,
-              markdown: `تعذّر الحصول على رأي هذا الوكيل.`,
-              error: msg,
-            });
-          }
-        }),
-      );
+      try {
+        await Promise.all(
+          resolvedAgents.map(async (agent) => {
+            if (cancelled()) return;
+            try {
+              const { markdown, error } = await runCouncilSafe({
+                agentName: agent.id,
+                agentDisplayNameAr: agent.labelAr,
+                agentRoleAr: agent.agentRoleAr,
+                userMessage: question,
+                mode,
+              });
+              if (!error && markdown.trim().length > 0) deliveredMeaningful = true;
+              send('agent_done', { agentId: agent.id, labelAr: agent.labelAr, markdown, error });
+            } catch (err) {
+              const msg = (err as Error)?.message || 'unknown';
+              send('agent_done', {
+                agentId: agent.id,
+                labelAr: agent.labelAr,
+                markdown: `تعذّر الحصول على رأي هذا الوكيل.`,
+                error: msg,
+              });
+            }
+          }),
+        );
+      } catch (err) {
+        logger.error({
+          msg: 'council_stream_failed',
+          userId,
+          err: err instanceof Error ? err.message : 'unknown',
+        });
+        await settleOnEnd('stream_error');
+        if (!cancelled()) {
+          send('done', {});
+          controller.close();
+        }
+        return;
+      }
+
+      await settleOnEnd('no_agent_output');
 
       if (!cancelled()) {
         send('done', {});
@@ -188,6 +331,7 @@ export async function POST(req: NextRequest) {
     },
     cancel() {
       abort.abort();
+      void settleOnEnd('client_abort');
     },
   });
 

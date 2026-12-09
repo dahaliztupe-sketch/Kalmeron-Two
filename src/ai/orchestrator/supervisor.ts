@@ -17,6 +17,7 @@ import { safeGenerateText, PromptInjectionBlockedError } from '@/src/lib/llm/gat
 import { classifyTurnRoute, routingOverrideFromEnv } from '@/src/ai/orchestrator/routing';
 import { routeIntent, logIntentRoute, type IntentRoute } from '@/src/ai/orchestrator/intent-router';
 import { rateLimitAgent } from '@/src/lib/security/rate-limit';
+import { createThreadRetention } from '@/src/lib/chat/thread-retention';
 import { runCouncilSafe } from '@/src/ai/panel';
 import { judgeDraft, judgeOverall, REFLEXION_ENABLED } from '@/src/ai/panel/judge';
 import { councilEnabled } from '@/src/lib/llm/turn-budget';
@@ -209,14 +210,35 @@ async function withCouncil(opts: {
   return markdown;
 }
 
+/**
+ * How much of a conversation one thread keeps.
+ *
+ * The state reducer appended forever and the checkpointer never forgot, so a
+ * long thread grew without limit: every turn re-sent the client's whole history
+ * and the accumulated state was added to it, so the stored conversation grew
+ * faster than the conversation itself. Only the tail is read by the nodes (the
+ * last message decides the route), so the oldest messages are what goes.
+ */
+export const MAX_THREAD_MESSAGES = 40;
+
+/** How many threads the in-process checkpointer may hold before the oldest go. */
+export const MAX_RETAINED_THREADS = 500;
+
 export const SupervisorState = Annotation.Root({
-  messages: Annotation<BaseMessage[]>({ reducer: (a, b) => a.concat(b) }),
+  messages: Annotation<BaseMessage[]>({
+    reducer: (a, b) => a.concat(b).slice(-MAX_THREAD_MESSAGES),
+  }),
   isGuest: Annotation<boolean>(),
   messageCount: Annotation<number>(),
   uiContext: Annotation<unknown>(),
   intent: Annotation<string>(),
   nextStep: Annotation<string>(),
   userId: Annotation<string>(),
+  /**
+   * What an anonymous turn is rate-limited by: the hashed address the route
+   * computed. Signed-in turns are keyed by `userId` and leave it unset.
+   */
+  rateKey: Annotation<string | undefined>(),
 });
 
 async function routerNode(state: typeof SupervisorState.State) {
@@ -255,7 +277,9 @@ async function routerNode(state: typeof SupervisorState.State) {
 
   const userId = state.userId || 'guest-system';
   const agentBucket = nextStep.replace(/_node$/, '') || 'general_chat';
-  const rl = rateLimitAgent(userId, agentBucket, { limit: 15, windowMs: 60_000 });
+  // A guest id is shared by every anonymous visitor, so those turns are counted
+  // by the address the route passed in rather than by that placeholder.
+  const rl = rateLimitAgent(userId, agentBucket, { limit: 15, windowMs: 60_000 }, state.rateKey);
   if (!rl.allowed) {
     return {
       intent: matched,
@@ -1108,4 +1132,33 @@ export const supervisorWorkflow = new StateGraph(SupervisorState)
   .addEdge('cso_agent_node', END);
 
 const checkpointer = new MemorySaver();
+const threadRetention = createThreadRetention(MAX_RETAINED_THREADS);
+
 export const intelligentOrchestrator = supervisorWorkflow.compile({ checkpointer });
+
+/**
+ * Count a thread as used and drop the oldest ones past the cap.
+ *
+ * Called before a turn runs. Without it the checkpointer's map only grows: a
+ * client that sends a new thread id every turn adds a checkpoint per turn for
+ * the life of the instance.
+ */
+export function noteThreadUse(threadId: string): void {
+  for (const evicted of threadRetention.touch(threadId)) {
+    void checkpointer.deleteThread(evicted).catch(() => {
+      /* the thread may never have been written; nothing to drop */
+    });
+  }
+}
+
+/**
+ * Drop a thread's state on purpose. Guests use it after every turn: their thread
+ * id is per-request, so keeping it would only accumulate state nobody can reach.
+ * Signed-in threads are kept, because that state is their conversation.
+ */
+export function releaseThread(threadId: string): void {
+  threadRetention.forget(threadId);
+  void checkpointer.deleteThread(threadId).catch(() => {
+    /* nothing stored under this id */
+  });
+}

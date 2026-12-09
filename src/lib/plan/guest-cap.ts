@@ -23,6 +23,16 @@ export const GUEST_ROLE_DAILY_CAP = Number(process.env.GUEST_ROLE_DAILY_CAP) > 0
 export const GUEST_CHAT_DAILY_CAP = Number(process.env.GUEST_CHAT_DAILY_CAP) > 0 ? Number(process.env.GUEST_CHAT_DAILY_CAP) : 100;
 
 /**
+ * Council sessions for the whole project, per day.
+ *
+ * /api/council/stream ran up to eight model calls per request with no guest cap
+ * at all, so an anonymous caller could spend the day's shared budget through the
+ * one surface that costs the most per request. The number is deliberately small:
+ * one council request is several model calls.
+ */
+export const GUEST_COUNCIL_DAILY_CAP = Number(process.env.GUEST_COUNCIL_DAILY_CAP) > 0 ? Number(process.env.GUEST_COUNCIL_DAILY_CAP) : 40;
+
+/**
  * A second key beside the global ceiling: one document per identity per day.
  *
  * The global ceiling bounds the day's spend but not who spends it. One visitor
@@ -40,6 +50,7 @@ export const GUEST_CHAT_DAILY_CAP = Number(process.env.GUEST_CHAT_DAILY_CAP) > 0
 export const GUEST_PLAN_IDENTITY_CAP = identityCap("GUEST_PLAN_IDENTITY_CAP", 10);
 export const GUEST_ROLE_IDENTITY_CAP = identityCap("GUEST_ROLE_IDENTITY_CAP", 4);
 export const GUEST_CHAT_IDENTITY_CAP = identityCap("GUEST_CHAT_IDENTITY_CAP", 20);
+export const GUEST_COUNCIL_IDENTITY_CAP = identityCap("GUEST_COUNCIL_IDENTITY_CAP", 4);
 
 function identityCap(name: string, fallback: number): number {
   const raw = Number(process.env[name]);
@@ -59,17 +70,19 @@ export function guestIdentity(req: { headers: { get(name: string): string | null
   return createHash("sha256").update(`${salt}:${ip}`).digest("hex").slice(0, 16);
 }
 
-export type GuestKind = "plans" | "roles" | "chats";
+export type GuestKind = "plans" | "roles" | "chats" | "councils";
 const CAPS: Record<GuestKind, number> = {
   plans: GUEST_DAILY_CAP,
   roles: GUEST_ROLE_DAILY_CAP,
   chats: GUEST_CHAT_DAILY_CAP,
+  councils: GUEST_COUNCIL_DAILY_CAP,
 };
 
 const IDENTITY_CAPS: Record<GuestKind, number> = {
   plans: GUEST_PLAN_IDENTITY_CAP,
   roles: GUEST_ROLE_IDENTITY_CAP,
   chats: GUEST_CHAT_IDENTITY_CAP,
+  councils: GUEST_COUNCIL_IDENTITY_CAP,
 };
 
 /** What a guest is told when the shared daily allowance for that surface is gone. */
@@ -77,6 +90,7 @@ export const GUEST_CAP_MESSAGES: Record<GuestKind, string> = {
   plans: "Daily free limit reached. Sign in to continue.",
   roles: "Daily free limit reached. Sign in to continue.",
   chats: "بلغت المحادثات المجانية حدّها اليومي. سجّل الدخول لمتابعة المحادثة.",
+  councils: "بلغ المجلس المجاني حدّه اليومي. سجّل الدخول لمتابعة الجلسة.",
 };
 
 export function guestCapFor(kind: GuestKind): number {

@@ -36,12 +36,36 @@ export interface RateLimitOptions {
   userId?: string;
 }
 
+/**
+ * The two spellings of "not signed in" that exist in this codebase.
+ *
+ * `/api/chat` defaults its `userId` to `'guest-system'` and the council routes
+ * default to `'guest'`, so a check written against one spelling let the other
+ * through as a real account. `'guest-system'` was worse: it became the
+ * rate-limit key itself, so every anonymous visitor shared one bucket and one
+ * person's burst spent everyone else's allowance.
+ */
+const ANONYMOUS_PRINCIPALS = new Set(['guest', 'guest-system']);
+
+export function isAnonymousPrincipal(userId: string | null | undefined): boolean {
+  return !userId || ANONYMOUS_PRINCIPALS.has(userId);
+}
+
+/**
+ * The key an anonymous caller is counted under: the hashed identity the caller
+ * computed for it (an address with a salt), never a shared placeholder.
+ */
+function anonymousKeyFor(anonymousKey?: string | null): string {
+  return `anon:${anonymousKey && anonymousKey.length > 0 ? anonymousKey : 'unknown'}`;
+}
+
 function buildKey(req: NextRequest, options: RateLimitOptions): string {
   const ip =
     req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
     req.headers.get('x-real-ip') ||
     'unknown';
-  const principal = options.userId || ip;
+  // A guest id is not a principal: key those requests by address instead.
+  const principal = options.userId && !isAnonymousPrincipal(options.userId) ? options.userId : ip;
   const scope = options.scope ? `:${options.scope}` : '';
   return `${req.nextUrl.pathname}${scope}:${principal}`;
 }
@@ -179,13 +203,18 @@ export function isAuthPath(pathname: string): boolean {
 /**
  * فحص حد per-user لإيجنت محدد. يُستخدم داخل /api/chat قبل تشغيل الـ Orchestrator
  * لتقييد الاستهلاك المُكلف لكل وكيل بدلاً من حد موحّد لكل المسار.
+ *
+ * `anonymousKey` هو ما يُحسب به الزائر المجهول: بصمة مشتقة من عنوانه. بدونه
+ * كان كل زائر يُحسب تحت مفتاح واحد (`guest-system`) فيستهلك أحدهم حصة الجميع.
  */
 export function rateLimitAgent(
   userId: string | undefined,
   agent: string,
   options: { limit: number; windowMs: number },
+  anonymousKey?: string | null,
 ): { allowed: boolean; remaining: number; limit: number } {
-  const key = `agent:${agent}:${userId || 'guest-system'}`;
+  const principal = isAnonymousPrincipal(userId) ? anonymousKeyFor(anonymousKey) : (userId as string);
+  const key = `agent:${agent}:${principal}`;
   const r = memoryHit(key, options.limit, options.windowMs);
   return { allowed: r.success, remaining: r.remaining, limit: options.limit };
 }
@@ -194,9 +223,11 @@ export async function rateLimitAgentAsync(
   userId: string | undefined,
   agent: string,
   options: { limit: number; windowMs: number },
+  anonymousKey?: string | null,
 ): Promise<{ allowed: boolean; remaining: number; limit: number; backend: 'redis' | 'memory' }> {
   const backend = getRestBackend();
-  const key = `agent:${agent}:${userId || 'guest-system'}`;
+  const principal = isAnonymousPrincipal(userId) ? anonymousKeyFor(anonymousKey) : (userId as string);
+  const key = `agent:${agent}:${principal}`;
   if (backend) {
     try {
       const r = await restHit(backend, key, options.limit, options.windowMs);
