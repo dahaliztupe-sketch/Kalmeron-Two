@@ -9,17 +9,9 @@ import { CreditManager } from '@/src/lib/billing/credit-manager';
 import { creditRefusalBody } from '@/src/lib/billing/refusal';
 import { createSettlement, type Settlement } from '@/src/lib/billing/settlement';
 import { consumeGuestQuota, guestIdentity, GUEST_CAP_MESSAGES } from '@/src/lib/plan/guest-cap';
+import { councilCredits, MAX_COUNCIL_AGENTS } from '@/src/lib/billing/council-cost';
 
 export const runtime = 'nodejs';
-
-/**
- * How many models one council request may run.
- *
- * The body asked for up to eight and all eight fired in parallel, each one a
- * full model call, with no credit charged, no guest cap and no cost line. Five
- * is what the chat page sends and what one charge covers.
- */
-const MAX_COUNCIL_AGENTS = 5;
 
 /** The Firestore guest counter this surface draws on. */
 const GUEST_KIND = 'councils' as const;
@@ -181,7 +173,8 @@ export async function POST(req: NextRequest) {
   let settlement: Settlement = NOTHING_CHARGED;
   if (!isGuest) {
     const creditManager = new CreditManager(userId);
-    const cost = resolvedAgents.length;
+    // One credit per agent, the same price `/api/council` charges.
+    const cost = councilCredits(resolvedAgents.length);
     let charge: Awaited<ReturnType<CreditManager['consumeCredits']>>;
     try {
       charge = await creditManager.consumeCredits(cost, 'Council', geminiModel('flash'), 0);

@@ -1,7 +1,9 @@
 import { NextRequest } from 'next/server';
-import { adminAuth, adminDb } from '@/src/lib/firebase-admin';
+import { adminAuth } from '@/src/lib/firebase-admin';
 import { getPlan, type PlanId } from '@/src/lib/billing/plans';
 import { pickPlanId } from '@/src/lib/billing/plan-source';
+import { readPlanDocuments } from '@/src/lib/billing/authoritative-plan';
+import { isBillingServiceUnavailable } from '@/src/lib/billing/credit-manager';
 import { balanceView } from '@/src/lib/billing/balance-view';
 import { toErrorMessage } from '@/src/lib/errors/to-message';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
@@ -39,10 +41,10 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const [walletDoc, userDoc] = await Promise.all([
-      adminDb.collection('user_credits').doc(userId).get(),
-      adminDb.collection('users').doc(userId).get(),
-    ]);
+    // One read pair, one failure type. `readPlanDocuments` throws
+    // `BillingServiceUnavailableError` when Firestore cannot answer, so this
+    // route cannot print the free ceiling for a paid account during a blip.
+    const { walletDoc, userDoc } = await readPlanDocuments(userId);
     // `users/{uid}.plan` is client-writable, so it is only trusted when the
     // server-written `planUpdatedAt` marker is present. See plan-source.ts and authoritative-plan.ts.
     const walletData = walletDoc.data() as { plan?: unknown } | undefined;
@@ -146,6 +148,24 @@ export async function GET(req: NextRequest) {
     );
   } catch (e: unknown) {
     const { logger } = await import('@/src/lib/logger');
+    // The balance was not read, so there is no number to print. 503 with a name
+    // beats a 500 with none, and beats printing the free ceiling for an account
+    // that may be paid.
+    if (isBillingServiceUnavailable(e)) {
+      logger.error({ event: 'credits_plan_unreadable', userId, error: toErrorMessage(e, 'unknown') });
+      return new Response(
+        JSON.stringify({
+          error: 'billing_unavailable',
+          code: 'billing_unavailable',
+          message: 'تعذّر قراءة رصيدك الآن. أعد المحاولة بعد قليل.',
+          retryable: true,
+        }),
+        {
+          status: 503,
+          headers: { 'Content-Type': 'application/json', 'Retry-After': '30' },
+        },
+      );
+    }
     logger.error({ event: 'credits_fetch_failed', error: toErrorMessage(e, 'unknown') });
     return new Response(JSON.stringify({ error: 'internal_error' }), {
       status: 500,
