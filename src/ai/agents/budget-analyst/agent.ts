@@ -3,11 +3,14 @@
  * Department: المالية | Reports to: CFO
  * دوره: تحليل الميزانيات، مقارنة الفعلي بالمخطط، واكتشاف الانحرافات.
  */
-import { generateText } from 'ai';
+
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { BUDGET_ANALYST_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('budget-analyst');
 const SYSTEM_PROMPT = BUDGET_ANALYST_PROMPT;
 
 
@@ -28,7 +31,7 @@ export async function budgetAnalystAction(input: {
       'general': 'قدّم تحليلاً ماليًا شاملاً للبيانات المقدمة',
     };
 
-    const { text } = await generateText({
+    const { text } = await gov.generateText({
       model: MODELS.FLASH,
       system: systemPrompt,
       prompt: `المهمة: ${taskDescriptions[input.task] || taskDescriptions.general}

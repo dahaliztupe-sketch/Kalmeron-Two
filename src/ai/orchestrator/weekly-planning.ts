@@ -3,12 +3,15 @@
  * ثم يبحث "المنسق العام" عن فرص تعاون ويسجل الخطة في Firestore.
  */
 import { geminiModel } from '@/src/lib/model-ids';
-import { generateText } from 'ai';
+
 import { google } from '@ai-sdk/google';
 import { adminDb } from '@/src/lib/firebase-admin';
 import { listCurrentWeekOKRs } from '@/src/lib/okr/okr-store';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { publishEvent } from './event-mesh';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('orchestrator');
 
 const MODEL = google(geminiModel('flash'));
 
@@ -38,7 +41,7 @@ export async function runWeeklyPlanning(userId: string) {
     const plans: PlanEntry[] = [];
     for (const okr of okrs) {
       const krList = (okr.keyResults as KeyResult[]).map((k) => `- ${k.description} (target: ${k.target} ${k.unit})`).join('\n');
-      const { text } = await generateText({
+      const { text } = await gov.generateText({
         model: MODEL,
         prompt: `أنت قائد قسم ${okr.department}. هدف الأسبوع: "${okr.objective}".\nالنتائج الرئيسية:\n${krList}\n
 ضع خطة عمل أسبوعية مختصرة (5 خطوات بحد أقصى)، يشمل كل خطوة: نشاط، اليوم المتوقع، أداة/قسم آخر يلزم.
@@ -51,7 +54,7 @@ export async function runWeeklyPlanning(userId: string) {
 
     // Coordinator pass: look for collaboration opportunities across plans
     const summary = plans.map((p) => `قسم ${p.department}: ${JSON.stringify(p.plan.steps)}`).join('\n');
-    const { text: coordText } = await generateText({
+    const { text: coordText } = await gov.generateText({
       model: MODEL,
       prompt: `أنت المنسق العام. خطط الأسبوع للأقسام:\n${summary}\n
 حدد فرص التعاون بين الأقسام (مثال: التسويق يحتاج قائمة من المبيعات).

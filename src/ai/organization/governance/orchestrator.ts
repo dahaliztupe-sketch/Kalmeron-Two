@@ -1,11 +1,14 @@
 // ts-nocheck: reason=complex agent/crew patterns; scheduled for typed refactor
 // @ts-nocheck
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('governance');
   /**
    * Global Orchestrator — طبقة الحوكمة (Governance Layer)
    * نمط: Supervisor (Mastra) + Hub-and-Spoke
    * يستقبل المهمة من وكيل الاستقبال، يحلل النية، ويفوّض إلى قسم/أقسام (تنفيذ متوازٍ أو متسلسل).
    */
-  import { generateText } from 'ai';
+  
   import { MODELS } from '@/src/lib/gemini';
   import { dispatchAlert } from '../compliance/monitor';
   import { sendMessage } from '../protocols/communication';
@@ -66,7 +69,7 @@
   {"mode":"parallel|sequential|single","departments":["..."],"reasoning":"سبب موجز"}`;
 
   export async function planOrchestration(req: OrchestrationRequest): Promise<OrchestrationPlan> {
-    const { text } = await generateText({
+    const { text } = await gov.generateText({
       model: MODELS.LITE,
       system: ROUTING_PROMPT,
       prompt: `السياق: ${JSON.stringify(req.uiContext || {})}

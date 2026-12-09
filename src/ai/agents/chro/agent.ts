@@ -1,10 +1,13 @@
-import { generateText } from 'ai';
+
 import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { CHRO_SYSTEM_PROMPT } from './prompt';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { z } from 'zod';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('chro');
 
 export const CHROInputSchema = z.object({
   message: z.string().min(1).max(5000),
@@ -26,7 +29,7 @@ export async function chroAgentAction(input: CHROInput): Promise<string> {
         ? `${CHRO_SYSTEM_PROMPT}\n\n${learnedAddon}`
         : CHRO_SYSTEM_PROMPT;
 
-      const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
+      const { text } = await withModelCeiling((abortSignal) => gov.generateText({ abortSignal,
         model: MODELS.FLASH,
         system: systemPrompt,
         prompt: `حجم الشركة: ${input.companySize || 'غير محدد'} موظف

@@ -17,11 +17,14 @@
  * الأنواع كاملة ومحققة من tsc.
  */
 import { z } from 'zod';
-import { generateObject } from 'ai';
+
 import { AgentRegistry, type AgentDefinition } from '../agents/registry';
 import { logTrace } from '../meta/tracer';
 import { routeModel } from '@/src/lib/model-router';
 import { redactPii } from '@/src/lib/security/pii-redactor';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('supervisor');
 
 /** الحد الأقصى لعدد القفزات بين الوكلاء في جلسة تنسيق واحدة. */
 const MAX_AGENT_HOPS = 3;
@@ -114,7 +117,7 @@ ${intentDescriptions}
 
   try {
     const routed = routeModel('intent classification, short structured output', 'trivial');
-    const { object } = await generateObject({
+    const { object } = await gov.generateObject({
       model: routed.model,
       schema: RoutingDecisionSchema,
       system: systemPrompt,

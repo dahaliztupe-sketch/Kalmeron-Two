@@ -7,11 +7,14 @@
  * that table. A wrong total is the failure this split prevents, because a
  * founder who buys on a wrong total loses money, not just face.
  */
-import { generateText } from 'ai';
+
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { PROCUREMENT_ADVISOR_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('procurement-advisor');
 
 export interface Quote {
   vendor: string;
@@ -132,7 +135,7 @@ ${comparison.warnings.length ? `- تحذيرات: ${comparison.warnings.join(' |
 
 اكتب الآن: جدول المقارنة، أكبر ثلاث فجوات في العروض، ورقة تفاوض (ما أطلبه / الحجة / البديل)، وما يجب تأكيده كتابةً قبل الدفع.`;
 
-      const { text } = await generateText({ model: MODELS.PRO, system, prompt });
+      const { text } = await gov.generateText({ model: MODELS.PRO, system, prompt });
       return text;
     },
     { model: 'gemini-pro', input: { item: input.item, quotes: input.quotes.length }, toolsUsed: ['procurement.compare'] },

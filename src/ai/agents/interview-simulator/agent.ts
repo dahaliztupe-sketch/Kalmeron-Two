@@ -1,8 +1,11 @@
-import { generateText } from 'ai';
+
 import { MODELS } from '@/src/lib/gemini';
 import { Persona } from '../persona-generator/types';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { INTERVIEW_SIMULATOR_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('interview-simulator');
 
 export async function simulateInterview(persona: Persona, ideaDescription: string, questions: string[]): Promise<string[]> {
   return instrumentAgent(
@@ -22,7 +25,7 @@ export async function simulateInterview(persona: Persona, ideaDescription: strin
 
 فكرة المنتج التي تُقيّمها: "${ideaDescription}"`;
 
-        const { text } = await generateText({
+        const { text } = await gov.generateText({
           model: MODELS.FLASH,
           system: `${INTERVIEW_SIMULATOR_PROMPT}
 

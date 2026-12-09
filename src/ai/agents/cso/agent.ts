@@ -1,9 +1,12 @@
-import { generateText } from 'ai';
+
 import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { CSO_SYSTEM_PROMPT } from './prompt';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('cso');
 
 export interface CSOInput {
   message: string;
@@ -22,7 +25,7 @@ export async function csoAgentAction(input: CSOInput): Promise<string> {
         ? `${CSO_SYSTEM_PROMPT}\n\n${learnedAddon}`
         : CSO_SYSTEM_PROMPT;
 
-      const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
+      const { text } = await withModelCeiling((abortSignal) => gov.generateText({ abortSignal,
         model: MODELS.FLASH,
         system: systemPrompt,
         prompt: `القطاع: ${input.industry || 'غير محدد'}

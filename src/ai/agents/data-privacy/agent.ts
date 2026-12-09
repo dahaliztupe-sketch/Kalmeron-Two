@@ -2,11 +2,14 @@
  * Data Privacy Auditor — مدقّق حماية البيانات
  * Department: القانونية | Reports to: CLO
  */
-import { generateText } from 'ai';
+
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { DATA_PRIVACY_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('data-privacy');
 const SYSTEM_PROMPT = DATA_PRIVACY_PROMPT;
 
 
@@ -21,7 +24,7 @@ export async function dataPrivacyAction(input: {
     const learnedAddon = getCurrentLearnedSkillsAddon();
     const systemPrompt = learnedAddon ? `${SYSTEM_PROMPT}\n\n${learnedAddon}` : SYSTEM_PROMPT;
 
-    const { text } = await generateText({
+    const { text } = await gov.generateText({
       model: MODELS.FLASH,
       system: systemPrompt,
       prompt: `المهمة: ${input.task}

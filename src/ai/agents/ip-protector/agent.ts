@@ -2,11 +2,14 @@
  * IP Protection Expert — خبير حماية الملكية الفكرية
  * Department: القانونية | Reports to: CLO
  */
-import { generateText } from 'ai';
+
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { IP_PROTECTOR_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('ip-protector');
 const SYSTEM_PROMPT = IP_PROTECTOR_PROMPT;
 
 
@@ -21,7 +24,7 @@ export async function ipProtectorAction(input: {
     const learnedAddon = getCurrentLearnedSkillsAddon();
     const systemPrompt = learnedAddon ? `${SYSTEM_PROMPT}\n\n${learnedAddon}` : SYSTEM_PROMPT;
 
-    const { text } = await generateText({
+    const { text } = await gov.generateText({
       model: MODELS.PRO,
       system: systemPrompt,
       prompt: `المهمة: ${input.task}

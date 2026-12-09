@@ -1,9 +1,12 @@
-import { generateText } from 'ai';
+
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { BRAND_BUILDER_PROMPT } from './prompt';
 import { z } from 'zod';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('brand-builder');
 
 export const BrandBookSchema = z.object({
   brandName: z.string(),
@@ -55,7 +58,7 @@ export async function brandBuilderAction(businessName: string, description: stri
   "targetAudience": "الجمهور المستهدف"
 }`;
 
-      const { text } = await generateText({ model: MODELS.PRO, system, prompt });
+      const { text } = await gov.generateText({ model: MODELS.PRO, system, prompt });
 
       let structured: BrandBook | undefined;
       try {

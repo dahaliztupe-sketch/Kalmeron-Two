@@ -40,13 +40,14 @@ export default defineConfig([
     rules: {},
   },
   {
-    // A feature route or a RAG helper must not reach a model provider directly.
+    // A feature route, a RAG helper or an agent must not reach a model provider
+    // directly.
     // The gateway is what writes `turn_costs`, applies the injection/PII
     // preflight, and owns the timeout and retry policy; a direct `generateText`
     // import is how 102 call sites bypassed all of it. Low-level adapters inside
     // src/lib/llm are the one place allowed to import the SDK, and they are not
     // matched by these globs.
-    files: ["app/api/**/*.ts", "src/lib/rag/**/*.ts"],
+    files: ["app/api/**/*.ts", "src/lib/rag/**/*.ts", "src/ai/**/*.ts", "src/agents/**/*.ts"],
     rules: {
       "no-restricted-imports": [
         "error",

@@ -2,12 +2,15 @@
  * Content Creator — منشئ المحتوى الرقمي
  * Department: التسويق | Reports to: CMO
  */
-import { generateText } from 'ai';
+
 import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { CONTENT_CREATOR_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('content-creator');
 const SYSTEM_PROMPT = CONTENT_CREATOR_PROMPT;
 
 
@@ -24,7 +27,7 @@ export async function contentCreatorAction(input: {
     const learnedAddon = getCurrentLearnedSkillsAddon();
     const systemPrompt = learnedAddon ? `${SYSTEM_PROMPT}\n\n${learnedAddon}` : SYSTEM_PROMPT;
 
-    const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
+    const { text } = await withModelCeiling((abortSignal) => gov.generateText({ abortSignal,
       model: MODELS.FLASH,
       system: systemPrompt,
       prompt: `اكتب ${input.contentType} عن: ${input.topic}

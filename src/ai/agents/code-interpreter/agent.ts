@@ -1,9 +1,12 @@
 import { geminiModel } from '@/src/lib/model-ids';
 import { google } from '@ai-sdk/google';
-import { generateText } from 'ai';
+
 import { z } from 'zod';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { CODE_INTERPRETER_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('code-interpreter');
 
 export const codeInterpreterAgent = {
   name: 'Code Interpreter Agent',
@@ -29,7 +32,7 @@ export const codeInterpreterAgent = {
 
   async run(prompt: string) {
     return instrumentAgent('code_interpreter', async () => {
-      const result = await generateText({
+      const result = await gov.generateText({
         model: google(geminiModel('flash')),
         system: CODE_INTERPRETER_PROMPT,
         prompt,

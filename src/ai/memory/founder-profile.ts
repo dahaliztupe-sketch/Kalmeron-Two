@@ -23,11 +23,14 @@
  *   tailored advice instead of generic boilerplate.
  */
 
-import { generateObject } from 'ai';
+
 import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { z } from 'zod';
 import { MODELS } from '@/src/lib/gemini';
 import { logger } from '@/src/lib/logger';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('memory');
 
 export const FounderProfileSchema = z.object({
   userId: z.string(),
@@ -379,7 +382,7 @@ export async function extractProfilePatchLLM(message: string): Promise<Partial<F
     return null;
   }
   try {
-    const { object } = await withModelCeiling((abortSignal) => generateObject({ abortSignal,
+    const { object } = await withModelCeiling((abortSignal) => gov.generateObject({ abortSignal,
       model: MODELS.LITE,
       schema: ExtractSchema,
       system:

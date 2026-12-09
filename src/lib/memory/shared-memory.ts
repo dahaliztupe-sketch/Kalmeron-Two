@@ -12,7 +12,6 @@
  *  - المصدر نفسه: نص كلام المستخدم ووقته ومعرّف رسالته.
  * وما لا يستطيع نسبته إلى كلام المستخدم لا يُحفظ.
  */
-import { generateText } from 'ai';
 import { MODELS } from '@/src/lib/gemini';
 import { logger } from '@/src/lib/logger';
 import {
@@ -23,6 +22,9 @@ import {
   type FounderProfile,
   type MemorySource,
 } from '@/src/ai/memory/founder-profile';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('shared-memory');
 
 export interface CompanyTwin {
   userId: string;
@@ -64,7 +66,7 @@ export async function observe(
   if (said.length < 20) return [];
   if (!isExplicitSelfStatement(said)) return [];
   try {
-    const { text } = await generateText({
+    const { text } = await gov.generateText({
       model: MODELS.LITE,
       system:
         'استخرج 1-3 حقائق جوهرية فقط مما قاله المستخدم عن نفسه أو شركته. لا تكرر، ولا تضف رأياً، ولا تستنتج ما لم يقله.',

@@ -1,9 +1,12 @@
-import { generateObject, streamText, type ModelMessage } from 'ai';
+import { type ModelMessage } from 'ai';
 import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { PLAN_BUILDER_SYSTEM_PROMPT } from './prompt';
 import { z } from 'zod';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('plan-builder');
 
 // 1. هيكل مخرجات خطة العمل
 export const BusinessPlanSchema = z.object({
@@ -50,7 +53,7 @@ ${benchmarks}
 `;
 
     const messages: ModelMessage[] = [...conversationHistory, { role: 'user', content: prompt }];
-    return streamText({
+    return gov.streamText({
       model: MODELS.FLASH,
       system: PLAN_BUILDER_SYSTEM_PROMPT,
       messages,
@@ -59,7 +62,7 @@ ${benchmarks}
 }
 
 export async function generateStructuredPlan(projectInfo: string): Promise<BusinessPlan> {
-  const { object } = await withModelCeiling((abortSignal) => generateObject({ abortSignal,
+  const { object } = await withModelCeiling((abortSignal) => gov.generateObject({ abortSignal,
     model: MODELS.FLASH,
     system: PLAN_BUILDER_SYSTEM_PROMPT,
     prompt: `قم بإنشاء خطة عمل منظمة لهذا المشروع: ${projectInfo}`,

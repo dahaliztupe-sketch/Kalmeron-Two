@@ -2,11 +2,14 @@
  * Sales Pipeline Analyst — محلّل خط المبيعات
  * Department: المبيعات | Reports to: CMO/VP Sales
  */
-import { generateText } from 'ai';
+
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { SALES_PIPELINE_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('sales-pipeline');
 const SYSTEM_PROMPT = SALES_PIPELINE_PROMPT;
 
 
@@ -29,7 +32,7 @@ export async function salesPipelineAction(input: {
     const totalValue = input.pipelineData.reduce((sum, d) => sum + d.value, 0);
     const weightedValue = input.pipelineData.reduce((sum, d) => sum + d.value * (d.probability || 50) / 100, 0);
 
-    const { text } = await generateText({
+    const { text } = await gov.generateText({
       model: MODELS.FLASH,
       system: systemPrompt,
       prompt: `حلّل Pipeline المبيعات التالي:

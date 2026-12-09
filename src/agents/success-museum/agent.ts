@@ -1,10 +1,13 @@
-import { generateObject, generateText } from 'ai';
+
 import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { SUCCESS_MUSEUM_SYSTEM_PROMPT } from './prompt';
 import { z } from 'zod';
 import { unstable_cache } from 'next/cache';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('success-museum');
 
 // 1. هيكل مخرجات تحليل الشركة
 export const CompanyAnalysisSchema = z.object({
@@ -42,7 +45,7 @@ export const analyzeCompany = unstable_cache(
   ركز على الدروس التي يمكن لرائد أعمال مصري أن يستفيد منها.
   `;
 
-      const { object } = await withModelCeiling((abortSignal) => generateObject({ abortSignal,
+      const { object } = await withModelCeiling((abortSignal) => gov.generateObject({ abortSignal,
         model: MODELS.FLASH,
         system: SUCCESS_MUSEUM_SYSTEM_PROMPT,
         prompt: prompt,
@@ -63,7 +66,7 @@ export const suggestCompanies = unstable_cache(
   اقترح 5 شركات (مصرية أو عالمية) يمكن أن تكون تحليلاتها مفيدة جداً لهذا المستخدم. قدم الأسماء فقط.
   `;
 
-    const result = await withModelCeiling((abortSignal) => generateText({ abortSignal,
+    const result = await withModelCeiling((abortSignal) => gov.generateText({ abortSignal,
       model: MODELS.FLASH,
       system: SUCCESS_MUSEUM_SYSTEM_PROMPT,
       prompt: prompt,

@@ -91,7 +91,7 @@ ${d.extra ? `- بنود إضافية: ${d.extra}` : ''}
 };
 
 export const POST = withMeteredAIGuard(
-  { agent: 'ArabicTemplates', rateLimit: { limit: 15, guestLimit: 3 } },
+  { agent: 'ArabicTemplates', redactPii: false, rateLimit: { limit: 15, guestLimit: 3 } },
   async (request, ctx) => {
 
   try {

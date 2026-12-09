@@ -2,11 +2,14 @@
  * Contract Drafter — محرّر العقود القانونية
  * Department: القانونية | Reports to: CLO
  */
-import { generateText } from 'ai';
+
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { CONTRACT_DRAFTER_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('contract-drafter');
 const SYSTEM_PROMPT = CONTRACT_DRAFTER_PROMPT;
 
 
@@ -21,7 +24,7 @@ export async function contractDrafterAction(input: {
     const learnedAddon = getCurrentLearnedSkillsAddon();
     const systemPrompt = learnedAddon ? `${SYSTEM_PROMPT}\n\n${learnedAddon}` : SYSTEM_PROMPT;
 
-    const { text } = await generateText({
+    const { text } = await gov.generateText({
       model: MODELS.PRO,
       system: systemPrompt,
       prompt: `صُغ مسودة ${input.contractType} ${input.language === 'bilingual' ? 'ثنائية اللغة' : input.language === 'en' ? 'بالإنجليزية' : 'بالعربية'}:

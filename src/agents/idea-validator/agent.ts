@@ -1,9 +1,12 @@
-import { generateText } from "ai";
+
 import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from "@/src/lib/gemini";
 import { searchKnowledge } from "@/src/lib/rag";
 import { instrumentAgent } from "@/src/lib/observability/agent-instrumentation";
 import { IDEA_VALIDATOR_SYSTEM_PROMPT } from "./prompt";
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('idea-validator');
 
 /**
  * High-Reasoning Idea Validator using Gemini Pro & RAG.
@@ -17,7 +20,7 @@ export async function validateIdea(ideaDesc: string): Promise<string> {
       ? `${IDEA_VALIDATOR_SYSTEM_PROMPT}\n\n═══════════════════════════════════════════\nبيانات إضافية من قاعدة المعرفة\n═══════════════════════════════════════════\n${relevantInsights}`
       : IDEA_VALIDATOR_SYSTEM_PROMPT;
 
-    const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
+    const { text } = await withModelCeiling((abortSignal) => gov.generateText({ abortSignal,
       model: MODELS.FLASH,
       system: systemWithContext,
       prompt: `تقييم الفكرة التالية بالكامل وفق الإطار المحدد:\n\n${ideaDesc}`,

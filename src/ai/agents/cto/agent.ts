@@ -1,4 +1,4 @@
-import { generateText, stepCountIs } from 'ai';
+import { stepCountIs } from 'ai';
 import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { safeMcpTools } from '@/src/lib/mcp/ai-sdk';
 import { mcpToolNote } from '@/src/lib/mcp/tool-note';
@@ -7,6 +7,9 @@ import { CTO_SYSTEM_PROMPT } from './prompt';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { z } from 'zod';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('cto');
 
 export const CTOInputSchema = z.object({
   message: z.string().min(1).max(5000),
@@ -34,7 +37,7 @@ export async function ctoAgentAction(input: CTOInput): Promise<string> {
       const { tools } = await safeMcpTools('cto_agent');
       const toolNote = mcpToolNote(tools);
 
-      const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
+      const { text } = await withModelCeiling((abortSignal) => gov.generateText({ abortSignal,
         model: MODELS.FLASH,
         system: `${systemPrompt}${toolNote}`,
         prompt: `Stack الحالي: ${input.currentTechStack || 'غير محدد'}

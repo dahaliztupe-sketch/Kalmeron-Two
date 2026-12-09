@@ -2,12 +2,15 @@
  * Product Manager — مدير المنتج
  * Department: التقنية والمنتج | Reports to: CTO
  */
-import { generateText } from 'ai';
+
 import { withModelCeiling } from '@/src/lib/llm/guarded';
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { PRODUCT_MANAGER_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('product-manager');
 const SYSTEM_PROMPT = PRODUCT_MANAGER_PROMPT;
 
 
@@ -31,7 +34,7 @@ export async function productManagerAction(input: {
       'define-metrics': 'حدّد North Star Metric وKPIs وTracking Events',
     };
 
-    const { text } = await withModelCeiling((abortSignal) => generateText({ abortSignal,
+    const { text } = await withModelCeiling((abortSignal) => gov.generateText({ abortSignal,
       model: MODELS.FLASH,
       system: systemPrompt,
       prompt: `${taskMap[input.task]}

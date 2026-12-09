@@ -1,8 +1,11 @@
-import { generateText } from 'ai';
+
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { COFOUNDER_COACH_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('cofounder-coach');
 
 export interface CofounderHealthInput {
   founders: Array<{
@@ -71,7 +74,7 @@ ${foundersText}
 ## 📅 متى تطلبون وساطة خارجية؟
 (العلامات الحمراء التي تتطلب مستشاراً محايداً)`;
 
-      const { text } = await generateText({ model: MODELS.PRO, system, prompt });
+      const { text } = await gov.generateText({ model: MODELS.PRO, system, prompt });
       return text;
     },
     { model: 'gemini-pro', input: { stage: input.companyStage, founderCount: input.founders.length }, toolsUsed: ['cofounder.health', 'cofounder.dynamics'] }

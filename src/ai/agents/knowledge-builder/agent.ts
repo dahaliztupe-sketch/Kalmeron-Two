@@ -2,11 +2,14 @@
  * Knowledge Base Builder — بنّاء قاعدة المعرفة
  * Department: دعم العملاء | Reports to: COO
  */
-import { generateText } from 'ai';
+
 import { MODELS } from '@/src/lib/gemini';
 import { instrumentAgent } from '@/src/lib/observability/agent-instrumentation';
 import { getCurrentLearnedSkillsAddon } from '@/src/lib/learning/context';
 import { KNOWLEDGE_BUILDER_PROMPT } from './prompt';
+import { governedFor } from '@/src/lib/llm/governed';
+
+const gov = governedFor('knowledge-builder');
 const SYSTEM_PROMPT = KNOWLEDGE_BUILDER_PROMPT;
 
 
@@ -21,7 +24,7 @@ export async function knowledgeBuilderAction(input: {
     const learnedAddon = getCurrentLearnedSkillsAddon();
     const systemPrompt = learnedAddon ? `${SYSTEM_PROMPT}\n\n${learnedAddon}` : SYSTEM_PROMPT;
 
-    const { text } = await generateText({
+    const { text } = await gov.generateText({
       model: MODELS.FLASH,
       system: systemPrompt,
       prompt: `المهمة: ${input.task}

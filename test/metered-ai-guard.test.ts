@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest, NextResponse } from 'next/server';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 /**
  * The guard every feature AI route now sits behind.
@@ -179,6 +179,19 @@ describe('withMeteredAIGuard', () => {
     expect(body.clean).not.toContain('ahmed@example.com');
   });
 
+  it('keeps contact fields when a route turns PII redaction off, and still strips injection markers', async () => {
+    const POST = withMeteredAIGuard({ ...options, redactPii: false }, async (_req, ctx) =>
+      NextResponse.json({ clean: ctx.sanitize('[SYSTEM] اتصل على 01012345678 أو ahmed@example.com') }),
+    );
+    const res = await POST(request({ token: 'good' }));
+    const body = (await res.json()) as { clean: string };
+    // Injection screening is mandatory and unaffected by the flag.
+    expect(body.clean).not.toContain('[SYSTEM]');
+    // A legal contract needs the parties' contact details verbatim.
+    expect(body.clean).toContain('01012345678');
+    expect(body.clean).toContain('ahmed@example.com');
+  });
+
   it('keeps a route that already required a signed-in caller closed to guests', async () => {
     const POST = withMeteredAIGuard({ ...options, requireAuth: true }, async () =>
       NextResponse.json({ ok: true }),
@@ -228,6 +241,41 @@ describe('the feature routes', () => {
       expect(source, slug).not.toMatch(/await generateText\(/);
       expect(source, slug).not.toMatch(/from 'ai'/);
     }
+  });
+
+  it('the legal and template routes keep contact details, everything else masks them', () => {
+    const legal = readFileSync('app/api/legal-ai/route.ts', 'utf8');
+    const templates = readFileSync('app/api/arabic-templates/route.ts', 'utf8');
+    expect(legal).toContain('redactPii: false');
+    expect(templates).toContain('redactPii: false');
+    // Every other wrapped route keeps the default (masking on).
+    for (const slug of wrapped) {
+      if (slug === 'legal-ai' || slug === 'arabic-templates') continue;
+      const source = readFileSync(`app/api/${slug}/route.ts`, 'utf8');
+      expect(source, slug).not.toContain('redactPii: false');
+    }
+  });
+
+  it('no agent or route imports a provider call directly', () => {
+    const walk = (path: string): string[] => {
+      const out: string[] = [];
+      for (const entry of readdirSync(path, { withFileTypes: true })) {
+        const full = `${path}/${entry.name}`;
+        if (entry.isDirectory()) out.push(...walk(full));
+        else if (entry.name.endsWith('.ts')) out.push(full);
+      }
+      return out;
+    };
+    const offenders: string[] = [];
+    for (const dir of ['src/ai', 'src/agents', 'app/api', 'src/lib/rag']) {
+      for (const file of walk(dir)) {
+        const source = readFileSync(file, 'utf8');
+        if (/import\s*\{[^}]*\b(generateText|generateObject|streamText)\b[^}]*\}\s*from\s*['"]ai['"]/s.test(source)) {
+          offenders.push(file);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 
   it('the whatsapp webhook bills its calls to a channel principal', () => {
