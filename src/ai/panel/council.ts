@@ -57,6 +57,16 @@ export interface CouncilInput {
 const FAST_MODE_ROSTER =
   '- مهندس السياق\n- المحلل الناقد\n- مدقق الجودة\n- المراجع الأخلاقي';
 
+/**
+ * الشكل الذي نحتاجه فعلاً من نداء المزوّد. تثبيت النوع هنا يمنع tsc من تكوين
+ * نوع AI SDK المتكرّر (Recursive generic) في متغيّر، وهو ما يُفجّر المكدّس
+ * أثناء `next build` ("Maximum call stack size exceeded").
+ */
+type ShallowCall = {
+  result: { object: unknown };
+  meta?: Parameters<typeof addCallUsage>[1];
+};
+
 const COUNCIL_SYSTEM_INTRO = (
   agentRole: string,
   roster: string,
@@ -168,7 +178,7 @@ const t0 = Date.now();
   let result: { object: unknown };
   let refusal: ProviderRefusal | null = null;
   try {
-    const first = await safeGenerateObject({ model: MODELS.PRO, ...callArgs }, ctx);
+    const first: ShallowCall = await safeGenerateObject({ model: MODELS.PRO, ...callArgs }, ctx);
     addCallUsage(usage, first.meta);
     result = first.result;
   } catch (e) {
@@ -176,7 +186,7 @@ const t0 = Date.now();
     // نفس الميزانية بدلاً من إفشال الدور، ونعلن في المخرج أنه أخف.
     refusal = providerRefusal(e);
     if (!refusal) throw e;
-    const degraded = await safeGenerateObject(
+    const degraded: ShallowCall = await safeGenerateObject(
       { model: MODELS.FLASH, ...callArgs },
       { ...ctx, agent: `${input.agentName}:council:${mode}:degraded` },
     );

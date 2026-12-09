@@ -6,7 +6,7 @@
     "dev": "./node_modules/.bin/next dev --webpack -p 5000 -H 0.0.0.0",
     "dev:turbo": "next dev --turbopack -p 5000 -H 0.0.0.0",
     "typecheck": "node --stack-size=32768 --max-old-space-size=8192 ./node_modules/typescript/bin/tsc --noEmit",
-    "build": "next build",
+    "build": "node --stack-size=32768 ./node_modules/next/dist/bin/next build",
     "analyze": "ANALYZE=true next build",
     "start": "next start -p 5000 -H 0.0.0.0",
     "lint": "eslint . --max-warnings=0",
