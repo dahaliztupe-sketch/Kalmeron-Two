@@ -613,6 +613,17 @@ The fix I would make: every item ends with a line `Checked at: <commit> (<date>)
 fails when an item names a file that no longer exists or a symbol that is no longer in the tree. That turns
 "the doc is probably still true" into a check.
 
+Half of it shipped on 2026-12-09 (#637): `test/needs-human-paths.test.ts` fails when an item names a repo
+path that does not exist. One path is deliberately absent and declared with its reason
+(`src/lib/billing/wallet-rules.ts`, proposed in item 29 and never built), and a declaration that stops being
+needed fails too, so the list cannot outlive what it was written for. Proved by appending a path that does
+not exist and watching the test name it.
+
+The larger half is still open: nothing dates a check. A `Checked at: <commit> (<date>)` line on every item
+is the right shape, but it has to be earned one item at a time - writing thirty-six dates in one pass would
+put dates on items nobody checked, which is the failure this item exists to prevent. Each cycle that
+verifies an item can add its own line.
+
 ## 32. The daily bucket is gone (decided by main on his behalf, 2026-12-07) and a question is left open
 
 What production showed: one completed chat turn on a 100-a-month plan, and `/settings/usage` still read
