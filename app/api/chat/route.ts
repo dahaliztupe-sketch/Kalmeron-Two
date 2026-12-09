@@ -1,14 +1,14 @@
 import { geminiModel } from '@/src/lib/model-ids';
 import { NextRequest, after } from 'next/server';
 import xss from 'xss';
-import { intelligentOrchestrator } from '@/src/ai/orchestrator/supervisor';
+import { intelligentOrchestrator, noteThreadUse, releaseThread } from '@/src/ai/orchestrator/supervisor';
 import { HumanMessage } from '@langchain/core/messages';
 import { isFirstDelivery, sanitizeStages } from '@/src/lib/chat/turn-stages';
 import { CreditManager, getUserPlanId } from '@/src/lib/billing/credit-manager';
 import { creditRefusalBody } from '@/src/lib/billing/refusal';
 import { trackAgentUsage } from '@/src/lib/billing/usage-tracker';
 import { adminAuth } from '@/src/lib/firebase-admin';
-import { rateLimitAgent, rateLimitResponse } from '@/src/lib/security/rate-limit';
+import { rateLimitAgent, rateLimitResponse, isAnonymousPrincipal } from '@/src/lib/security/rate-limit';
 import { rateLimitPrincipal } from '@/src/lib/security/rate-limit-principal';
 import { consumeGuestQuota, guestIdentity, GUEST_CAP_MESSAGES } from '@/src/lib/plan/guest-cap';
 import { createRequestLogger } from '@/src/lib/logger';
@@ -23,6 +23,7 @@ import { runWithLearningContext } from '@/src/lib/learning/context';
 import { createSettlement, type Settlement } from '@/src/lib/billing/settlement';
 import { refundLogFields } from '@/src/lib/chat/refund-log';
 import { isTerminalEvent } from '@/src/lib/chat/stream-outcome';
+import { resolveThreadId } from '@/src/lib/chat/thread-scope';
 import {
   openTurn,
   noteTurnCharge,
@@ -186,18 +187,27 @@ async function handleChat(req: NextRequest) {
 
   mark('auth');
 
+  // Auth is settled, so "anonymous" is a fact now rather than a default. Both
+  // spellings of a guest id mean the same thing (`'guest'`, `'guest-system'`),
+  // and neither is a principal to count a request under.
+  const isAnonymous = isAnonymousPrincipal(userId);
+  // The identity an anonymous turn is counted by: the salted hash of the
+  // caller's address. Computed once and used by both limiters below and by the
+  // Firestore guest cap, so the three cannot disagree about who is asking.
+  const guestKey = isAnonymous ? guestIdentity(req) : null;
+
   // Rate-limit AFTER auth. Signed-in traffic is keyed by user id so one office
-  // or carrier NAT cannot spend another person's budget; guests fall back to an
-  // IP limit as a coarse backstop. (The per-user agent limiter below is a
-  // second, finer tier.)
+  // or carrier NAT cannot spend another person's budget; guests are keyed by
+  // their own address, not by a shared placeholder. (The per-agent limiter
+  // below is a second, finer tier.)
   const rl = await rateLimitPrincipal(req, {
     limit: 20,
     windowMs: 60_000,
-    userId: userId && userId !== 'guest' ? userId : undefined,
+    userId: isAnonymous ? undefined : userId,
   });
   if (!rl.success) return rateLimitResponse();
 
-  const userScopedRl = rateLimitAgent(userId, 'chat', { limit: 30, windowMs: 60_000 });
+  const userScopedRl = rateLimitAgent(userId, 'chat', { limit: 30, windowMs: 60_000 }, guestKey);
   if (!userScopedRl.allowed) {
     return rateLimitResponse();
   }
@@ -207,7 +217,7 @@ async function handleChat(req: NextRequest) {
   // while those turns are paid for out of the shared project budget that every
   // signed-in user draws on. Guests now hit the same Firestore daily cap the
   // other anonymous surfaces use, and it fails closed.
-  if (userId === 'guest-system' && !(await consumeGuestQuota(new Date(), 'chats', guestIdentity(req)))) {
+  if (isAnonymous && !(await consumeGuestQuota(new Date(), 'chats', guestKey))) {
     mark('guest_cap');
     return new Response(
       JSON.stringify({ error: 'guest_cap', message: GUEST_CAP_MESSAGES.chats }),
@@ -216,6 +226,12 @@ async function handleChat(req: NextRequest) {
   }
 
   mark('rate_limit');
+
+  // The thread this turn belongs to, built here rather than taken from the
+  // client: `${uid}:${id}` for a signed-in account so one thread cannot belong
+  // to two accounts, and a fresh per-request id for a guest so anonymous turns
+  // never share state. See src/lib/chat/thread-scope.ts.
+  const scopedThreadId = resolveThreadId({ userId, isAnonymous, clientThreadId: threadId });
 
   // The empty-message check sits here, before any charge, on purpose. It used to
   // sit after the wallet was debited, so a message that sanitised to nothing
@@ -303,7 +319,15 @@ async function handleChat(req: NextRequest) {
   // هو نفسه بما يكتبه وبترتيبه. القراءة الفاشلة تعود null فيقرأها الخصم بنفسه.
   const planRead =
     userId !== 'guest-system'
-      ? getUserPlanId(userId).catch(() => null)
+      ? getUserPlanId(userId).catch((e: unknown) => {
+          // `getUserPlanId` no longer answers "free" when it cannot read the
+          // plan; it throws. The charge below throws the same way, so the
+          // request ends in the 503 path rather than being served on a plan we
+          // could not read. Logged here so the cause is a line in the log and
+          // not a refusal that looks like an empty wallet.
+          log.error({ msg: 'chat_plan_read_failed', userId, err: (e as Error)?.message });
+          return null;
+        })
       : Promise.resolve(null);
   await openTurn(turnId, userId, undefined, {
     chargePending: userId !== 'guest-system',
@@ -607,6 +631,9 @@ async function handleChat(req: NextRequest) {
 
       try {
         // تفعيل دورة التعلّم الذاتيّ لكلّ الوكلاء (load → feedback → extract)
+        // A thread the checkpointer keeps is counted here, and the oldest ones
+        // past the cap are dropped with it. Bounded memory, see supervisor.ts.
+        noteThreadUse(scopedThreadId);
         const eventStream = await runWithLearningContext(
           { workspaceId: userId, task: learningTask },
           () => intelligentOrchestrator.streamEvents(
@@ -616,10 +643,11 @@ async function handleChat(req: NextRequest) {
               messageCount: isGuest ? messages.length : 0,
               uiContext: uiContext || {},
               userId,
+              rateKey: guestKey ?? undefined,
             },
             {
               version: 'v2',
-              configurable: { thread_id: threadId || `thread-${userId}` },
+              configurable: { thread_id: scopedThreadId },
             }
           )
         );
@@ -837,6 +865,10 @@ async function handleChat(req: NextRequest) {
         }
         // شبكة أخيرة: كل دور ينتهي بوثيقة، حتى لو لم تُستدعَ التسوية أعلاه.
         await settleTurnCost(turnId, { outcome: settlement.outcome() });
+        // A guest thread is per-request: its state is unreachable after this
+        // response, so keeping it would only grow the in-process checkpointer.
+        // Signed-in threads are the conversation and stay.
+        if (isAnonymous) releaseThread(scopedThreadId);
         controller.close();
       }
     },

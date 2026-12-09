@@ -784,3 +784,26 @@ the record has no charge detail at all.
 Reversible on its own: one new file (`src/lib/chat/abort-response.ts`) and four call sites.
 If he wants `refunded: false` when nothing moved instead, that is the same four lines, and
 it changes what a client reads, which is why it was not done unasked.
+
+## 37. Ticket #1 kept three of the four endpoints it named for deletion (2026-12-09)
+
+The ticket listed `app/api/okr`, `app/api/hr`, `app/api/org-chart` and `app/api/daily-brief` as
+"active with no UI pages" and asked for them to be deleted after checking for internal callers.
+
+Checked before deleting anything: `rg` over `app/`, `src/`, `components/` plus the repository's own
+`node scripts/api-callers.mjs` inventory. Three of the four do have callers, so only one was deleted.
+
+- `app/api/hr` - no caller anywhere, and the HR page uses `/api/hr-ai` instead. Deleted.
+- `app/api/okr` - called by `app/(dashboard)/plan/page.tsx` (`/api/okr/generate`). Kept.
+- `app/api/org-chart` - called by `app/(dashboard)/departments/page.tsx`, and that page tells the
+  visitor the same roster is available as JSON on that path for external consumers. Kept.
+- `app/api/daily-brief` - called by `src/components/dashboard/SmartHubSection.tsx` and, with
+  `/preferences` and `/send`, by `app/(dashboard)/notifications/_daily-brief-card.tsx`. Kept.
+
+Deleting the three would have broken three pages at runtime, and the API-reference test only catches
+a missing route on the next run, not on the visitor's screen. `docs/API_CALLERS.md` is regenerated and
+now lists zero orphans: every route in the tree is called from the app, called by cron, called by a
+third party, or deliberately callerless with the reason written down.
+
+If he still wants them gone, the smallest version is a separate ticket: remove the three pages' calls
+first (plan generation, the department roster, the daily-brief card), then the routes, then the pages.

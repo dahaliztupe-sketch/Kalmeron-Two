@@ -67,7 +67,7 @@ describe("the chat route applies it before any model work", () => {
   it("consumes the guest cap after auth and before the turn starts", async () => {
     const route = await fs.readFile("app/api/chat/route.ts", "utf8");
     const authReject = route.indexOf("Invalid or expired token");
-    const cap = route.indexOf("consumeGuestQuota(new Date(), 'chats', guestIdentity(req))");
+    const cap = route.indexOf("consumeGuestQuota(new Date(), 'chats', guestKey)");
     const model = route.indexOf("startTurnCost(");
     expect(authReject).toBeGreaterThan(-1);
     expect(cap).toBeGreaterThan(authReject);
