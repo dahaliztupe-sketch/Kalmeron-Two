@@ -75,6 +75,21 @@ export function recordProfileReadEvent(event: ProfileReadEvent): void {
   }
 }
 
+/**
+ * سطر تشخيصي قصير لشاشة الخطأ: آخر فشل، بلا أي بيانات شخصية.
+ * الغرض: الحادثة التالية تُقرأ من لقطة شاشة، بدل أن نبقى نخمّن بين سباق على
+ * رمز الدخول وخلل نقل. لا يُعرض شيء حين لا يوجد فشل مسجّل.
+ */
+export function lastProfileFailureDetail(events: ProfileReadEvent[]): string | null {
+  const last = [...events].reverse().find((e) => e.type === "read_failed");
+  if (!last) return null;
+  const parts: string[] = [];
+  if (last.code) parts.push(last.code);
+  if (typeof last.ms === "number") parts.push(`${last.ms} ms`);
+  if (typeof last.attempt === "number") parts.push(`attempt ${last.attempt}`);
+  return parts.length ? parts.join(" · ") : null;
+}
+
 export function readProfileReadEvents(): ProfileReadEvent[] {
   try {
     if (typeof window === "undefined" || !window.sessionStorage) return [];

@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Loader2, RefreshCw, Home, ArrowRight } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { decideGuardAction } from "./guard-decision";
+import { lastProfileFailureDetail, readProfileReadEvents } from "@/src/lib/auth/profile-read";
 
 interface AuthGuardProps {
   children: React.ReactNode;
@@ -83,6 +84,8 @@ export function AuthGuard({ children, requireProfile = true }: AuthGuardProps) {
   // للخلف. الخطأ يظهر في مكانه داخل الصفحة، ومعه مخرجان: إعادة المحاولة، أو
   // الخروج إلى الرئيسية.
   if (action === "profile-error") {
+    // الرمز والزمن من سجل التشخيص في هذه التبويبة: بلا رقم تبقى الحادثة تخميناً.
+    const failureDetail = lastProfileFailureDetail(readProfileReadEvents());
     return (
       <AppShell>
         <div className="p-6 max-w-3xl mx-auto">
@@ -92,6 +95,11 @@ export function AuthGuard({ children, requireProfile = true }: AuthGuardProps) {
               لم يُفقد أي شيء من بياناتك. تعذّر الوصول إلى ملفك الآن، وهذا غالباً اتصال
               لحظي. أعد المحاولة، أو تابع إلى صفحة أخرى — بقية المنتج تعمل.
             </p>
+            {failureDetail && (
+              <p dir="ltr" className="mb-4 font-mono text-[11px] text-gray-500">
+                {failureDetail}
+              </p>
+            )}
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
