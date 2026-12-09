@@ -42,13 +42,33 @@ describe('الحد لا يأتي إلا من الإعداد', () => {
     expect(ledger.monthlyBalance).toBe(41);
   });
 
-  it('الرصيد المرحّل مقصوص عند حد الشهر، والإجمالي مجموعهما', () => {
+  it('الرصيد المرحّل لا يُقصّ عند حد الشهر، والإجمالي مجموعهما', () => {
+    // قرار 2026-12-07: الرصيد المدفوع لا يُحرَق عند التخفيض، فينتقل إلى الترحيل.
+    // قصّه عند العرض كان آخر مكان يقتطعه، ويخالف ما ينفقه الخصم فعلاً.
     const view = balanceView('starter', { used: 1, limit: 246, remaining: 245, available: true }, {
       monthlyBalance: 245,
       rolledOverCredits: 9_000,
     });
-    expect(view.rolledOverCredits).toBe(246);
-    expect(view.total).toBe(245 + 246);
+    expect(view.rolledOverCredits).toBe(9_000);
+    expect(view.total).toBe(245 + 9_000);
+  });
+
+  it('المعروض يساوي ما تستطيع المحفظة إنفاقه: محفظة مؤسس بعد التخفيض', () => {
+    // 4,900 في الترحيل بحدّ 100: الخصم ينفق 4,900، ورسالة الرفض تقول 4,900،
+    // فيجب أن يقول السطح الرقم نفسه.
+    const view = balanceView('free', { used: 100, limit: 100, remaining: 0, available: true }, {
+      monthlyBalance: 0,
+      monthlyLimit: 100,
+      rolledOverCredits: 4_900,
+    });
+    expect(view.monthlyBalance).toBe(0);
+    expect(view.rolledOverCredits).toBe(4_900);
+    expect(view.total).toBe(4_900);
+  });
+
+  it('الترحيل السالب أو غير الرقمي يُقرأ صفراً', () => {
+    const view = balanceView('free', null, { monthlyBalance: 10, rolledOverCredits: -50 });
+    expect(view.rolledOverCredits).toBe(0);
   });
 
   it('لا متبقٍّ سالب', () => {
