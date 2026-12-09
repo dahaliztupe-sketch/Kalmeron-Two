@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { adminDb } from '@/src/lib/firebase-admin';
 import { toErrorMessage } from '@/src/lib/errors/to-message';
 import { listAvailableProviders } from '@/src/lib/llm/providers';
+import { distributedRateLimitConfigured } from '@/src/lib/security/rate-limit';
 import { validateStartup } from '@/src/lib/startup';
 
 export const runtime = 'nodejs';
@@ -77,6 +78,8 @@ export async function GET() {
         status: 'healthy',
         timestamp,
         version: process.env.npm_package_version || '0.1.0',
+        // شكل الردّ واحد في الوضعين، فلا يتغيّر ما يقرأه المراقب حسب البيئة.
+        distributedRateLimitConfigured: false,
         mock: true,
         checks: {
           firestore: 'disabled',
@@ -167,6 +170,14 @@ export async function GET() {
   checks.stripe = process.env.STRIPE_SECRET_KEY ? 'configured' : 'unconfigured';
   checks.fawry = (process.env.FAWRY_MERCHANT_CODE && process.env.FAWRY_SECURITY_KEY) ? 'configured' : 'unconfigured';
 
+  // ── Rate limiting ─────────────────────────────────────────────────────────
+  // منطقي فقط: هل للمحدّد خلفية موزّعة أصلاً. العنوان والرمز لا يُعادان أبداً.
+  // بلا هذا العلم كان نشر سقط إلى الذاكرة المحلية يبدو مثل نشر يعمل، والفرق
+  // بينهما أن الحدّ في الأول لكل نسخة على حدة ولا شيء بينها.
+  const distributedRateLimit = distributedRateLimitConfigured();
+  checks.rateLimit = distributedRateLimit ? 'configured' : 'unconfigured';
+  meta.rateLimitBackend = distributedRateLimit ? 'distributed' : 'memory';
+
   // ── Secrets & auth ────────────────────────────────────────────────────────
   checks.cron = process.env.CRON_SECRET ? 'protected' : 'unprotected';
   checks.firebaseAdmin = (
@@ -200,6 +211,7 @@ export async function GET() {
       status: degraded ? 'degraded' : 'healthy',
       timestamp,
       version: process.env.npm_package_version || '0.1.0',
+      distributedRateLimitConfigured: distributedRateLimit,
       checks,
       meta,
     },

@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   guestCalls: 0,
   guestAllowed: true,
   generated: [] as Array<{ prompt: string; agent: string; userId: string }>,
+  usageWrites: [] as Array<{ bucket: string; usage: Record<string, unknown> }>,
 }));
 
 vi.mock('@/src/lib/logger', () => {
@@ -46,6 +47,9 @@ vi.mock('@/src/lib/plan/guest-cap', () => ({
 
 vi.mock('@/src/lib/billing/credit-manager', () => ({
   isBillingServiceUnavailable: () => false,
+  recordProviderUsage: async (bucket: string, usage: Record<string, unknown>) => {
+    state.usageWrites.push({ bucket, usage });
+  },
   CreditManager: class {
     async consumeCredits(amount: number, agent: string) {
       state.charges.push({ amount, agent });
@@ -79,7 +83,7 @@ vi.mock('@/src/lib/security/rate-limit', () => ({
 vi.mock('@/src/lib/llm/gateway', () => ({
   safeGenerateText: async (args: { prompt?: string; system?: string }, ctx: { agent: string; userId: string }) => {
     state.generated.push({ prompt: String(args.prompt ?? ''), agent: ctx.agent, userId: ctx.userId });
-    return { result: { text: 'جواب' }, meta: {} };
+    return { result: { text: 'جواب' }, meta: { inputTokens: 700, outputTokens: 30, costUsd: 0.0012, costSource: 'provider' } };
   },
 }));
 
@@ -102,6 +106,7 @@ beforeEach(() => {
   state.guestCalls = 0;
   state.guestAllowed = true;
   state.generated = [];
+  state.usageWrites = [];
 });
 
 describe('withMeteredAIGuard', () => {
@@ -139,6 +144,43 @@ describe('withMeteredAIGuard', () => {
     expect(state.generated).toEqual([
       { prompt: 'حلّل هذا', agent: 'TestAI', userId: 'uid-signed-in' },
     ]);
+    // The spend this route just caused is written for the account that paid it.
+    expect(state.usageWrites).toEqual([
+      { bucket: 'uid-signed-in', usage: { inputTokens: 700, outputTokens: 30, costUsd: 0.0012, priced: true } },
+    ]);
+  });
+
+  it('writes a guest request into the guest bucket, not into anyone wallet', async () => {
+    const POST = withMeteredAIGuard(options, async (_req, ctx) => {
+      const text = await meteredText(ctx, { model: 'test-model' as never, prompt: 'مرحبا' });
+      return NextResponse.json({ text });
+    });
+    const res = await POST(request());
+    expect(res.status).toBe(200);
+    expect(state.charges).toHaveLength(0);
+    expect(state.usageWrites).toEqual([
+      { bucket: 'guest-system', usage: { inputTokens: 700, outputTokens: 30, costUsd: 0.0012, priced: true } },
+    ]);
+  });
+
+  it('writes nothing for a route that never called a model', async () => {
+    const POST = withMeteredAIGuard(options, async () => NextResponse.json({ ok: true }));
+    const res = await POST(request({ token: 'good' }));
+    expect(res.status).toBe(200);
+    expect(state.usageWrites).toHaveLength(0);
+  });
+
+  it('writes the spend of a handler that called the model and then failed', async () => {
+    const POST = withMeteredAIGuard(options, async (_req, ctx) => {
+      await meteredText(ctx, { model: 'test-model' as never, prompt: 'مرحبا' });
+      throw new Error('provider down');
+    });
+    const res = await POST(request({ token: 'good' }));
+    expect(res.status).toBe(500);
+    // The credit went back; the provider's tokens did not.
+    expect(state.refunds).toEqual(['testai_handler_threw']);
+    expect(state.usageWrites).toHaveLength(1);
+    expect(state.usageWrites[0].bucket).toBe('uid-signed-in');
   });
 
   it('refunds the credit when the handler fails before answering', async () => {

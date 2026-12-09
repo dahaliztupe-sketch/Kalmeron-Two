@@ -108,12 +108,72 @@ function getRestBackend(): RestBackend | null {
   return null;
 }
 
+/**
+ * هل يوجد خلفية موزّعة فعلاً؟
+ *
+ * يُقرأ من نفس الكشف الذي يستخدمه المحدّد نفسه، لا من أسماء متغيّرات مفترضة.
+ * تكامل Vercel/Upstash ينشئ `KV_REST_API_*` أو `UPSTASH_REDIS_REST_*` حسب
+ * الطريق الذي رُكّب به، وفحص أسماء واحدة كان سيعلن «غير مهيّأ» على نشر يعمل
+ * فعلاً بالمحدّد الموزّع - وهو أسوأ من عدم إعلان شيء.
+ */
+export function distributedRateLimitConfigured(): boolean {
+  return getRestBackend() !== null;
+}
+
+/** سقف انتظار النداء الواحد. بلاغ شبكة معلّق يجب ألا يعلّق الطلب معه. */
+const REST_TIMEOUT_MS = 1_500;
+
+/** خطأ الخلفية الموزّعة، ومعه رمز الحالة إن كان الردّ هو الذي فشل. */
+class RestBackendError extends Error {
+  constructor(
+    message: string,
+    readonly status: number | null,
+  ) {
+    super(message);
+    this.name = 'RestBackendError';
+  }
+}
+
+/**
+ * سطر تحذير واحد لكل دقيقة عند السقوط إلى الذاكرة.
+ *
+ * بلا التقييد يصبح كل طلب أثناء انقطاع Upstash سطراً في السجل، فيغرق السجل
+ * الحقيقي. و`console` هنا لا `logger`: هذا الملف يُستورد من مسار Edge ويجب أن
+ * يبقى خالياً من واردات Node وحدها.
+ */
+const FALLBACK_WARNING_INTERVAL_MS = 60_000;
+let lastFallbackWarningAt = 0;
+
+function warnBackendFallback(reason: string): void {
+  const now = Date.now();
+  if (now - lastFallbackWarningAt < FALLBACK_WARNING_INTERVAL_MS) return;
+  lastFallbackWarningAt = now;
+  console.warn(
+    JSON.stringify({ event: 'rate_limit_backend_fallback', backend: 'memory', reason }),
+  );
+}
+
+/** للاختبارات: يصفّر تقييد التحذير. */
+export function _resetRateLimitWarningForTests(): void {
+  lastFallbackWarningAt = 0;
+}
+
 async function restCommand(backend: RestBackend, args: (string | number)[]): Promise<unknown> {
-  const res = await fetch(`${backend.url}/${args.map(encodeURIComponent).join('/')}`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${backend.token}` },
-  });
-  if (!res.ok) throw new Error(`rate-limit backend error: ${res.status}`);
+  let res: Response;
+  try {
+    res = await fetch(`${backend.url}/${args.map(encodeURIComponent).join('/')}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${backend.token}` },
+      // بلا سقف، نداء معلّق يحمل الطلب معه إلى أن تنتهي مهلة المنصة.
+      signal: AbortSignal.timeout(REST_TIMEOUT_MS),
+    });
+  } catch (e) {
+    throw new RestBackendError(
+      e instanceof Error ? e.message : 'network_error',
+      null,
+    );
+  }
+  if (!res.ok) throw new RestBackendError(`rate-limit backend error: ${res.status}`, res.status);
   const json = (await res.json()) as { result?: unknown };
   return json.result;
 }
@@ -125,15 +185,22 @@ async function restHit(
   windowMs: number,
 ): Promise<{ success: boolean; remaining: number }> {
   const ttlSeconds = Math.max(1, Math.ceil(windowMs / 1000));
-  // INCR
+  // SET NX EX يعطي العدّاد مهّلته لحظة إنشائه، فلا يوجد مفتاح بلا TTL أبداً.
+  // كان هنا INCR ثم EXPIRE منفصلين: نافذة بينهما لو فشل فيها EXPIRE (بلاغ،
+  // أو نفاد حصة الخطة المجانية) بقي المفتاح بلا انتهاء، فحُجب صاحبه إلى الأبد.
+  const created = await restCommand(backend, ['set', key, '1', 'ex', ttlSeconds, 'nx']);
+  if (created !== null) return { success: true, remaining: Math.max(0, limit - 1) };
+
   const countResult = await restCommand(backend, ['incr', key]);
   const count = typeof countResult === 'number' ? countResult : Number(countResult ?? 0);
-  if (count === 1) {
-    // Set TTL on first hit only.
-    await restCommand(backend, ['expire', key, ttlSeconds]);
-  }
   if (count > limit) return { success: false, remaining: 0 };
   return { success: true, remaining: Math.max(0, limit - count) };
+}
+
+/** سبب قصير للتحذير: رمز الحالة أو «شبكة»، بلا رسالة قد تحمل عنواناً أو مفتاحاً. */
+function fallbackReason(e: unknown): string {
+  if (e instanceof RestBackendError && e.status !== null) return `http_${e.status}`;
+  return 'network';
 }
 
 // ---------- public sync API (legacy / compatibility) ----------
@@ -157,8 +224,10 @@ export async function rateLimitAsync(
     try {
       const r = await restHit(backend, key, options.limit, options.windowMs);
       return { ...r, backend: 'redis' };
-    } catch {
-      // fall through to memory if backend transient failure
+    } catch (e) {
+      // انقطاع شبكة أو نفاد حصة: يُسجَّل مرة في الدقيقة ويُكمل بالذاكرة. الطلب
+      // لا يفشل بـ 500 لأن حدّ المعدّل تعذّر قراءته.
+      warnBackendFallback(fallbackReason(e));
     }
   }
   return { ...memoryHit(key, options.limit, options.windowMs), backend: 'memory' };
@@ -232,8 +301,8 @@ export async function rateLimitAgentAsync(
     try {
       const r = await restHit(backend, key, options.limit, options.windowMs);
       return { allowed: r.success, remaining: r.remaining, limit: options.limit, backend: 'redis' };
-    } catch {
-      // fall through
+    } catch (e) {
+      warnBackendFallback(fallbackReason(e));
     }
   }
   const r = memoryHit(key, options.limit, options.windowMs);
