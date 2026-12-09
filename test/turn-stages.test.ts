@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { sanitizeStages, stagesTotalMs } from "@/src/lib/chat/turn-stages";
+import { isFirstDelivery, sanitizeStages, stagesTotalMs } from "@/src/lib/chat/turn-stages";
 
 describe("sanitizeStages", () => {
   it("keeps the marks the chat route records, rounded to whole ms", () => {
@@ -36,5 +36,15 @@ describe("stagesTotalMs", () => {
   it("is null when there is nothing to read", () => {
     expect(stagesTotalMs({})).toBeNull();
     expect(stagesTotalMs(null)).toBeNull();
+  });
+});
+
+describe("isFirstDelivery", () => {
+  it("is true only when nothing has been delivered yet", () => {
+    expect(isFirstDelivery(0, 12)).toBe(true);
+    expect(isFirstDelivery(12, 3)).toBe(false);
+  });
+  it("ignores an empty piece", () => {
+    expect(isFirstDelivery(0, 0)).toBe(false);
   });
 });

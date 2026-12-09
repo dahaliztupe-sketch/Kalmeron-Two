@@ -3,7 +3,7 @@ import { NextRequest, after } from 'next/server';
 import xss from 'xss';
 import { intelligentOrchestrator } from '@/src/ai/orchestrator/supervisor';
 import { HumanMessage } from '@langchain/core/messages';
-import { sanitizeStages } from '@/src/lib/chat/turn-stages';
+import { isFirstDelivery, sanitizeStages } from '@/src/lib/chat/turn-stages';
 import { CreditManager } from '@/src/lib/billing/credit-manager';
 import { trackAgentUsage } from '@/src/lib/billing/usage-tracker';
 import { adminAuth } from '@/src/lib/firebase-admin';
@@ -654,7 +654,7 @@ async function handleChat(req: NextRequest) {
                       .join('')
                   : '';
             if (piece) {
-              const wasFirst = finalText.length === 0;
+              const wasFirst = isFirstDelivery(finalText.length, piece.length);
               if (wasFirst) mark('first_delta');
               finalText += piece;
               send('delta', { text: piece });
@@ -683,6 +683,15 @@ async function handleChat(req: NextRequest) {
                   ? last.content.map((c) => (typeof c === 'string' ? c : c?.text || '')).join('')
                   : '';
             if (content && !finalText) {
+              // النص الكامل عند نهاية الرسم: هذا أول نص يصل للمستخدم أيضاً،
+              // فيُسجَّل كما يُسجَّل المتدفّق. بدونه يبقى زمن أول رمز مجهولاً
+              // في كل دور لا يتدفّق (شوهد على الإنتاج 2026-12-09).
+              if (isFirstDelivery(finalText.length, content.length)) mark('first_delta');
+              if (isFirstDelivery(finalText.length, content.length) && userId !== 'guest-system') {
+                void markTtfvStage({ userId, stage: 'first_value' }).catch((e) => {
+                  log.warn({ msg: 'ttfv_first_value_failed', err: (e as Error).message });
+                });
+              }
               finalText = content;
               send('delta', { text: content });
             }
