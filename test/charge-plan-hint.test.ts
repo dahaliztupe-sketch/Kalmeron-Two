@@ -95,12 +95,12 @@ describe("consumeCredits with a plan hint", () => {
 
     // الطوابع الزمنية تختلف بين النداءين، وليست جزءاً من الشكل: تُطبَّع كي
     // يقارن الاختبار ما يُكتب فعلاً (الحدود والأرصدة والحقول) لا الساعة.
+    const isClock = (v: any) =>
+      (v && typeof v === "object" && "_seconds" in v) ||
+      (typeof v === "number" && v > 1e12);
     const norm = (o: any): any =>
       Object.fromEntries(
-        Object.entries(o ?? {}).map(([k, v]) => [
-          k,
-          typeof v === "number" && v > 1e12 ? "ts" : v,
-        ]),
+        Object.entries(o ?? {}).map(([k, v]) => [k, isClock(v) ? "ts" : v]),
       );
 
     expect(withHint.success).toBe(withoutHint.success);
