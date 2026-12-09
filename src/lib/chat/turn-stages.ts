@@ -36,3 +36,13 @@ export function stagesTotalMs(stages: Record<string, number> | null | undefined)
   if (values.length === 0) return null;
   return Math.max(...values);
 }
+
+/**
+ * أول نص يصل إلى المستخدم: علامة واحدة، سواء جاء متدفقاً من النموذج أو دفعة
+ * واحدة عند نهاية الرسم. المسار الثاني (نص كامل عند `on_chain_end`) كان يرسل
+ * الجواب بلا علامة، فدور حقيقي على الإنتاج (2026-12-09) لم يحمل `first_delta`
+ * ولا `first_value`، وبقي زمن أول رمز مجهولاً في الدور الذي لا يتدفّق.
+ */
+export function isFirstDelivery(alreadyDelivered: number, incoming: number): boolean {
+  return alreadyDelivered === 0 && incoming > 0;
+}
