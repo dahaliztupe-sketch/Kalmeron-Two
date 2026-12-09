@@ -39,3 +39,41 @@ describe('referral copy', () => {
     expect(page).toContain('غير موصولة بالمحفظة');
   });
 });
+
+/**
+ * 2026-12-09: #544 fixed the page and left the rest of the path claiming payouts
+ * that never happened - the API answered "you got 500 extra credits", the record
+ * marked the referee rewarded, and the stats panel reported 5,000 credits earned
+ * per conversion. None of it reached a wallet, because nothing reads
+ * `credits_bonus`. These tests keep the whole path saying what is true.
+ */
+/** Code without comments: the field name may still be named in an explanation. */
+function codeOnly(src: string): string {
+  return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\/\/.*$/gm, '');
+}
+
+describe('the referral path does not claim a payout', () => {
+  const manager = readFileSync('src/lib/referrals/manager.ts', 'utf8');
+  const route = readFileSync('app/api/referrals/route.ts', 'utf8');
+
+  it('writes no bonus field anywhere', () => {
+    expect(codeOnly(manager)).not.toContain('credits_bonus');
+  });
+
+  it('marks neither side as rewarded', () => {
+    expect(manager).not.toMatch(/rewardedReferrer:\s*true/);
+    expect(manager).not.toMatch(/rewardedReferee:\s*true/);
+  });
+
+  it('reports zero rewards earned, not a product of conversions', () => {
+    expect(manager).toContain('totalRewardsEarned: 0');
+    expect(manager).not.toMatch(/totalRewardsEarned:\s*totalConversions\s*\*/);
+  });
+
+  it('the API answer does not claim credits were added', () => {
+    expect(route).not.toContain('حصلت على');
+    expect(route).not.toContain('500 رصيد');
+    expect(route).toContain('لا يُضاف رصيد الآن');
+    expect(route).toContain('rewarded: false');
+  });
+});

@@ -442,6 +442,15 @@ to `rolledOverCredits`, never `monthlyBalance`, because the nightly wallet recon
 `monthlyBalance` back to the plan limit and would erase a bonus within a day. It lands in the same
 change that turns the programme on.
 
+Correction, 2026-12-09 (#632): the page was fixed on 2026-12-07 but the rest of the path still claimed
+payouts. `POST /api/referrals` answered "you got 500 extra credits", `recordReferral` wrote
+`credits_bonus: 500` and marked the referee rewarded, `rewardReferrerOnUpgrade` wrote `5000` and marked
+the referrer rewarded, and the stats panel reported `totalConversions * 5000` as credits earned. None of
+it reached a wallet. The field is gone from the code, both reward flags stay false, the API answer says
+the code was recorded and no credits were added, and the stats report zero. Marking the flags true was
+also a trap for the future: once the grant is wired, a referrer already flagged as rewarded would have
+been skipped.
+
 ## 26. A plan change keeps paid credits, in rollover (decided by him, 2026-12-07)
 
 `applyPlanToUser` and the admin plan route used to write `Math.max(balance, newLimit)`. On an upgrade that
