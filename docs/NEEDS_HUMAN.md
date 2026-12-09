@@ -430,7 +430,14 @@ needs no code and no deploy:
   `GUEST_ROLE_DAILY_CAP`, `GUEST_CHAT_DAILY_CAP`) are unchanged and stay the
   outer bound.
 
-**Needs the owner:** adding the variable is a project-settings change.
+**Closed 2026-12-09:** the owner approved it and the variable is set in the
+project's Production environment. The value is not written here, or anywhere
+else in the repository; it lives only in Vercel. Every anonymous visitor's
+per-identity key changed with it, so the per-identity counters started at zero
+once and a visitor got a fresh per-identity allowance for the rest of that day.
+The shared daily ceilings were untouched, so total guest spend did not move.
+Reverting means removing the variable in Vercel and redeploying: deploying an
+older build alone does not revert an environment change.
 
 ## 25. The referral programme is built, dormant, and must stay dormant until he says otherwise
 
