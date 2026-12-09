@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/lib/billing/credit-manager.ts",
+    "src/lib/llm/governed.ts",
+    "src/lib/rag/hyde.ts",
+    "src/lib/rag/self-rag.ts",
+    "src/lib/rag/crag.ts",
+    "src/lib/rag/disco-rag.ts",
+    "app/api/daily-brief/route.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    ".next"
+  ]
+}

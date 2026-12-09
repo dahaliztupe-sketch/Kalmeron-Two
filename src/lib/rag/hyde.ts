@@ -1,5 +1,5 @@
 import { geminiModel } from '@/src/lib/model-ids';
-import { generateText } from 'ai';
+import { governedGenerateText } from '@/src/lib/llm/governed';
 import { google } from '@ai-sdk/google';
 
 /**
@@ -15,7 +15,7 @@ export async function generateHypotheticalAnswer(query: string): Promise<string>
   
   الإجابة الافتراضية:`;
   
-  const result = await generateText({
+  const result = await governedGenerateText({
     model: google(geminiModel('flash')), // نموذج سريع ومناسب
     prompt,
     maxOutputTokens: 150,

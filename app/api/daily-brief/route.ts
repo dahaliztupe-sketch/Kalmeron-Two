@@ -19,7 +19,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { generateText } from 'ai';
+import { governedGenerateText } from '@/src/lib/llm/governed';
 import { routeModel } from '@/src/lib/model-router';
 import { redactPii } from '@/src/lib/security/pii-redactor';
 import { adminAuth } from '@/src/lib/firebase-admin';
@@ -118,7 +118,7 @@ async function generateBrief(signals: string): Promise<BriefBlock[] | null> {
 
   try {
     const routed = routeModel('انتقاء وتلخيص لإيجاز يومي قصير', 'medium');
-    const { text } = await generateText({
+    const { text } = await governedGenerateText({
       model: routed.model,
       system: SYSTEM_PROMPT,
       prompt: `سياق اليوم:\n${signals}`,
