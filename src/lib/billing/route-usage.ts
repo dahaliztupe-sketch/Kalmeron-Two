@@ -41,8 +41,10 @@ export function emptyUsage(): UsageAccumulator {
  * يضيف نداءً واحداً. النداء الذي لا يبلّغ المزوّد عن رموزه يُعدّ ويُترك بلا
  * رموز: لا تقدير من طول النص، كما في `cost-line.ts`.
  */
-export function addCallUsage(acc: UsageAccumulator, meta: CallUsageMeta): void {
+export function addCallUsage(acc: UsageAccumulator, meta: CallUsageMeta | null | undefined): void {
+  // النداء وقع ولو غابت أرقامه: يُعدّ، ويُترك بلا رموز بدل أن يُسقط أو يُقدَّر.
   acc.calls += 1;
+  if (!meta) return;
   if (typeof meta.inputTokens === 'number' && Number.isFinite(meta.inputTokens)) {
     acc.inputTokens += meta.inputTokens;
   }

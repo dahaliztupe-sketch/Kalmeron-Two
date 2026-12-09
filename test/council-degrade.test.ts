@@ -74,7 +74,7 @@ describe('council degradation on a provider refusal', () => {
       })
       .mockImplementationOnce(async (args: Record<string, unknown>, ctx: Record<string, unknown>) => {
         calls.push({ args, ctx });
-        return { result: { object: output } };
+        return { result: { object: output }, meta: { inputTokens: 900, outputTokens: 120, costUsd: 0.0021, costSource: 'provider' } };
       });
 
     const result = await runCouncil({
@@ -97,7 +97,7 @@ describe('council degradation on a provider refusal', () => {
   it('does not degrade when the PRO call answers', async () => {
     safeGenerateObject.mockImplementationOnce(async (args: Record<string, unknown>, ctx: Record<string, unknown>) => {
       calls.push({ args, ctx });
-      return { result: { object: output } };
+      return { result: { object: output }, meta: { inputTokens: 900, outputTokens: 120, costUsd: 0.0021, costSource: 'provider' } };
     });
 
     const result = await runCouncil({
