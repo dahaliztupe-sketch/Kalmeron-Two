@@ -201,12 +201,14 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   compress: true,
   typescript: {
-    // 2026-12-09: صار البناء يفحص الأنواع فعلاً. كان `ignoreBuildErrors: true`
-    // يعفي next build من الفحص، فيمرّ بناء بملفات لا تُترجم لو لم يشغّل أحد
-    // `npm run typecheck`. الـ stack-overflow الذي كان السبب (Next.js 16 TS
-    // checker) لا يظهر على مشغّلات CI، و`npm run typecheck` يستخدم
-    // --stack-size=8192 للبيئة المحلية الصغيرة. لو ظهر الخطأ مجدداً على CI،
-    // عُد إلى true وسجّل السبب هنا بدل تركه صامتاً.
+    // 2026-12-09: الفحص مطلوب هنا، لا معطّل. السبب الذي أوقف البناء على Vercel
+    // ليس عمق الأنواع في حد ذاته بل نسخة Node على المُشغّل: CI يبني على Node 20
+    // فيمرّ، وVercel كان يبني على Node 22 فيسقط بـ RangeError: Maximum call
+    // stack size exceeded داخل عملية tsc الابنة، ولا يمكن تمرير --stack-size
+    // إليها لأن NODE_OPTIONS يرفضه. الحل هو تثبيت نسخة Node 20 في package.json
+    // (engines) و.nvmrc حتى يبني Vercel على نفس النسخة التي يبني عليها CI.
+    // لا تُعِد ignoreBuildErrors إلى true: مهمة typecheck في CI هي البوابة، لكن
+    // فحص البناء هو خط الدفاع الأخير لو توقفت تلك المهمة يوماً.
     ignoreBuildErrors: false,
   },
   async rewrites() {
