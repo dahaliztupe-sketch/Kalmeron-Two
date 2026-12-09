@@ -81,7 +81,9 @@
     "gnhf:improve-agents": "bash scripts/gnhf-kalmeron.sh improve-agents",
     "gnhf:performance": "bash scripts/gnhf-kalmeron.sh performance",
     "gnhf:accessibility": "bash scripts/gnhf-kalmeron.sh accessibility",
-    "audit:api-callers": "node scripts/api-callers.mjs"
+    "audit:api-callers": "node scripts/api-callers.mjs",
+    "skills:compile": "tsx scripts/compile-skills.ts",
+    "prebuild": "npm run skills:compile"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.114",

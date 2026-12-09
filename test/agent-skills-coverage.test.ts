@@ -8,13 +8,23 @@
  * with `instrumentAgent('new_agent', ...)` and no skills entry fails here
  * instead of quietly shipping a thinner answer.
  *
- * It also checks the other direction: a mapped path that does not exist on disk
- * loads as `null` in the runtime loader and disappears without a warning.
+ * It also checks the other direction, against the artifact that actually ships.
+ *
+ * The runtime used to read `.agents/skills` from disk at request time, and
+ * `next.config.ts` excludes `.agents/**` from output file tracing, so on Vercel
+ * every agent received an empty skill prompt with nothing in the logs to say so.
+ * The skills now ship as `compiled-skills.generated.ts` (built by
+ * `npm run skills:compile`), and these tests read that file - the production
+ * artifact - rather than the folders, plus one freshness check so a stale
+ * artifact fails here instead of quietly thinning a prompt.
  */
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { AGENT_SKILL_REGISTRY } from '@/src/lib/agent-skills/registry';
+import { COMPILED_SKILLS, COMPILED_SKILLS_STATS } from '@/src/lib/agent-skills/compiled-skills.generated';
+import { parseSkill } from '@/src/lib/agent-skills/parse-skill';
+import { getBootstrapSkillsAddon } from '@/src/lib/agent-skills/runtime-loader';
 
 const repoRoot = process.cwd();
 const skillsRoot = path.join(repoRoot, '.agents', 'skills');
@@ -58,15 +68,56 @@ describe('agent skills registry', () => {
     expect(uncovered, `agents calling instrumentAgent with no skills: ${uncovered.join(', ')}`).toEqual([]);
   });
 
-  it('points every skill at a SKILL.md that exists on disk', () => {
+  it('ships every registered skill in the compiled artifact', () => {
     const missing: string[] = [];
     for (const [agent, paths] of Object.entries(AGENT_SKILL_REGISTRY)) {
       for (const rel of paths) {
-        if (!rel.endsWith('/SKILL.md')) missing.push(`${agent}: ${rel} (does not end in /SKILL.md)`);
-        else if (!existsSync(path.join(skillsRoot, rel))) missing.push(`${agent}: ${rel} (file not found)`);
+        if (!rel.endsWith('/SKILL.md')) {
+          missing.push(`${agent}: ${rel} (does not end in /SKILL.md)`);
+          continue;
+        }
+        const raw = COMPILED_SKILLS[rel];
+        if (!raw) {
+          missing.push(`${agent}: ${rel} (not in compiled-skills.generated.ts)`);
+          continue;
+        }
+        const parsed = JSON.parse(raw) as { name?: string; description?: string; summary?: string };
+        if (!parsed.name?.trim()) missing.push(`${agent}: ${rel} (empty name)`);
+        if (!parsed.description?.trim()) missing.push(`${agent}: ${rel} (empty description)`);
       }
     }
     expect(missing, `broken skill paths:\n${missing.join('\n')}`).toEqual([]);
+  });
+
+  it('holds nothing the registry does not ask for', () => {
+    const registered = new Set(Object.values(AGENT_SKILL_REGISTRY).flat());
+    const extra = Object.keys(COMPILED_SKILLS).filter((rel) => !registered.has(rel));
+    expect(extra, `artifact entries no agent uses: ${extra.join(', ')}`).toEqual([]);
+    expect(COMPILED_SKILLS_STATS.skills).toBe(Object.keys(COMPILED_SKILLS).length);
+  });
+
+  it('is not stale: every shipped skill still parses to what its file says', () => {
+    const drift: string[] = [];
+    for (const rel of Object.keys(COMPILED_SKILLS)) {
+      const abs = path.join(skillsRoot, rel);
+      if (!existsSync(abs)) {
+        drift.push(`${rel}: in the artifact, missing on disk`);
+        continue;
+      }
+      const fresh = parseSkill(rel, readFileSync(abs, 'utf8'));
+      if (JSON.stringify(fresh) !== COMPILED_SKILLS[rel]) {
+        drift.push(`${rel}: artifact differs from the file (run npm run skills:compile)`);
+      }
+    }
+    expect(drift, `stale compiled skills:\n${drift.join('\n')}`).toEqual([]);
+  });
+
+  it('loads an agent prompt from the artifact, with no filesystem in the path', () => {
+    // The whole point of the artifact: this call used to hit disk and return
+    // nothing on Vercel.
+    const addon = getBootstrapSkillsAddon('ceo_agent');
+    expect(addon.length).toBeGreaterThan(100);
+    expect(addon).toContain('مهارات الخبرة');
   });
 
   it('keeps each agent prompt within a skill budget', () => {

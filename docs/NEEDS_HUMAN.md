@@ -807,3 +807,25 @@ third party, or deliberately callerless with the reason written down.
 
 If he still wants them gone, the smallest version is a separate ticket: remove the three pages' calls
 first (plan generation, the department roster, the daily-brief card), then the routes, then the pages.
+
+## 38. The council price changed from 3 credits to 1, on the ticket's instruction (2026-12-09)
+
+Ticket #2 asked both council routes to charge "1 credit per requested agent". `/api/council/stream` had
+charged nothing; `/api/council` charged `councilTurnCost()`, which is 3 by default and tunable with
+`KALMERON_COUNCIL_TURN_COST`.
+
+Both now charge `councilCredits(agentCount)` from `src/lib/billing/council-cost.ts`: one credit per
+agent, capped at 5 agents, so a full council session costs 5 and a single-agent call costs 1.
+
+Two consequences worth his word:
+
+- A council session is now **cheaper** than before for the single-agent route (1 instead of 3) and
+  **dearer** than before for the stream route (up to 5, where it was free). If the intended price was
+  "a council is 3 credits", the number to change is `COUNCIL_CREDITS_PER_AGENT`, one line.
+- `KALMERON_COUNCIL_TURN_COST` no longer affects either council route. It still exists and is still
+  tested in `test/turn-budget.test.ts`; nothing in the app reads it for pricing now. Either delete it or
+  wire it back as the per-agent price, his call.
+
+Also recorded: `/api/council` has no agent list in its body - it runs exactly one agent per request -
+so "cap requested agents at 5" has no list to cap there. The ceiling applies to `/api/council/stream`,
+which does take a list.

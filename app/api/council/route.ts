@@ -5,7 +5,9 @@ import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import { adminAuth } from '@/src/lib/firebase-admin';
 import { logger } from '@/src/lib/logger';
 import { resolvePlanId } from '@/src/lib/billing/authoritative-plan';
-import { councilEnabled, councilTurnCost } from '@/src/lib/llm/turn-budget';
+import { councilEnabled } from '@/src/lib/llm/turn-budget';
+import { councilCredits } from '@/src/lib/billing/council-cost';
+import { consumeGuestQuota, guestIdentity, GUEST_CAP_MESSAGES } from '@/src/lib/plan/guest-cap';
 import { CreditManager, type ChargedBreakdown } from '@/src/lib/billing/credit-manager';
 import { creditRefusalBody } from '@/src/lib/billing/refusal';
 import { refundLogFields } from '@/src/lib/chat/refund-log';
@@ -65,6 +67,16 @@ export async function POST(req: NextRequest) {
     logger.warn({ event: 'council_guest_call', path: '/api/council' }, 'council_guest_call');
   }
 
+  // A guest has no wallet, so the only bound used to be the in-memory per-IP
+  // limiter. This route now draws on the same Firestore daily council counter as
+  // `/api/council/stream`, and it fails closed like the other anonymous surfaces.
+  if (isGuest && !(await consumeGuestQuota(new Date(), 'councils', guestIdentity(req)))) {
+    return NextResponse.json(
+      { error: 'guest_cap', message: GUEST_CAP_MESSAGES.councils },
+      { status: 429 },
+    );
+  }
+
   // اللجنة مغلقة افتراضياً: مسار مغلق برسالة صريحة، لا خطأ خادم.
   if (!councilEnabled()) {
     return NextResponse.json(
@@ -76,13 +88,19 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // دور اللجنة يكلف عدة أرصدة (councilTurnCost). المحفظة وحدها هي التي ترفض:
-  // نفس رمز الرد ونفس تاريخ التجدّد الذي يرفض به مسار المحادثة، فلا رقمان
-  // لشيء واحد. الخصم مؤقت: يُرجع كاملاً إن انتهى المجلس بلا جواب.
+  // The price is the same one `/api/council/stream` charges: one credit per
+  // agent the request asks for, and this route runs exactly one agent. It used
+  // to charge the flat per-turn council price (3 by default) for that one agent,
+  // so the same council cost different amounts depending on which route ran it.
   let councilCharge: { manager: CreditManager; charged: ChargedBreakdown } | null = null;
+  let chargedCredits = councilCredits(1);
   if (!isGuest) {
-    const plan = await resolvePlanId(userId);
-    const credits = councilTurnCost();
+    // The plan is read for the log line only; a failure here must not stop the
+    // request, because the charge below reads the wallet itself and throws the
+    // same typed error if it cannot.
+    const plan = await resolvePlanId(userId).catch(() => null);
+    const credits = councilCredits(1);
+    chargedCredits = credits;
     const creditManager = new CreditManager(userId);
     // The wallet may be unreadable rather than empty: `getUserPlanId` now throws
     // instead of answering "free", and so does this charge. That is a 503, not a
@@ -110,7 +128,7 @@ export async function POST(req: NextRequest) {
     logger.info({
       msg: 'council_credits',
       userId,
-      plan: plan.planId,
+      plan: plan?.planId ?? null,
       credits,
       allowed: creditResult.success,
       resetsAt: creditResult.resetsAt,
@@ -157,13 +175,13 @@ export async function POST(req: NextRequest) {
         if (refund.anomaly) {
           logger.error({ msg: 'council_credits_refund_wallet_missing', userId, ...refund });
         } else {
-          logger.info({ msg: 'council_credits_refunded', userId, credits: councilTurnCost(), ...refund });
+          logger.info({ msg: 'council_credits_refunded', userId, credits: chargedCredits, ...refund });
         }
       } catch (refundError) {
         logger.error({
           msg: 'council_credits_refund_failed',
           userId,
-          credits: councilTurnCost(),
+          credits: chargedCredits,
           cause: refundError instanceof Error ? refundError.message : String(refundError),
         });
       }

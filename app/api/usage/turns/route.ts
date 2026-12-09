@@ -12,6 +12,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/src/lib/firebase-admin';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import { resolvePlanId } from '@/src/lib/billing/authoritative-plan';
+import { isBillingServiceUnavailable } from '@/src/lib/billing/credit-manager';
 import { planLimit } from '@/src/lib/billing/balance-view';
 import type { Timestamp } from 'firebase-admin/firestore';
 
@@ -46,7 +47,25 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
   }
 
-  const plan = await resolvePlanId(userId);
+  // The plan decides the limit. If it cannot be read, the number printed here
+  // would be a guess about an account that may be paid, so say so instead.
+  let plan: Awaited<ReturnType<typeof resolvePlanId>>;
+  try {
+    plan = await resolvePlanId(userId);
+  } catch (e) {
+    if (isBillingServiceUnavailable(e)) {
+      return NextResponse.json(
+        {
+          error: 'billing_unavailable',
+          code: 'billing_unavailable',
+          message: 'تعذّر قراءة رصيدك الآن. أعد المحاولة بعد قليل.',
+          retryable: true,
+        },
+        { status: 503, headers: { 'Retry-After': '30' } },
+      );
+    }
+    throw e;
+  }
   const limit = planLimit(plan.planId);
   const walletDoc = await adminDb.collection('user_credits').doc(userId).get();
   const wallet = walletDoc.data() as StoredWallet | undefined;
