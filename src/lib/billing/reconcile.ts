@@ -9,6 +9,7 @@
  * التشغيل لا يغيّر شيئاً بعد المرة الأولى: النتيجة نفسها.
  */
 import { PLANS, type PlanId } from '@/src/lib/billing/plans';
+import { clampMonthly } from '@/src/lib/billing/wallet-rules';
 
 export interface WalletShape {
   plan?: string;
@@ -64,7 +65,9 @@ export function reconcileWallet(planId: PlanId, wallet: WalletShape): ReconcileR
   const dailyLimit = num(plan.dailyCredits);
   const after = {
     monthlyLimit,
-    monthlyBalance: clamp(num(wallet.monthlyBalance), monthlyLimit),
+    // الحدّ من القاعدة الواحدة (wallet-rules)، والتقريب يبقى هنا لأنه شأن
+    // الكتابة لا شأن القاعدة: `clampMonthly` يقصّ ولا يقرّب.
+    monthlyBalance: clampMonthly(Math.round(num(wallet.monthlyBalance)), planId),
     dailyLimit,
     dailyBalance: clamp(num(wallet.dailyBalance), dailyLimit),
     // الترحيل لا يُقصّ عند حدّ الخطة: صار يحمل الفائض المدفوع عند التخفيض
