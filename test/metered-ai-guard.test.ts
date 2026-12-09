@@ -119,7 +119,7 @@ describe('withMeteredAIGuard', () => {
 
   it('lets an anonymous caller inside the cap through and charges nothing', async () => {
     const POST = withMeteredAIGuard(options, async (_req, ctx) => {
-      const text = await meteredText(ctx, { prompt: 'مرحبا' });
+      const text = await meteredText(ctx, { model: 'test-model' as never, prompt: 'مرحبا' });
       return NextResponse.json({ text });
     });
     const res = await POST(request());
@@ -130,7 +130,7 @@ describe('withMeteredAIGuard', () => {
 
   it('charges a signed-in caller one credit and sends the call through the gateway', async () => {
     const POST = withMeteredAIGuard(options, async (_req, ctx) => {
-      const text = await meteredText(ctx, { prompt: 'حلّل هذا' });
+      const text = await meteredText(ctx, { model: 'test-model' as never, prompt: 'حلّل هذا' });
       return NextResponse.json({ text });
     });
     const res = await POST(request({ token: 'good' }));
