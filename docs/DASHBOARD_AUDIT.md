@@ -26,6 +26,18 @@ failed load rendered the page with no code and no explanation. It now keeps a
 `loadError` state and shows one line above the cards: the read failed, this is
 not zero and not "no code yet", reload.
 
+Fixed next: `app/(dashboard)/library/page.tsx` threw on a non-ok read of
+`/api/rag/documents` and then caught it into `setDocuments([])`, so a failed
+load rendered "لا مستندات بعد" - the page told the user their documents were
+gone. It now keeps a `docsError` state and shows the failure in place of the
+empty-state line.
+
+Half-fixed, worth knowing: `app/(dashboard)/settings/usage/page.tsx` has an
+outer `catch` with honest text, but each of its three reads (`/api/usage/daily`,
+`/api/usage/transactions`, `/api/user/credits`) is wrapped in `if (res.ok)` with
+no else, so one failing endpoint leaves that card blank or at zero while the
+page reports no error. Same shape at a smaller scale.
+
 Known good already: `investor/page.tsx` and `investor/health/page.tsx` render
 honest error text.
 

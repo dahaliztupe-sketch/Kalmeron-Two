@@ -46,6 +46,9 @@ export default function LibraryPage() {
   const { user } = useAuth();
   const [documents, setDocuments] = React.useState<LibraryDocument[]>([]);
   const [loadingDocs, setLoadingDocs] = React.useState(true);
+  // A failed read used to render as the empty state, which tells the user their
+  // documents are gone. It is a failed request, and it says so.
+  const [docsError, setDocsError] = React.useState("");
   const [uploading, setUploading] = React.useState(false);
   const [uploadError, setUploadError] = React.useState("");
   const [query, setQuery] = React.useState("");
@@ -68,8 +71,10 @@ export default function LibraryPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "تعذّر تحميل المستندات");
       setDocuments(data.documents ?? []);
+      setDocsError("");
     } catch {
       setDocuments([]);
+      setDocsError("تعذّر تحميل مستنداتك. هذه ليست مكتبة فارغة: الطلب فشل. أعد تحميل الصفحة.");
     } finally {
       setLoadingDocs(false);
     }
@@ -205,6 +210,10 @@ export default function LibraryPage() {
           {loadingDocs ? (
             <p className="flex items-center gap-2 text-xs text-neutral-500">
               <Loader2 size={12} className="animate-spin" /> جاري التحميل...
+            </p>
+          ) : docsError ? (
+            <p className="flex items-start gap-1.5 rounded-lg border border-rose-500/20 bg-rose-500/5 p-2.5 text-[11px] text-rose-300">
+              <AlertTriangle size={12} className="mt-0.5 shrink-0" /> {docsError}
             </p>
           ) : documents.length === 0 ? (
             <p className="text-xs text-neutral-500">لا مستندات بعد. ارفع ملفاً ليظهر هنا.</p>
