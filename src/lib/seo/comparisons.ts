@@ -3,6 +3,19 @@
  * Pages: /compare/kalmeron-vs-[slug]
  */
 
+import { PLANS } from '@/src/lib/billing/plans';
+
+/**
+ * The free plan's line, taken from the plans config instead of typed eight times.
+ *
+ * It was a typed literal in every comparison until 2026-12-09. If
+ * the ladder moves, eight public pages would have kept promising the old number
+ * with nothing to catch it - the same drift that put a daily limit on the
+ * comparison pages once already (#527). A test now fails if this line and the
+ * config ever disagree.
+ */
+const FREE_PLAN_LINE = `${PLANS.free.monthlyCredits.toLocaleString('en-US')} رسالة شهرياً`;
+
 export interface Comparison {
   slug: string;
   competitorName: string;
@@ -62,7 +75,7 @@ export const COMPARISONS: Comparison[] = [
       { feature: 'API للمطورين', kalmeron: 'yes', competitor: 'yes' },
     ],
     pricingComparison: [
-      { plan: 'مجاني', kalmeron: '100 رسالة شهرياً', competitor: 'محدود' },
+      { plan: 'مجاني', kalmeron: FREE_PLAN_LINE, competitor: 'محدود' },
       { plan: 'فردي', kalmeron: 'لم يُحدد بعد', competitor: '$20/شهر (Plus)' },
       { plan: 'فريق', kalmeron: 'لم يُحدد بعد', competitor: '$25/user/شهر' },
       { plan: 'مؤسسات', kalmeron: 'لم يُحدد بعد', competitor: 'اتصل بنا' },
@@ -100,7 +113,7 @@ export const COMPARISONS: Comparison[] = [
       { feature: 'Computer Use', kalmeron: 'no', competitor: 'yes' },
     ],
     pricingComparison: [
-      { plan: 'مجاني', kalmeron: '100 رسالة شهرياً', competitor: 'محدود يومياً' },
+      { plan: 'مجاني', kalmeron: FREE_PLAN_LINE, competitor: 'محدود يومياً' },
       { plan: 'احترافي', kalmeron: 'لم يُحدد بعد', competitor: '$20/شهر (Pro)' },
       { plan: 'فريق', kalmeron: 'لم يُحدد بعد', competitor: '$30/user/شهر (Team)' },
     ],
@@ -164,7 +177,7 @@ export const COMPARISONS: Comparison[] = [
       { feature: 'استشارة قانونية', kalmeron: 'yes', competitor: 'no' },
     ],
     pricingComparison: [
-      { plan: 'مجاني', kalmeron: '100 رسالة شهرياً', competitor: 'محدود' },
+      { plan: 'مجاني', kalmeron: FREE_PLAN_LINE, competitor: 'محدود' },
       { plan: 'احترافي', kalmeron: 'لم يُحدد بعد', competitor: '$20/شهر' },
     ],
     verdictAr: 'استخدمهما معاً. Lovable لبناء MVP في أيام، كلميرون لإدارة كل شيء حول المنتج (التسويق، المالية، القانون، فريق العمل).',
@@ -199,7 +212,7 @@ export const COMPARISONS: Comparison[] = [
       { feature: 'تخصص ريادة الأعمال', kalmeron: 'yes', competitor: 'no' },
     ],
     pricingComparison: [
-      { plan: 'مجاني', kalmeron: '100 رسالة شهرياً', competitor: 'محدود' },
+      { plan: 'مجاني', kalmeron: FREE_PLAN_LINE, competitor: 'محدود' },
       { plan: 'احترافي', kalmeron: 'لم يُحدد بعد', competitor: '$20/شهر (Advanced)' },
       { plan: 'فريق', kalmeron: 'لم يُحدد بعد', competitor: '$30/user (Workspace)' },
     ],
@@ -235,7 +248,7 @@ export const COMPARISONS: Comparison[] = [
       { feature: 'مصادر مع كل إجابة', kalmeron: 'partial', competitor: 'yes' },
     ],
     pricingComparison: [
-      { plan: 'مجاني', kalmeron: '100 رسالة شهرياً', competitor: '5 Pro searches' },
+      { plan: 'مجاني', kalmeron: FREE_PLAN_LINE, competitor: '5 Pro searches' },
       { plan: 'احترافي', kalmeron: 'لم يُحدد بعد', competitor: '$20/شهر (Pro)' },
       { plan: 'فريق', kalmeron: 'لم يُحدد بعد', competitor: '$40/user (Enterprise)' },
     ],
@@ -270,7 +283,7 @@ export const COMPARISONS: Comparison[] = [
       { feature: 'مناسب للستارت أبس', kalmeron: 'yes', competitor: 'no' },
     ],
     pricingComparison: [
-      { plan: 'مجاني', kalmeron: '100 رسالة شهرياً', competitor: 'لا يوجد' },
+      { plan: 'مجاني', kalmeron: FREE_PLAN_LINE, competitor: 'لا يوجد' },
       { plan: 'احترافي', kalmeron: 'لم يُحدد بعد', competitor: '$30/user' },
       { plan: 'فريق', kalmeron: 'لم يُحدد بعد', competitor: '$200/user (Studio)' },
     ],
@@ -295,7 +308,7 @@ export const COMPARISONS: Comparison[] = [
       { feature: 'تخصص ريادة أعمال', kalmeron: 'yes', competitor: 'no' },
     ],
     pricingComparison: [
-      { plan: 'مجاني', kalmeron: '100 رسالة شهرياً', competitor: 'محدود' },
+      { plan: 'مجاني', kalmeron: FREE_PLAN_LINE, competitor: 'محدود' },
       { plan: 'Pro', kalmeron: 'لم يُحدد بعد', competitor: '$39/شهر' },
     ],
     verdictAr: 'لرواد الأعمال العرب، كلميرون اختيار واضح بسبب التخصص والسعر. Manus لـ general research مفيد.',
@@ -317,7 +330,7 @@ export const COMPARISONS: Comparison[] = [
       { feature: 'العربية', kalmeron: 'yes', competitor: 'partial' },
     ],
     pricingComparison: [
-      { plan: 'Free', kalmeron: '100 رسالة شهرياً', competitor: '50 messages/day' },
+      { plan: 'Free', kalmeron: FREE_PLAN_LINE, competitor: '50 messages/day' },
       { plan: 'Pro', kalmeron: 'لم يُحدد بعد', competitor: '$25' },
     ],
     verdictAr: 'استخدمهما معاً. Lovable لبناء MVP سريع، كلميرون لتشغيل الشركة بعدها.',

@@ -61,7 +61,9 @@ describe('النسخة تقول نفس الرقم ولا تعد بحد يومي'
   it('مقارنة صفحة الأسعار تحمل الرقم الجديد لا القديم', () => {
     const comparisons = readFileSync('src/lib/seo/comparisons.ts', 'utf8');
     expect(comparisons).not.toContain('200 رسالة');
-    expect(comparisons).toContain('100 رسالة شهرياً');
+    // منذ 2026-12-09 الرقم يُقرأ من الإعداد لا يُكتب بيد: لا نسخة ثابتة تنحرف.
+    expect(comparisons).toContain('PLANS.free.monthlyCredits');
+    expect(comparisons).not.toContain("'100 رسالة شهرياً'");
   });
 });
 
@@ -95,6 +97,8 @@ describe('نسخة المقارنات تقول ما ينفّذه الكود', ()
   });
 
   it('الخطة المجانية مكتوبة برقم الإعداد لا برقم قديم', () => {
-    expect(comparisons).toContain(`${PLANS.free.monthlyCredits} رسالة شهرياً`);
+    // منذ 2026-12-09: السطر يُبنى من الإعداد في مكان واحد بدل ثماني نسخ مكتوبة.
+    expect(comparisons).toContain('PLANS.free.monthlyCredits.toLocaleString');
+    expect(comparisons).not.toMatch(/'\d+ رسالة شهرياً'/);
   });
 });
