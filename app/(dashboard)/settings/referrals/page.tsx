@@ -19,6 +19,9 @@ export default function ReferralsPage() {
   const { user } = useAuth();
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
+  // A failed read used to fall through to the empty state, so "the page could not
+  // load" looked exactly like "this account has no referral code yet".
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -28,6 +31,7 @@ export default function ReferralsPage() {
       }
       const token = await user.getIdToken().catch(() => null);
       if (!token) {
+        setLoadError(true);
         setLoading(false);
         return;
       }
@@ -38,8 +42,12 @@ export default function ReferralsPage() {
         });
         if (res.ok) {
           setStats(await res.json());
+          setLoadError(false);
+        } else {
+          setLoadError(true);
         }
       } catch {
+        setLoadError(true);
       }
       setLoading(false);
     };
@@ -83,6 +91,12 @@ export default function ReferralsPage() {
             <p className="text-white/45 mt-2">ادعُ فريقك وأصدقاءك؛ تُسجَّل الإحالة باسمك، والمكافأة غير موصولة بالمحفظة بعد.</p>
           </div>
         </div>
+
+        {loadError && (
+          <div className="rounded-2xl border border-rose-500/25 bg-rose-500/[0.08] p-4 text-sm text-rose-200">
+            تعذّر تحميل بيانات الإحالة. هذا ليس صفراً ولا «لا يوجد كود»: الصفحة لم تستطع القراءة. أعد تحميل الصفحة.
+          </div>
+        )}
 
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
           <div className="text-sm text-white/45">خطوة سريعة</div>
