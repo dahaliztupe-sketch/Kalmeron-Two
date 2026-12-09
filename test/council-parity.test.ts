@@ -75,7 +75,12 @@ vi.mock('@/src/ai/panel', () => ({
 }));
 
 import { POST } from '@/app/api/council/route';
-import { councilCredits, COUNCIL_CREDITS_PER_AGENT, MAX_COUNCIL_AGENTS } from '@/src/lib/billing/council-cost';
+import {
+  councilCredits,
+  COUNCIL_CREDITS_PER_AGENT,
+  FIXED_COUNCIL_CREDITS,
+  MAX_COUNCIL_AGENTS,
+} from '@/src/lib/billing/council-cost';
 
 function post(body: unknown, init: { token?: string } = {}): Promise<Response> {
   const headers: Record<string, string> = {
@@ -109,23 +114,27 @@ describe('council price', () => {
     expect(councilCredits(0)).toBe(1);
   });
 
-  it('is the same number in both routes', () => {
+  it('prices the fixed panel flat and the dynamic council per agent', () => {
+    // Architect ruling, 2026-12-09 (NEEDS_HUMAN #38): the fixed panel is three
+    // credits per request; the dynamic stream is one credit per requested agent.
+    expect(FIXED_COUNCIL_CREDITS).toBe(3);
     const single = readFileSync('app/api/council/route.ts', 'utf8');
     const stream = readFileSync('app/api/council/stream/route.ts', 'utf8');
     for (const source of [single, stream]) {
       expect(source).toContain("from '@/src/lib/billing/council-cost'");
-      expect(source).toContain('councilCredits(');
+      // Neither route reads the old env-tunable per-turn price any more.
+      expect(source).not.toContain('councilTurnCost(');
     }
-    // The flat per-turn price is no longer what this route charges.
-    expect(single).not.toContain('councilTurnCost(');
+    expect(single).toContain('FIXED_COUNCIL_CREDITS');
+    expect(stream).toContain('councilCredits(');
   });
 });
 
 describe('/api/council', () => {
-  it('charges one credit for its one agent, not the old flat three', async () => {
+  it('charges the flat panel price for the fixed panel', async () => {
     const res = await post({ agentName: 'ceo-agent', message: 'ما رأيك في هذه الفكرة؟' }, { token: 'good' });
     expect(res.status).toBe(200);
-    expect(state.charges).toEqual([{ amount: 1, agent: 'Council' }]);
+    expect(state.charges).toEqual([{ amount: FIXED_COUNCIL_CREDITS, agent: 'Council' }]);
   });
 
   it('holds a guest to the Firestore council cap', async () => {

@@ -808,7 +808,7 @@ third party, or deliberately callerless with the reason written down.
 If he still wants them gone, the smallest version is a separate ticket: remove the three pages' calls
 first (plan generation, the department roster, the daily-brief card), then the routes, then the pages.
 
-## 38. The council price changed from 3 credits to 1, on the ticket's instruction (2026-12-09)
+## 38. RESOLVED 2026-12-09 (Ticket #3): the fixed panel is 3 credits, the dynamic council is 1 per agent
 
 Ticket #2 asked both council routes to charge "1 credit per requested agent". `/api/council/stream` had
 charged nothing; `/api/council` charged `councilTurnCost()`, which is 3 by default and tunable with
@@ -829,3 +829,9 @@ Two consequences worth his word:
 Also recorded: `/api/council` has no agent list in its body - it runs exactly one agent per request -
 so "cap requested agents at 5" has no list to cap there. The ceiling applies to `/api/council/stream`,
 which does take a list.
+
+**Resolution (Ticket #3, Task 1).** The architect ruled: keep `COUNCIL_CREDITS_PER_AGENT = 1` for the
+dynamic `/api/council/stream`, and restore `/api/council` to a flat `FIXED_COUNCIL_CREDITS = 3` because
+that route runs the fixed multi-expert panel rather than pricing the one agent its body names. Both
+constants live in `src/lib/billing/council-cost.ts`. `KALMERON_COUNCIL_TURN_COST` is still not read by
+either route; the per-turn knob stays inert, which the ruling accepted.

@@ -6,7 +6,7 @@ import { adminAuth } from '@/src/lib/firebase-admin';
 import { logger } from '@/src/lib/logger';
 import { resolvePlanId } from '@/src/lib/billing/authoritative-plan';
 import { councilEnabled } from '@/src/lib/llm/turn-budget';
-import { councilCredits } from '@/src/lib/billing/council-cost';
+import { FIXED_COUNCIL_CREDITS } from '@/src/lib/billing/council-cost';
 import { consumeGuestQuota, guestIdentity, GUEST_CAP_MESSAGES } from '@/src/lib/plan/guest-cap';
 import { CreditManager, type ChargedBreakdown } from '@/src/lib/billing/credit-manager';
 import { creditRefusalBody } from '@/src/lib/billing/refusal';
@@ -88,18 +88,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // The price is the same one `/api/council/stream` charges: one credit per
-  // agent the request asks for, and this route runs exactly one agent. It used
-  // to charge the flat per-turn council price (3 by default) for that one agent,
-  // so the same council cost different amounts depending on which route ran it.
+  // This route runs the fixed multi-expert panel for one request, so it charges
+  // the flat panel price from `council-cost.ts` - not the per-agent price the
+  // dynamic `/api/council/stream` charges, and not the old env-tunable
+  // per-turn knob that used to price a whole council off one number.
   let councilCharge: { manager: CreditManager; charged: ChargedBreakdown } | null = null;
-  let chargedCredits = councilCredits(1);
+  let chargedCredits = FIXED_COUNCIL_CREDITS;
   if (!isGuest) {
     // The plan is read for the log line only; a failure here must not stop the
     // request, because the charge below reads the wallet itself and throws the
     // same typed error if it cannot.
     const plan = await resolvePlanId(userId).catch(() => null);
-    const credits = councilCredits(1);
+    const credits = FIXED_COUNCIL_CREDITS;
     chargedCredits = credits;
     const creditManager = new CreditManager(userId);
     // The wallet may be unreadable rather than empty: `getUserPlanId` now throws
