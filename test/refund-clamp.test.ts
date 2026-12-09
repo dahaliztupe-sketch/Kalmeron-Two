@@ -145,3 +145,101 @@ describe('refundCredits', () => {
     expect(state.wallet.rolledOverCredits).toBe(501);
   });
 });
+
+/**
+ * جدول توصيف لكاتب الردّ قبل تبديل سقفه بقاعدة `wallet-rules`.
+ *
+ * شرط المالك (2026-12-09): الجدول يُثبَّت أولاً، والقيم المتوقّعة مكتوبة هنا،
+ * وأي صفّ يتغيّر مخرجه يعود إليه قبل التبديل. الصفوف تشمل ما يقرأه مسار
+ * الإيقاف: ردّ بعد إيقاف، وردّ عند السقف، وردّ يقع بعد تصفير شهري، وحالات
+ * `nothing_charged` و`unlimited` و`wallet_missing`.
+ */
+describe('جدول توصيف لكاتب الردّ', () => {
+  const cases: {
+    name: string;
+    wallet: any;
+    charged: any;
+    expectOutcome: string;
+    expectMonthly?: number;
+    expectRollover?: number;
+    expectMoved?: number;
+  }[] = [
+    {
+      name: 'ردّ بعد إيقاف والمحفظة فيها مكان',
+      wallet: { ...baseWallet, monthlyBalance: 40, dailyBalance: 40 },
+      charged: { daily: 0, monthly: 1, rollover: 0, unlimited: false },
+      expectOutcome: 'moved',
+      expectMonthly: 41,
+      expectMoved: 1,
+    },
+    {
+      name: 'ردّ والمحفظة عند السقف',
+      wallet: { ...baseWallet },
+      charged: { daily: 0, monthly: 1, rollover: 0, unlimited: false },
+      expectOutcome: 'moved',
+      expectMonthly: 100,
+      expectMoved: 0,
+    },
+    {
+      name: 'ردّ يقع بعد تصفير شهري (المحفظة أُعيدت إلى الحدّ)',
+      wallet: { ...baseWallet, monthlyBalance: 100, rolledOverCredits: 12 },
+      charged: { daily: 0, monthly: 1, rollover: 0, unlimited: false },
+      expectOutcome: 'moved',
+      expectMonthly: 100,
+      expectRollover: 12,
+      expectMoved: 0,
+    },
+    {
+      name: 'ردّ إلى محفظة على سلم قديم (حدّها المخزَّن 3,000)',
+      wallet: { ...baseWallet, monthlyLimit: 3_000, monthlyBalance: 2_875, dailyLimit: 3_000, dailyBalance: 2_875 },
+      charged: { daily: 0, monthly: 1, rollover: 0, unlimited: false },
+      expectOutcome: 'moved',
+      expectMonthly: 2_876,
+      expectMoved: 1,
+    },
+    {
+      name: 'ردّ إلى الترحيل',
+      wallet: { ...baseWallet, monthlyBalance: 100 },
+      charged: { daily: 0, monthly: 0, rollover: 1, unlimited: false },
+      expectOutcome: 'moved',
+      expectMonthly: 100,
+      expectRollover: 1,
+      expectMoved: 1,
+    },
+    {
+      name: 'لا شيء يُردّ',
+      wallet: { ...baseWallet },
+      charged: { daily: 0, monthly: 0, rollover: 0, unlimited: false },
+      expectOutcome: 'nothing_charged',
+    },
+    {
+      name: 'خطة غير محدودة',
+      wallet: { ...baseWallet },
+      charged: { daily: 0, monthly: 0, rollover: 0, unlimited: true },
+      expectOutcome: 'unlimited',
+    },
+  ];
+
+  it.each(cases)('$name', async ({ wallet, charged, expectOutcome, expectMonthly, expectRollover, expectMoved }) => {
+    state.wallet = { ...wallet };
+    state.tx = [];
+    const { CreditManager } = await import('@/src/lib/billing/credit-manager');
+    const result = await new CreditManager('u1').refundCredits(charged as never, 'test');
+    expect(result.outcome).toBe(expectOutcome);
+    if (expectMonthly !== undefined) expect(state.wallet.monthlyBalance).toBe(expectMonthly);
+    if (expectRollover !== undefined) expect(state.wallet.rolledOverCredits).toBe(expectRollover);
+    if (expectMoved !== undefined) expect(result.moved.amount).toBe(expectMoved);
+  });
+
+  it('محفظة غائبة ليست ردّاً بصفر', async () => {
+    state.wallet = null;
+    state.tx = [];
+    const { CreditManager } = await import('@/src/lib/billing/credit-manager');
+    const result = await new CreditManager('u1').refundCredits(
+      { daily: 0, monthly: 1, rollover: 0, unlimited: false } as never,
+      'test',
+    );
+    expect(result.outcome).toBe('wallet_missing');
+    expect(state.tx).toHaveLength(0);
+  });
+});
