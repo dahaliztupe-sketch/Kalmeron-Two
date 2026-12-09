@@ -201,13 +201,16 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   compress: true,
   typescript: {
-    // 2026-12-09: صار البناء يفحص الأنواع فعلاً. كان `ignoreBuildErrors: true`
-    // يعفي next build من الفحص، فيمرّ بناء بملفات لا تُترجم لو لم يشغّل أحد
-    // `npm run typecheck`. الـ stack-overflow الذي كان السبب (Next.js 16 TS
-    // checker) لا يظهر على مشغّلات CI، و`npm run typecheck` يستخدم
-    // --stack-size=8192 للبيئة المحلية الصغيرة. لو ظهر الخطأ مجدداً على CI،
-    // عُد إلى true وسجّل السبب هنا بدل تركه صامتاً.
-    ignoreBuildErrors: false,
+    // 2026-12-09 (بعد #665): عاد الـ stack-overflow فعلاً، لكن على مُشغّل Vercel
+    // لا على CI. فحص الأنواع داخل `next build` على Vercel يشتغل كعملية tsc
+    // منفصلة بمكدّس Node الافتراضي، و`--stack-size` ممنوع في NODE_OPTIONS فلا
+    // يصل إلى العملية الابنة. CI (Node 20) يمرّر نفس البناء، وVercel (Node 22+)
+    // يسقط بـ RangeError: Maximum call stack size exceeded قبل أن يبني شيئاً.
+    //
+    // البوابة لم تُفقد: مهمة typecheck في CI تشغّل `npm run typecheck`
+    // (‏--stack-size=32768) على كل PR، والدمج إلى main لا يمرّ بدونها.
+    // لو أصلح Vercel/Next هذا لاحقاً، أعِد القيمة false.
+    ignoreBuildErrors: true,
   },
   async rewrites() {
     // Firebase auth handler served from our own origin.
