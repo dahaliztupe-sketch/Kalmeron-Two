@@ -602,6 +602,14 @@ the whole commit, so one malformed wallet took every healthy wallet down with it
 wallets actually reset. Tests: the skip row in the characterization table, and a two-wallet batch where the
 healthy one is written, the malformed one is untouched, and exactly one warning is emitted.
 
+Question left open by the last swap, 2026-12-09 (his, not ours): the old charge split subtracted a negative
+bucket from the request, so a wallet at monthly -3 with 10 in rollover charging 5 took 8 from rollover and
+wrote the monthly bucket to 0; `splitCharge` reads a negative bucket as empty, so the same wallet is charged 5
+from rollover and the -3 stays as it is. No writer produces a negative bucket - a charge never exceeds its
+bucket and the nightly reconcile clamps at zero - so this is a data-error path, and the new behaviour is the
+one that leaves the error visible instead of quietly paying for it. The old behaviour is a guard in
+`splitCharge`, not a change to the charge path, if he wants it back.
+
 ## 30. Six pages promised numbers the code does not produce (read-only finding, 2026-12-07)
 
 Same class, six times in one day: `app/(dashboard)/settings/referrals/page.tsx` promised +500 and +5,000
