@@ -15,7 +15,8 @@
  */
 import { geminiModel } from '@/src/lib/model-ids';
 import { NextRequest, NextResponse } from 'next/server';
-import { streamText, convertToModelMessages, type UIMessage } from 'ai';
+import { convertToModelMessages, type UIMessage } from 'ai';
+import { safeStreamText } from '@/src/lib/llm/gateway';
 import { adminAuth } from '@/src/lib/firebase-admin';
 import { pickProvider } from '@/src/lib/llm/providers';
 import { getModelInstance } from '@/src/lib/llm/adapters';
@@ -203,16 +204,18 @@ async function handleStream(req: NextRequest) {
   let refundAnomaly: string | undefined;
   let result;
   try {
-    result = streamText({
+    // نفس مسار /api/chat: كل نداء نموذج يمرّ عبر البوابة، فتُكتب تكلفته من
+    // أرقام المزوّد في turn_costs بدل أن يُقدَّر من عدد الحروف.
+    result = await safeStreamText({
       model,
       system:
         body.system ??
         'أنت مساعد كلميرون الذكي. أجب بالعربية الفصحى الواضحة بشكل موجز ومفيد.',
       messages: await convertToModelMessages(messages),
-      onChunk: ({ chunk }) => {
+      onChunk: ({ chunk }: { chunk: { type: string; text: string } }) => {
         if (chunk.type === 'text-delta') noteDelivery(chunk.text.length);
       },
-      onFinish: async (event) => {
+      onFinish: async (event: { response?: { modelId?: string }; text?: string; usage?: unknown }) => {
         // معرّف النموذج من المزوّد نفسه حين يذكره، وإلا فالنموذج الذي اخترناه.
         const modelId = event.response?.modelId || chosen.id;
         const cost = costFieldsFor(modelId, readUsage(event));
@@ -239,7 +242,7 @@ async function handleStream(req: NextRequest) {
         const written = peekTurnCost(turnId);
         logger.info({ msg: 'turn_cost_settled', turnId, userId: auth.uid, doc: written });
       },
-      onError: async (error) => {
+      onError: async (error: unknown) => {
         logger.error({
           msg: 'stream_midstream_error',
           turnId,
@@ -250,7 +253,7 @@ async function handleStream(req: NextRequest) {
         void settleTurnRecord(turnId, 'kept');
         await settleTurnCost(turnId, { outcome: 'kept' });
       },
-    });
+    }, { agent: 'ChatStream', userId: auth.uid, suppressCostLine: true });
   } catch (e) {
     // فشل قبل أن يصل حرف واحد: يُرجع ما خُصم، فلا يُحسب جواب لم يوجد.
     if (charge.charged) {

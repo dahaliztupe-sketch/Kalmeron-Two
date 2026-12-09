@@ -3,10 +3,8 @@
  */
 import { geminiModel } from '@/src/lib/model-ids';
 import { NextRequest, NextResponse } from 'next/server';
+import { withMeteredAIGuard, meteredText } from '@/src/lib/llm/metered-route';
 import { z } from 'zod';
-import { adminAuth } from '@/src/lib/firebase-admin';
-import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
-import { generateText } from 'ai';
 import { google } from '@/src/lib/gemini';
 
 export const runtime = 'nodejs';
@@ -23,20 +21,11 @@ const SalesSchema = z.object({
   output: z.enum(['strategy', 'calendar', 'posts', 'full']).default('full'),
 });
 
-async function getUid(req: NextRequest): Promise<string | null> {
-  const h = req.headers.get('Authorization');
-  if (!h?.startsWith('Bearer ')) return null;
-  try {
-    const d = await adminAuth.verifyIdToken(h.slice(7).trim());
-    return d.uid;
-  } catch { return null; }
-}
+export const POST = withMeteredAIGuard(
+  { agent: 'Sales', requireAuth: true, rateLimit: { limit: 10, guestLimit: 3 } },
+  async (req, ctx) => {
 
-export async function POST(req: NextRequest) {
-  const rl = rateLimit(req, { limit: 10, windowMs: 60_000 });
-  if (!rl.success) return rateLimitResponse();
-
-  const uid = await getUid(req);
+  const uid = ctx.userId;
   if (!uid) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 
   let body: unknown;
@@ -59,7 +48,7 @@ export async function POST(req: NextRequest) {
   };
 
   try {
-    const { text } = await generateText({
+    const text = await meteredText(ctx, {
       model: MODEL,
       prompt: `أنت مدير تسويق ومبيعات محترف متخصص في السوق المصري والعربي.
 
@@ -93,4 +82,4 @@ ${channels.length ? `القنوات المفضلة: ${channels.join('، ')}` : '
     logger.error({ event: 'sales_ai_error', error: e instanceof Error ? e.message : String(e) });
     return NextResponse.json({ error: 'ai_error' }, { status: 500 });
   }
-}
+});

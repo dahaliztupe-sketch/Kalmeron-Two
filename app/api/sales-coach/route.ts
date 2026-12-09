@@ -4,27 +4,13 @@
  */
 import { geminiModel } from '@/src/lib/model-ids';
 import { NextRequest, NextResponse } from 'next/server';
-import { generateText } from 'ai';
+import { withMeteredAIGuard, meteredText } from '@/src/lib/llm/metered-route';
 import { google } from '@/src/lib/gemini';
-import { adminAuth } from '@/src/lib/firebase-admin';
-import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
-import xss from 'xss';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const MODEL = google(geminiModel('flash'));
-
-async function softAuth(req: NextRequest): Promise<{ userId: string; isGuest: boolean }> {
-  const auth = req.headers.get('Authorization');
-  if (auth?.startsWith('Bearer ')) {
-    try {
-      const dec = await adminAuth.verifyIdToken(auth.slice(7).trim());
-      return { userId: dec.uid, isGuest: false };
-    } catch { /* fall through */ }
-  }
-  return { userId: 'guest', isGuest: true };
-}
 
 const MODE_PROMPTS: Record<string, (d: Record<string, string>) => string> = {
   script: (d) => `اكتب سكريبت مبيعات احترافي:
@@ -170,15 +156,9 @@ const MODE_PROMPTS: Record<string, (d: Record<string, string>) => string> = {
 `,
 };
 
-export async function POST(request: NextRequest) {
-  const { userId, isGuest } = await softAuth(request);
-  const rl = rateLimit(request, {
-    limit: isGuest ? 3 : 20,
-    windowMs: 60_000,
-    userId: isGuest ? undefined : userId,
-    scope: isGuest ? 'guest' : 'user',
-  });
-  if (!rl.success) return rateLimitResponse();
+export const POST = withMeteredAIGuard(
+  { agent: 'SalesCoach', rateLimit: { limit: 20, guestLimit: 3 } },
+  async (request, ctx) => {
 
   try {
     const body = await request.json();
@@ -188,18 +168,18 @@ export async function POST(request: NextRequest) {
     }
 
     const d = {
-      product: xss(String(body.product ?? '').slice(0, 2000)),
-      productType: xss(String(body.productType ?? 'أخرى').slice(0, 100)),
-      priceRange: xss(String(body.priceRange ?? '').slice(0, 100)),
-      targetCustomer: xss(String(body.targetCustomer ?? '').slice(0, 300)),
-      challenge: xss(String(body.challenge ?? '').slice(0, 300)),
+      product: ctx.sanitize(String(body.product ?? '').slice(0, 2000)),
+      productType: ctx.sanitize(String(body.productType ?? 'أخرى').slice(0, 100)),
+      priceRange: ctx.sanitize(String(body.priceRange ?? '').slice(0, 100)),
+      targetCustomer: ctx.sanitize(String(body.targetCustomer ?? '').slice(0, 300)),
+      challenge: ctx.sanitize(String(body.challenge ?? '').slice(0, 300)),
     };
 
     if (!d.product.trim()) {
       return NextResponse.json({ error: 'product description required' }, { status: 400 });
     }
 
-    const { text } = await generateText({
+    const text = await meteredText(ctx, {
       model: MODEL,
       system: `أنت "مدرّب المبيعات الذكي" في منصة كلميرون — خبير B2B وB2C بخبرة واسعة في السوق المصري.
 
@@ -214,4 +194,4 @@ export async function POST(request: NextRequest) {
     const msg = e instanceof Error ? e.message : 'unknown error';
     return NextResponse.json({ error: msg }, { status: 500 });
   }
-}
+});

@@ -1,26 +1,12 @@
 import { geminiModel } from '@/src/lib/model-ids';
 import { NextRequest, NextResponse } from 'next/server';
-import { generateText } from 'ai';
+import { withMeteredAIGuard, meteredText } from '@/src/lib/llm/metered-route';
 import { google } from '@/src/lib/gemini';
-import { adminAuth } from '@/src/lib/firebase-admin';
-import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
-import xss from 'xss';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const MODEL = google(geminiModel('flash'));
-
-async function softAuth(req: NextRequest): Promise<{ userId: string; isGuest: boolean }> {
-  const auth = req.headers.get('Authorization');
-  if (auth?.startsWith('Bearer ')) {
-    try {
-      const dec = await adminAuth.verifyIdToken(auth.slice(7).trim());
-      return { userId: dec.uid, isGuest: false };
-    } catch { /* fall through */ }
-  }
-  return { userId: 'guest', isGuest: true };
-}
 
 const MODE_PROMPTS: Record<string, (d: Record<string, string>) => string> = {
   experiment: (d) => `أنت Growth Scientist متخصص في تصميم تجارب نمو قابلة للقياس للشركات الناشئة.
@@ -180,15 +166,9 @@ K = مشتركين جدد من كل مستخدم × معدل التحويل
 `,
 };
 
-export async function POST(request: NextRequest) {
-  const { userId, isGuest } = await softAuth(request);
-  const rl = rateLimit(request, {
-    limit: isGuest ? 3 : 15,
-    windowMs: 60_000,
-    userId: isGuest ? undefined : userId,
-    scope: isGuest ? 'guest' : 'user',
-  });
-  if (!rl.success) return rateLimitResponse();
+export const POST = withMeteredAIGuard(
+  { agent: 'GrowthLab', rateLimit: { limit: 15, guestLimit: 3 } },
+  async (request, ctx) => {
 
   try {
     const body = await request.json();
@@ -198,12 +178,12 @@ export async function POST(request: NextRequest) {
     }
 
     const d = {
-      product: xss(String(body.product ?? '').slice(0, 2000)),
-      stage: xss(String(body.stage ?? 'MVP').slice(0, 100)),
-      currentMetrics: xss(String(body.currentMetrics ?? '').slice(0, 500)),
-      budget: xss(String(body.budget ?? '').slice(0, 200)),
-      challenge: xss(String(body.challenge ?? '').slice(0, 500)),
-      experimentIdea: xss(String(body.experimentIdea ?? '').slice(0, 1000)),
+      product: ctx.sanitize(String(body.product ?? '').slice(0, 2000)),
+      stage: ctx.sanitize(String(body.stage ?? 'MVP').slice(0, 100)),
+      currentMetrics: ctx.sanitize(String(body.currentMetrics ?? '').slice(0, 500)),
+      budget: ctx.sanitize(String(body.budget ?? '').slice(0, 200)),
+      challenge: ctx.sanitize(String(body.challenge ?? '').slice(0, 500)),
+      experimentIdea: ctx.sanitize(String(body.experimentIdea ?? '').slice(0, 1000)),
     };
 
     if (mode === 'experiment' && !d.experimentIdea.trim()) {
@@ -213,7 +193,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'product description required' }, { status: 400 });
     }
 
-    const { text } = await generateText({
+    const text = await meteredText(ctx, {
       model: MODEL,
       maxOutputTokens: 4096,
       system: `أنت "خبير النمو" في منصة كلميرون — متخصص في Growth Hacking وبناء استراتيجيات نمو للشركات الناشئة في الأسواق الناشئة.
@@ -229,4 +209,4 @@ export async function POST(request: NextRequest) {
     const msg = e instanceof Error ? e.message : 'unknown error';
     return NextResponse.json({ error: msg }, { status: 500 });
   }
-}
+});

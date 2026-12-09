@@ -1,26 +1,12 @@
 import { geminiModel } from '@/src/lib/model-ids';
 import { NextRequest, NextResponse } from 'next/server';
-import { generateText } from 'ai';
+import { withMeteredAIGuard, meteredText } from '@/src/lib/llm/metered-route';
 import { google } from '@/src/lib/gemini';
-import { adminAuth } from '@/src/lib/firebase-admin';
-import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
-import xss from 'xss';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const MODEL = google(geminiModel('flash'));
-
-async function softAuth(req: NextRequest): Promise<{ userId: string; isGuest: boolean }> {
-  const auth = req.headers.get('Authorization');
-  if (auth?.startsWith('Bearer ')) {
-    try {
-      const dec = await adminAuth.verifyIdToken(auth.slice(7).trim());
-      return { userId: dec.uid, isGuest: false };
-    } catch { /* fall through */ }
-  }
-  return { userId: 'guest', isGuest: true };
-}
 
 const TEMPLATE_PROMPTS: Record<string, (d: Record<string, string>) => string> = {
   employment: (d) => `أنشئ عقد عمل احترافي باللغة العربية وفق قانون العمل المصري رقم 14 لسنة 2025 (الساري من 1 سبتمبر 2025، وألغى القانون 12 لسنة 2003):
@@ -104,22 +90,16 @@ ${d.extra ? `- بنود إضافية: ${d.extra}` : ''}
 ضمّن: نطاق العمل، الجدول الزمني، الدفعات، الملكية الفكرية، إنهاء العقد، المسؤولية.`,
 };
 
-export async function POST(request: NextRequest) {
-  const { userId, isGuest } = await softAuth(request);
-  const rl = rateLimit(request, {
-    limit: isGuest ? 3 : 15,
-    windowMs: 60_000,
-    userId: isGuest ? undefined : userId,
-    scope: isGuest ? 'guest' : 'user',
-  });
-  if (!rl.success) return rateLimitResponse();
+export const POST = withMeteredAIGuard(
+  { agent: 'ArabicTemplates', rateLimit: { limit: 15, guestLimit: 3 } },
+  async (request, ctx) => {
 
   try {
     const body = await request.json();
-    const templateType = xss(String(body.templateType ?? 'employment').slice(0, 50));
+    const templateType = ctx.sanitize(String(body.templateType ?? 'employment').slice(0, 50));
     const fields: Record<string, string> = {};
     for (const key of ['partyA', 'partyB', 'role', 'salary', 'duration', 'location', 'purpose', 'extra', 'companyName', 'founders', 'sector', 'amount', 'description', 'problem', 'solution', 'target', 'traction', 'team', 'financials']) {
-      if (body[key]) fields[key] = xss(String(body[key]).slice(0, 500));
+      if (body[key]) fields[key] = ctx.sanitize(String(body[key]).slice(0, 500));
     }
 
     const promptFn = TEMPLATE_PROMPTS[templateType];
@@ -127,7 +107,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'template type not supported' }, { status: 400 });
     }
 
-    const { text } = await generateText({
+    const text = await meteredText(ctx, {
       model: MODEL,
       system: `أنت متخصص في صياغة العقود والوثائق القانونية والتجارية للشركات الناشئة المصرية. تكتب بأسلوب قانوني واضح يجمع بين الاحترافية والبساطة، مراعياً القوانين المصرية واللوائح المعمول بها.
 
@@ -140,4 +120,4 @@ export async function POST(request: NextRequest) {
     const msg = e instanceof Error ? e.message : 'unknown error';
     return NextResponse.json({ error: msg }, { status: 500 });
   }
-}
+});

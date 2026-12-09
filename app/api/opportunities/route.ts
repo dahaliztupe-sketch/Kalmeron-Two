@@ -6,6 +6,7 @@
  */
 import { geminiModel } from '@/src/lib/model-ids';
 import { NextRequest, NextResponse } from 'next/server';
+import { withMeteredAIGuard, meteredText } from '@/src/lib/llm/metered-route';
 import { adminAuth, adminDb } from '@/src/lib/firebase-admin';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import type { DocumentSnapshot } from 'firebase-admin/firestore';
@@ -105,12 +106,9 @@ export async function GET(req: NextRequest) {
   });
 }
 
-export async function POST(req: NextRequest) {
-  const uid = await authedUserId(req);
-  if (!uid) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
-  const rl = rateLimit(req, { limit: 20, windowMs: 60_000 });
-  if (!rl.success) return rateLimitResponse();
+export const POST = withMeteredAIGuard(
+  { agent: 'Opportunities', requireAuth: true, rateLimit: { limit: 20, guestLimit: 6 } },
+  async (req, ctx) => {
 
   const { query } = await req.json();
   if (!query?.trim()) return NextResponse.json({ error: 'الرجاء وصف شركتك' }, { status: 400 });
@@ -138,7 +136,7 @@ export async function POST(req: NextRequest) {
 
 كن عملياً. ركّز على الفرص المتاحة للشركات المصرية أو العربية.`;
 
-    const { text } = await generateText({
+    const text = await meteredText(ctx, {
       model: MODEL,
       system,
       prompt: `بناءً على هذا الوصف، ما أنسب الفرص المتاحة؟\n\n${query}`,
@@ -148,4 +146,4 @@ export async function POST(req: NextRequest) {
   } catch (e: unknown) {
     return NextResponse.json({ error: 'حدث خطأ أثناء البحث' }, { status: 500 });
   }
-}
+});

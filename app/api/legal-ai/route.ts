@@ -4,27 +4,13 @@
  */
 import { geminiModel } from '@/src/lib/model-ids';
 import { NextRequest, NextResponse } from 'next/server';
-import { generateText } from 'ai';
+import { withMeteredAIGuard, meteredText } from '@/src/lib/llm/metered-route';
 import { google } from '@/src/lib/gemini';
-import { adminAuth } from '@/src/lib/firebase-admin';
-import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
-import xss from 'xss';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const MODEL = google(geminiModel('flash'));
-
-async function softAuth(req: NextRequest): Promise<{ userId: string; isGuest: boolean }> {
-  const auth = req.headers.get('Authorization');
-  if (auth?.startsWith('Bearer ')) {
-    try {
-      const dec = await adminAuth.verifyIdToken(auth.slice(7).trim());
-      return { userId: dec.uid, isGuest: false };
-    } catch { /* fall through */ }
-  }
-  return { userId: 'guest', isGuest: true };
-}
 
 const MODE_PROMPTS: Record<string, (d: Record<string, string>) => string> = {
   contract: (d) => `أعدّ مسوّدة عقد مبسّطة:
@@ -152,15 +138,9 @@ const MODE_PROMPTS: Record<string, (d: Record<string, string>) => string> = {
 `,
 };
 
-export async function POST(request: NextRequest) {
-  const { userId, isGuest } = await softAuth(request);
-  const rl = rateLimit(request, {
-    limit: isGuest ? 3 : 15,
-    windowMs: 60_000,
-    userId: isGuest ? undefined : userId,
-    scope: isGuest ? 'guest' : 'user',
-  });
-  if (!rl.success) return rateLimitResponse();
+export const POST = withMeteredAIGuard(
+  { agent: 'LegalAI', rateLimit: { limit: 15, guestLimit: 3 } },
+  async (request, ctx) => {
 
   try {
     const body = await request.json();
@@ -170,17 +150,17 @@ export async function POST(request: NextRequest) {
     }
 
     const d = {
-      contractType: xss(String(body.contractType ?? 'عقد عمل').slice(0, 100)),
-      description: xss(String(body.description ?? '').slice(0, 2000)),
-      parties: xss(String(body.parties ?? '').slice(0, 300)),
-      specificTerms: xss(String(body.specificTerms ?? '').slice(0, 500)),
+      contractType: ctx.sanitize(String(body.contractType ?? 'عقد عمل').slice(0, 100)),
+      description: ctx.sanitize(String(body.description ?? '').slice(0, 2000)),
+      parties: ctx.sanitize(String(body.parties ?? '').slice(0, 300)),
+      specificTerms: ctx.sanitize(String(body.specificTerms ?? '').slice(0, 500)),
     };
 
     if (!d.description.trim()) {
       return NextResponse.json({ error: 'description required' }, { status: 400 });
     }
 
-    const { text } = await generateText({
+    const text = await meteredText(ctx, {
       model: MODEL,
       system: `أنت "المستشار القانوني الذكي" في منصة كلميرون — خبير في القانون التجاري المصري وقانون الشركات الناشئة.
 
@@ -197,4 +177,4 @@ export async function POST(request: NextRequest) {
     const msg = e instanceof Error ? e.message : 'unknown error';
     return NextResponse.json({ error: msg }, { status: 500 });
   }
-}
+});

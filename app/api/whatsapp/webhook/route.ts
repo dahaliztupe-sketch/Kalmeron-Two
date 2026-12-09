@@ -1,6 +1,5 @@
 import { geminiModel } from '@/src/lib/model-ids';
 import { NextRequest, NextResponse } from 'next/server';
-import { generateText } from 'ai';
 import { google } from '@/src/lib/gemini';
 import { adminDb } from '@/src/lib/firebase-admin';
 import crypto from 'crypto';
@@ -8,6 +7,10 @@ import { CEO_SYSTEM_PROMPT } from '@/src/ai/agents/ceo/prompt';
 import { CHRO_SYSTEM_PROMPT } from '@/src/ai/agents/chro/prompt';
 import { HIRING_ADVISOR_PROMPT } from '@/src/ai/agents/hiring-advisor/prompt';
 import { sanitizeLogValue } from '@/src/lib/security/sanitize-log';
+import { rateLimitAgentAsync } from '@/src/lib/security/rate-limit';
+import { meteredText } from '@/src/lib/llm/metered-route';
+import { sanitizeInput } from '@/src/lib/security/prompt-guard';
+import { redactPii } from '@/src/lib/security/pii-redactor';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -191,6 +194,20 @@ export async function POST(request: NextRequest) {
 
   const phoneNumber = from.replace('whatsapp:', '');
 
+  // Per-sender bound. Twilio retries a webhook when we answer slowly, so the
+  // counter is keyed on the sender's number rather than on the request: one
+  // number cannot drive more than ten model calls a minute, and a retry storm
+  // from a single sender cannot spend the shared model budget.
+  const senderLimit = await rateLimitAgentAsync(
+    undefined,
+    'whatsapp_inbound',
+    { limit: 10, windowMs: 60_000 },
+    phoneNumber,
+  );
+  if (!senderLimit.allowed) {
+    return twimlReply('وصلت رسائل كثيرة من هذا الرقم في وقت قصير. انتظر دقيقة ثم أعد المحاولة.');
+  }
+
   // Check if this message is an OTP verification attempt (6 digits only)
   const otpMatch = body.trim().match(/^\d{6}$/);
   if (otpMatch) {
@@ -215,10 +232,20 @@ export async function POST(request: NextRequest) {
   const agentNameAr = targetAgent?.nameAr ?? 'المساعد العام';
 
   try {
-    const { text: aiReply } = await generateText({
+    // The webhook has no signed-in user: it bills the model call to a channel
+    // principal so `turn_costs` still carries the real tokens and cost, and the
+    // inbound text is sanitized before it reaches the prompt.
+    const channelContext = {
+      userId: null,
+      isGuest: false,
+      sanitize: (input: string) => redactPii(sanitizeInput(input)).redacted,
+      gateway: () => ({ agent: 'WhatsAppWebhook', userId: `system:whatsapp:${phoneNumber}` }),
+      charge: null,
+    };
+    const aiReply = await meteredText(channelContext, {
       model: MODEL,
       system: agentSystem,
-      prompt: body.trim(),
+      prompt: channelContext.sanitize(body.trim()),
       maxOutputTokens: 500,
     });
 
