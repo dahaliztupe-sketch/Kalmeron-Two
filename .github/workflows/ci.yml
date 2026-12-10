@@ -72,12 +72,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          # 22, not 20: Vitest 5's default reporter builds its failure summary
-          # with Map.groupBy, which Node 20 does not have. On 20 a failing run
-          # crashes inside the reporter before it can print the failing test
-          # names, and the junit file is not flushed either, so CI went red
-          # without saying what broke. Production runs Node 26, so 22 is
-          # closer to what the code actually runs on.
+          # Node 22 is the minimum this job can run on: Vitest 5's default
+          # reporter builds its failure summary with Map.groupBy, which Node 20
+          # does not have. On 20 a failing run crashed inside the reporter
+          # before it could print the failing test names, and the junit file
+          # was not flushed either. Every job now runs 22, the same major as the
+          # Vercel runtime pinned in #668.
           node-version: "22"
           cache: "npm"
       - run: npm ci --no-audit --no-fund
