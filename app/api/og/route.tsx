@@ -1,6 +1,7 @@
 import { BRAND } from '@/src/lib/brand';
 import { ImageResponse } from 'next/og';
 import type { NextRequest } from 'next/server';
+import { SITE_URL } from '@/src/lib/site';
 
 export const runtime = 'edge';
 
@@ -146,7 +147,7 @@ function buildOg(title: string, subtitle: string, label: string) {
           fontSize: '20px',
         }}
       >
-        <span>kalmeron-two.vercel.app</span>
+        <span>{SITE_URL.replace(/^https?:\/\//, "")}</span>
         <span>{label === 'كلميرون' || label === 'DEFAULT' ? '' : ''}</span>
       </div>
     </div>

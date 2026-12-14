@@ -6,8 +6,21 @@
 /** Contact address confirmed by the owner (2026-11-26). Personal Gmail until a project domain exists. */
 export const CONTACT_EMAIL = "abdalrahman32008@gmail.com";
 
+/**
+ * The site's own address, resolved once.
+ *
+ * This used to be a second, independent knob: `NEXT_PUBLIC_SITE_URL` here and
+ * `NEXT_PUBLIC_APP_URL` in `resolveBaseUrl` below, with the production host
+ * written out again wherever a link was built. Setting one variable moved some
+ * links and left the rest pointing at the Vercel host - including the links in
+ * the alert emails, which a user clicks.
+ *
+ * Now there is one order: an explicit `NEXT_PUBLIC_SITE_URL`, then everything
+ * `resolveBaseUrl` already knows (Replit, `NEXT_PUBLIC_APP_URL`, Vercel's own
+ * production host), then the known live host.
+ */
 export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || "https://kalmeron-two.vercel.app"
+  process.env.NEXT_PUBLIC_SITE_URL?.trim() || resolveBaseUrl()
 ).replace(/\/+$/, "");
 
 /**

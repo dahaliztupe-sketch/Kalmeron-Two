@@ -25,6 +25,7 @@
 
 import { adminDb } from '@/src/lib/firebase-admin';
 import { logger } from '@/src/lib/logger';
+import { SITE_URL } from '@/src/lib/site';
 
 const COLLECTION = 'referrals';
 
@@ -173,7 +174,7 @@ export async function getReferralStats(uid: string, baseUrl?: string): Promise<R
     logger.warn({ err: e, uid, msg: 'Failed to load referral stats' });
   }
 
-  const root = baseUrl || process.env.NEXT_PUBLIC_APP_URL || 'https://kalmeron-two.vercel.app';
+  const root = baseUrl || SITE_URL;
   const shareUrl = `${root}/auth/signup?ref=${encodeURIComponent(code)}`;
 
   return {

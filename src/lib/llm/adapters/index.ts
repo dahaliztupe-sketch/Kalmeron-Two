@@ -8,6 +8,7 @@
  */
 import type { LanguageModel } from 'ai';
 import type { ProviderId } from '../providers';
+import { SITE_URL } from '@/src/lib/site';
 
 export async function getModelInstance(
   provider: ProviderId,
@@ -24,7 +25,7 @@ export async function getModelInstance(
         apiKey: process.env.OPENROUTER_API_KEY ?? '',
         // OpenRouter recommends headers for analytics + rate-limit fairness.
         headers: {
-          'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL ?? 'https://kalmeron-two.vercel.app',
+          'HTTP-Referer': SITE_URL,
           'X-Title': 'Kalmeron AI Studio',
         },
       });

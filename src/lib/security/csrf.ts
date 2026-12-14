@@ -17,11 +17,14 @@
 
 import { headers } from "next/headers";
 import type { NextRequest } from "next/server";
+import { SITE_URL } from '@/src/lib/site';
 
 const ALLOWED_ORIGINS = [
   process.env.NEXT_PUBLIC_APP_URL,
   process.env.NEXT_PUBLIC_SITE_URL,
-  "https://kalmeron-two.vercel.app",
+  // The resolved site URL, so a domain change moves the allowed origin with the
+  // links instead of leaving the old host behind as a second, silent entry.
+  SITE_URL,
 ].filter(Boolean) as string[];
 
 export class CsrfError extends Error {

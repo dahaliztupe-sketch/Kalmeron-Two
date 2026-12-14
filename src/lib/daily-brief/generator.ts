@@ -9,6 +9,7 @@ import { redactPii } from '@/src/lib/security/pii-redactor';
 import { adminDb } from '@/src/lib/firebase-admin';
 import { buildKey, withCache, TTL } from '@/src/lib/cache/firestore-cache';
 import { governedFor } from '@/src/lib/llm/governed';
+import { SITE_URL } from '@/src/lib/site';
 
 const gov = governedFor('daily-brief');
 
@@ -273,8 +274,8 @@ export function formatBriefForChannel(brief: DailyBrief, channel: 'whatsapp' | '
   }).join(sep);
 
   const footer = channel === 'whatsapp'
-    ? '\n\n— كلميرون | https://kalmeron-two.vercel.app/daily-brief'
-    : '\n\nافتح الإيجاز كاملاً: https://kalmeron-two.vercel.app/daily-brief';
+    ? `\n\n— كلميرون | ${SITE_URL}/daily-brief`
+    : `\n\nافتح الإيجاز كاملاً: ${SITE_URL}/daily-brief`;
 
   return `${header}${sigLines}${sep}${body}${footer}`;
 }

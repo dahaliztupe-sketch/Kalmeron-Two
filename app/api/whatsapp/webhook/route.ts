@@ -12,6 +12,7 @@ import { meteredText } from '@/src/lib/llm/metered-route';
 import { emptyUsage, flushUsage } from '@/src/lib/billing/route-usage';
 import { sanitizeInput } from '@/src/lib/security/prompt-guard';
 import { redactPii } from '@/src/lib/security/pii-redactor';
+import { SITE_URL } from '@/src/lib/site';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -223,7 +224,7 @@ export async function POST(request: NextRequest) {
   const userId = await lookupUserIdByPhone(from);
 
   if (!userId) {
-    return twimlReply('هذا الرقم غير مسجَّل أو لم يُفعَّل في منصة كلميرون. سجّل في kalmeron-two.vercel.app ثم أرسل رمز التحقق هنا.');
+    return twimlReply('هذا الرقم غير مسجَّل أو لم يُفعَّل في منصة كلميرون. سجّل في ${SITE_URL.replace(/^https?:\/\//, "")} ثم أرسل رمز التحقق هنا.');
   }
 
   // Detect which agent should handle this message

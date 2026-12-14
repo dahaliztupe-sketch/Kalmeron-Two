@@ -17,6 +17,7 @@ import { adminAuth, adminDb } from '@/src/lib/firebase-admin';
 import { getPlan, getStripePriceIds, type PlanId, type BillingCycle } from '@/src/lib/billing/plans';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import { logger } from '@/src/lib/logger';
+import { SITE_URL } from '@/src/lib/site';
 
 export const runtime = 'nodejs';
 
@@ -100,7 +101,7 @@ export async function POST(req: NextRequest) {
       await userRef.set({ stripeCustomerId: customerId }, { merge: true });
     }
 
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://kalmeron-two.vercel.app';
+    const baseUrl = SITE_URL;
     const plan = getPlan(planId);
     const session = await stripe.checkout.sessions.create({
       mode: 'subscription',
