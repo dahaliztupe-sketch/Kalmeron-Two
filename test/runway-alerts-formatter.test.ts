@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { formatRunwayEmail } from "@/app/api/cron/runway-alerts/route";
 import { BRAND } from "@/src/lib/brand";
+import { SITE_URL } from "@/src/lib/site";
 
 describe("formatRunwayEmail", () => {
   it("renders Arabic subject with formatted months", () => {
@@ -18,7 +19,9 @@ describe("formatRunwayEmail", () => {
     // 60k / 30k = 2 months
     expect(out.subject).toMatch(/شهر|mo|2/);
     expect(out.text).toContain("أهلاً أحمد");
-    expect(out.text).toContain("https://kalmeron-two.vercel.app/free-tools/cash-runway");
+    // The link is built from the resolved site URL, not a copy of the host, so a
+    // domain change moves it here too.
+    expect(out.text).toContain(`${SITE_URL}/free-tools/cash-runway`);
   });
 
   it("uses neutral greeting when name is missing", () => {
