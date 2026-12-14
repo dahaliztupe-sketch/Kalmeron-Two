@@ -27,8 +27,17 @@
  * A route that uses this cannot serve an anonymous request past the guest cap,
  * cannot serve a signed-in request without a wallet check, and cannot reach a
  * provider without going through the gateway.
+ *
+ * The charge is also written down before it is taken, in `chat_turns`. The
+ * invocation is torn down when the platform deadline lands (measured for chat on
+ * 2026-12-08), so the refund below only runs if the request survives to the end
+ * of the handler - and the gateway's own default window (60 seconds per attempt,
+ * one retry) is longer than the function ceiling. A charge with no record was
+ * simply lost in that case. With the record, the stale-turn sweeper closes it
+ * under the same rule as an abandoned chat turn.
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
 import { adminAuth } from '@/src/lib/firebase-admin';
 import { logger } from '@/src/lib/logger';
 import { geminiModel } from '@/src/lib/model-ids';
@@ -43,6 +52,12 @@ import {
 } from '@/src/lib/billing/credit-manager';
 import { creditRefusalBody } from '@/src/lib/billing/refusal';
 import { refundLogFields } from '@/src/lib/chat/refund-log';
+import {
+  noteChargeFailed,
+  noteTurnCharge,
+  openTurn,
+  settleTurnRecord,
+} from '@/src/lib/chat/turn-registry';
 import { safeGenerateText, type GatewayContext } from '@/src/lib/llm/gateway';
 import {
   addCallUsage,
@@ -154,8 +169,17 @@ export function withMeteredAIGuard(
       );
     }
 
+    // Written before the charge, so a kill later still leaves something to find.
+    // A guest has no wallet and no record: settling one would create a document
+    // for a turn that never existed.
+    const recordOpened = !isGuest && !!userId;
+    const turnId = `metered-${options.agent.toLowerCase()}-${randomUUID()}`;
+    const closeTurn = async (status: 'kept' | 'refunded'): Promise<void> => {
+      if (recordOpened) await settleTurnRecord(turnId, status);
+    };
     let charge: { manager: CreditManager; charged: ChargedBreakdown } | null = null;
     if (!isGuest && userId) {
+      await openTurn(turnId, userId, undefined, { chargePending: true });
       const manager = new CreditManager(userId);
       let result: Awaited<ReturnType<CreditManager['consumeCredits']>>;
       try {
@@ -166,6 +190,7 @@ export function withMeteredAIGuard(
           // answering "no credits" would be a lie and serving the call would be
           // a free one. Same body the council route returns.
           logger.error({ msg: 'metered_route_billing_unavailable', agent: options.agent, userId });
+          await noteChargeFailed(turnId, 'billing_unavailable');
           return NextResponse.json(
             {
               error: 'billing_unavailable',
@@ -182,12 +207,17 @@ export function withMeteredAIGuard(
           userId,
           err: e instanceof Error ? e.message : String(e),
         });
+        await noteChargeFailed(turnId, 'charge_failed');
         return NextResponse.json({ error: 'charge_failed', retryable: true }, { status: 500 });
       }
       if (!result.success) {
+        await noteChargeFailed(turnId, 'credits_exhausted');
         return NextResponse.json(creditRefusalBody(result), { status: 402 });
       }
       if (result.charged) charge = { manager, charged: result.charged };
+      // The amount that actually left the wallet, on the record, before any
+      // provider call.
+      await noteTurnCharge(turnId, result.charged ?? undefined);
     }
 
     // بلا هذا العدّاد يبقى استهلاك هذه المسارات خارج `usage_daily` تماماً:
@@ -212,7 +242,10 @@ export function withMeteredAIGuard(
     try {
       response = await handler(req, ctx);
     } catch (e) {
-      await refund(charge, options.agent, userId, 'handler_threw');
+      const refunded = await refund(charge, options.agent, userId, 'handler_threw');
+      // Only a refund that moved closes the record. A refund that failed leaves it
+      // open, so the sweeper - not a lost write - decides its fate later.
+      if (refunded) await closeTurn('refunded');
       logger.error({
         msg: 'metered_route_handler_threw',
         agent: options.agent,
@@ -228,7 +261,10 @@ export function withMeteredAIGuard(
     // is the caller's own bad request: also refunded, because no answer was
     // produced. Only a real answer keeps the credit.
     if (response.status >= 400) {
-      await refund(charge, options.agent, userId, `status_${response.status}`);
+      const refunded = await refund(charge, options.agent, userId, `status_${response.status}`);
+      if (refunded) await closeTurn('refunded');
+    } else {
+      await closeTurn('kept');
     }
     // الاستهلاك يُكتب في الحالتين: الخصم قد يُرَدّ، أما رموز المزوّد فلا يُرَدّ.
     await flushUsage(usageBucket, usage);
@@ -236,21 +272,27 @@ export function withMeteredAIGuard(
   };
 }
 
+/**
+ * Gives the charge back. Returns whether the credits actually moved, so the
+ * caller only closes the turn record on a refund that happened: a failed refund
+ * leaves the record open for the sweeper instead of claiming money came back.
+ */
 async function refund(
   charge: { manager: CreditManager; charged: ChargedBreakdown } | null,
   agent: string,
   userId: string | null,
   reason: string,
-): Promise<void> {
-  if (!charge) return;
+): Promise<boolean> {
+  if (!charge) return false;
   try {
     const result = await charge.manager.refundCredits(charge.charged, `${agent.toLowerCase()}_${reason}`);
     const fields = refundLogFields(charge.charged, result);
     if (fields.anomaly) {
       logger.error({ msg: 'metered_route_refund_wallet_missing', agent, userId, ...fields });
-    } else {
-      logger.info({ msg: 'metered_route_refunded', agent, userId, reason, ...fields });
+      return false;
     }
+    logger.info({ msg: 'metered_route_refunded', agent, userId, reason, ...fields });
+    return true;
   } catch (e) {
     logger.error({
       msg: 'metered_route_refund_failed',
@@ -259,6 +301,7 @@ async function refund(
       reason,
       cause: e instanceof Error ? e.message : String(e),
     });
+    return false;
   }
 }
 
