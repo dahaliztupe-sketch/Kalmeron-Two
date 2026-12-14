@@ -17,14 +17,17 @@
 
 import { headers } from "next/headers";
 import type { NextRequest } from "next/server";
-import { SITE_URL } from '@/src/lib/site';
+import { KNOWN_LIVE_URL, SITE_URL } from '@/src/lib/site';
 
 const ALLOWED_ORIGINS = [
   process.env.NEXT_PUBLIC_APP_URL,
   process.env.NEXT_PUBLIC_SITE_URL,
   // The resolved site URL, so a domain change moves the allowed origin with the
-  // links instead of leaving the old host behind as a second, silent entry.
+  // links; plus the host the deployment serves today, because a CSRF check must
+  // accept the real production origin even when an environment variable points
+  // the app somewhere else.
   SITE_URL,
+  KNOWN_LIVE_URL,
 ].filter(Boolean) as string[];
 
 export class CsrfError extends Error {

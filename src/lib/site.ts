@@ -19,6 +19,16 @@ export const CONTACT_EMAIL = "abdalrahman32008@gmail.com";
  * `resolveBaseUrl` already knows (Replit, `NEXT_PUBLIC_APP_URL`, Vercel's own
  * production host), then the known live host.
  */
+/**
+ * The host the deployment actually serves today.
+ *
+ * Exported because one caller needs it as a fact rather than as a fallback: the
+ * CSRF allow-list has to accept the production origin even when an environment
+ * variable points the app somewhere else, and writing the literal there again is
+ * what this change is removing.
+ */
+export const KNOWN_LIVE_URL = "https://kalmeron-two.vercel.app";
+
 export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL?.trim() || resolveBaseUrl()
 ).replace(/\/+$/, "");
@@ -47,5 +57,5 @@ export function resolveBaseUrl(env: Record<string, string | undefined> = process
   const vercelHost = (env.VERCEL_PROJECT_PRODUCTION_URL || env.VERCEL_URL || "").trim();
   if (vercelHost) return `https://${vercelHost}`.replace(/\/+$/, "");
 
-  return "https://kalmeron-two.vercel.app";
+  return KNOWN_LIVE_URL;
 }
