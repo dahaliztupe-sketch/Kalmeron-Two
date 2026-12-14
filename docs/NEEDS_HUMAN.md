@@ -82,6 +82,18 @@ The same paragraph adds a second rule: the service must not be "directed towards
 
 GitHub reports a failing check named "CodeQL: 1 configuration not found" on pull requests. The CodeQL analysis workflow itself passes. Fixing it needs repository settings access (Settings → Code security); the automation token has Contents and Pull request write only, no security scope.
 
+**Checked again 2026-12-15 (eight PRs merged that night).** The same message reads
+`neutral` on the commits already on `main` (#676, #677, #679, #680, #681) and
+`failure` on the PRs opened afterwards, with both `Analyze (actions)` and
+`Analyze (javascript-typescript)` green in every case and no finding reported. So
+the red check is the repository's configuration state, not the diff: this repo
+runs an advanced CodeQL workflow for two languages while a second, default-setup
+configuration appears to be expected as well. Nothing in a branch can change it.
+Until he opens Settings → Code security and settles whether default or advanced
+setup is the one in use, PRs are merged with every substantive check green and
+this one red, which is the owner's call recorded here rather than a rule bent in
+silence.
+
 ## 5. Signup funnel stage (resolved in code)
 
 `/api/auth/mark-signup` existed but nothing called it, so the first funnel stage was always zero. `contexts/AuthContext.tsx` now calls it once when Google returns a brand-new account (popup and redirect flows). Residual: nobody has watched the number move in production yet, because that needs a real sign-up.
