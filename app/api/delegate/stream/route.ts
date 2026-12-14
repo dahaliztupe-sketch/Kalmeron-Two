@@ -24,7 +24,7 @@
  *   - `traceId` مطلوب صراحةً. القناة `all` تبثّ أحداث كل المستخدمين، فلا
  *     تُفتح إلا لمشرف منصة (`PLATFORM_ADMIN_UIDS`)؛ أي مستخدم آخر = 403.
  *   - لا ترويسة CORS مفتوحة: الطلب من نفس المصدر فقط.
- *   - انتهاء المهلة التلقائية = 5 دقائق.
+ *   - انتهاء المهلة التلقائية = نافذة واحدة (`MAX_STREAM_MS`)، داخل `maxDuration`.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -35,8 +35,22 @@ import { delegationBus, type DelegationEvent } from '@/src/ai/organization/deleg
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** مهلة الاتصال الأقصى = 5 دقائق. */
-const MAX_STREAM_MS = 5 * 60 * 1000;
+/**
+ * سقف الدالة. كان المسار يعلن مهلة اتصال خمس دقائق ولا يعلن أي `maxDuration`،
+ * فيقتل المنصّة الاستدعاء عند سقفه الافتراضي قبل ذلك بكثير: لا يصل حدث
+ * `stream_timeout` أبداً، والوعد الخمس دقائق في الرسالة غير صحيح.
+ *
+ * الرقم يجب أن يُكتب حرفياً: Next يقرأ هذا الحقل ثابتاً وقت البناء.
+ */
+export const maxDuration = 60;
+
+/**
+ * نافذة الاتصال الواحدة، داخل سقف الدالة بهامش يكفي لإغلاق نظيف.
+ *
+ * التفويض نفسه قد يستمر أطول من نافذة واحدة، فلا تُعلَن نهايته: العميل يعيد
+ * الاتصال بنافذة جديدة (src/hooks/useDelegationStream.ts) ويستمر التتبع.
+ */
+const MAX_STREAM_MS = 55_000;
 /** فترة نبضة القلب = 15 ثانية. */
 const HEARTBEAT_MS = 15_000;
 
@@ -143,7 +157,11 @@ export async function GET(req: NextRequest) {
 
       // 4. إغلاق تلقائي بعد MAX_STREAM_MS
       timeoutTimer = setTimeout(() => {
-        send('stream_timeout', { message: 'انتهت مهلة الاتصال (5 دقائق)', timestamp: Date.now() });
+        send('stream_timeout', {
+          message: `انتهت نافذة التتبع (${Math.round(MAX_STREAM_MS / 1000)} ثانية) وسيُعاد الاتصال لمتابعة التفويض نفسه`,
+          windowMs: MAX_STREAM_MS,
+          timestamp: Date.now(),
+        });
         close();
       }, MAX_STREAM_MS);
     },

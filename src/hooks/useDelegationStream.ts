@@ -16,6 +16,15 @@ export interface StreamStatus {
   completed: boolean;
 }
 
+/**
+ * كم نافذة متابعة يقبلها العميل قبل أن يعلن انتهاء المهلة.
+ *
+ * الخادم يغلق الاتصال طوعاً داخل `maxDuration` (نافذة واحدة)، والتفويض قد
+ * يستمر أطول، فيُعاد الاتصال بنافذة جديدة. الحدّ يمنع حلقة لا تنتهي حين لا
+ * يكتمل التفويض أبداً: 12 نافذة ≈ 11 دقيقة من التتبع.
+ */
+const MAX_STREAM_WINDOWS = 12;
+
 export function useDelegationStream(
   traceId: string | null,
   idToken: string | null,
@@ -24,6 +33,8 @@ export function useDelegationStream(
   const [events, setEvents] = useState<DelegationEvent[]>([]);
   const [status, setStatus] = useState<StreamStatus>({ connected: false, error: null, completed: false });
   const esRef = useRef<EventSource | null>(null);
+  /** كم نافذة أُعيد الاتصال بها منذ آخر حدث نهائي. */
+  const windowsRef = useRef(0);
 
   const connect = useCallback(() => {
     if (!traceId || !idToken) return;
@@ -49,6 +60,7 @@ export function useDelegationStream(
           setEvents(prev => [...prev, data]);
 
           if (type === 'delegation_completed' || type === 'delegation_failed') {
+            windowsRef.current = 0;
             setStatus(s => ({ ...s, completed: true }));
           }
         } catch { /* تجاهل أحداث غير صالحة */ }
@@ -60,9 +72,16 @@ export function useDelegationStream(
       es.close();
     });
 
+    // نافذة الخادم أقصر من سقف المنصة، فيُغلق الاتصال طوعاً قبل أن تقتله.
+    // التفويض قد يستمر أطول من نافذة واحدة، فإعادة الاتصال هي المتابعة لا خطأ.
     es.addEventListener('stream_timeout', () => {
-      setStatus(s => ({ ...s, completed: true, connected: false, error: 'انتهت مهلة الاتصال' }));
+      windowsRef.current += 1;
       es.close();
+      if (windowsRef.current >= MAX_STREAM_WINDOWS) {
+        setStatus(s => ({ ...s, completed: true, connected: false, error: 'انتهت مهلة الاتصال' }));
+        return;
+      }
+      connect();
     });
 
     es.onerror = () => {
@@ -76,6 +95,7 @@ export function useDelegationStream(
   }, []);
 
   const reset = useCallback(() => {
+    windowsRef.current = 0;
     disconnect();
     setEvents([]);
     setStatus({ connected: false, error: null, completed: false });
