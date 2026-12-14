@@ -8,7 +8,11 @@ import { z } from 'zod';
 import { google } from '@/src/lib/gemini';
 
 export const runtime = 'nodejs';
+
 export const dynamic = 'force-dynamic';
+
+/** سقف الدالة: نافذة البوابة أطول من سقف المنصّة (انظر metered-route.ts). */
+export const maxDuration = 60;
 
 const MODEL = google(geminiModel('flash'));
 
