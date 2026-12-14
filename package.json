@@ -117,7 +117,7 @@
     "docx": "^9.16.2",
     "exceljs": "^4.4.0",
     "firebase": "^13.5.0",
-    "firebase-admin": "^13.10.0",
+    "firebase-admin": "^14.6.0",
     "langfuse": "^3.39.2",
     "lucide-react": "^1.89.0",
     "mathjs": "^15.3.0",
