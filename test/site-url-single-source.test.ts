@@ -59,12 +59,20 @@ describe('the production host is written in exactly one place', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('the two env knobs are read in one place', () => {
+  it('reads the old knob only where it is being checked for a dev host', () => {
+    // Three files read NEXT_PUBLIC_APP_URL directly on purpose: robots and the
+    // sitemap must recognise a dev URL and refuse to advertise it, and the CSRF
+    // list must accept an origin an operator set under the old name. Everything
+    // that BUILDS a URL goes through SITE_URL.
+    const allowed = new Set([
+      join('app', 'robots.ts'),
+      join('app', 'sitemap.ts'),
+      join('src', 'lib', 'security', 'csrf.ts'),
+    ]);
     const offenders = [...sourceFiles('app'), ...sourceFiles('src')]
       .filter((file) => file !== join('src', 'lib', 'site.ts'))
-      .filter((file) => readFileSync(file, 'utf8').includes('process.env.NEXT_PUBLIC_APP_URL'));
-    // csrf keeps reading it because an operator may set the old variable there
-    // deliberately; everything that builds a URL goes through SITE_URL.
-    expect(offenders.every((file) => file.endsWith(join('security', 'csrf.ts')))).toBe(true);
+      .filter((file) => readFileSync(file, 'utf8').includes('process.env.NEXT_PUBLIC_APP_URL'))
+      .filter((file) => !allowed.has(file));
+    expect(offenders).toEqual([]);
   });
 });
