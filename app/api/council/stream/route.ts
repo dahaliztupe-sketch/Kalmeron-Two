@@ -18,7 +18,6 @@ import {
   openTurn,
   settleTurnRecord,
 } from '@/src/lib/chat/turn-registry';
-import { COUNCIL_ROUTE_MAX_DURATION_S } from '@/src/lib/council/deadline';
 import { emptyUsage, flushUsage, GUEST_USAGE_BUCKET } from '@/src/lib/billing/route-usage';
 
 export const runtime = 'nodejs';
@@ -30,8 +29,13 @@ export const runtime = 'nodejs';
  * than the budget it hands itself: the invocation is killed mid-stream, no
  * settlement runs, and the charge stays on a wallet that received nothing. The
  * chat routes have declared this ceiling since they were built.
+ *
+ * The number has to be written here as a literal: Next reads this field
+ * statically at build time and refuses an imported constant. It must equal
+ * `COUNCIL_ROUTE_MAX_DURATION_S` in src/lib/council/deadline.ts, and the test
+ * that holds the four ceilings together fails if the two drift apart.
  */
-export const maxDuration = COUNCIL_ROUTE_MAX_DURATION_S;
+export const maxDuration = 60;
 
 /** The Firestore guest counter this surface draws on. */
 const GUEST_KIND = 'councils' as const;

@@ -26,7 +26,10 @@ describe('council deadlines agree with each other', () => {
   });
 
   it('the route declares the function ceiling instead of running on the platform default', () => {
-    expect(route).toContain('export const maxDuration = COUNCIL_ROUTE_MAX_DURATION_S;');
+    // Next parses this field statically, so the route must carry the literal and
+    // this test is what keeps the literal equal to the shared constant.
+    expect(route).toContain(`export const maxDuration = ${COUNCIL_ROUTE_MAX_DURATION_S};`);
+    expect(route).not.toContain('export const maxDuration = COUNCIL_ROUTE_MAX_DURATION_S;');
   });
 
   it('the browser waits on the shared constant, not a literal', () => {
