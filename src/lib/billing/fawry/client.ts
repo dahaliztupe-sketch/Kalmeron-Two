@@ -26,6 +26,7 @@
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
+import { SITE_URL } from '@/src/lib/site';
 
 export const FAWRY_PAYMENT_METHODS = ['PAYATFAWRY', 'CARD', 'MWALLET', 'VALU'] as const;
 export type FawryPaymentMethod = (typeof FAWRY_PAYMENT_METHODS)[number];
@@ -173,7 +174,7 @@ export function getFawryConfig() {
     baseUrl: fawryBaseUrl() ?? '',
     merchantCode: process.env.FAWRY_MERCHANT_CODE,
     secureKey: process.env.FAWRY_SECURITY_KEY,
-    publicBaseUrl: process.env.FAWRY_PUBLIC_BASE_URL ?? process.env.NEXT_PUBLIC_APP_URL,
+    publicBaseUrl: process.env.FAWRY_PUBLIC_BASE_URL ?? SITE_URL,
   };
 }
 

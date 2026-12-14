@@ -15,6 +15,7 @@ export const metadata: Metadata = {
 import { adminDb } from '@/src/lib/firebase-admin';
 import { PublicShell } from '@/components/layout/PublicShell';
 import LiveWorkers from './_live-workers';
+import { SITE_URL } from '@/src/lib/site';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -63,9 +64,9 @@ async function liveSummary(): Promise<ProbeSummary | null> {
   const now = Date.now();
   if (liveCache && now - liveCache.at < LIVE_TTL_MS) return liveCache.value;
   try {
-    const raw = process.env.NEXT_PUBLIC_APP_URL || process.env.VERCEL_URL;
-    if (!raw) return null;
-    const base = raw.startsWith('http') ? raw : `https://${raw}`;
+    // The site's own resolved address, so this self-call follows a domain change
+    // with the links instead of keeping its own copy of the host.
+    const base = SITE_URL;
     // `base` comes from operator-controlled env vars and the path is a fixed
     // literal; no user input reaches the URL.
     // codeql[js/server-side-request-forgery]
