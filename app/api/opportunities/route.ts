@@ -13,6 +13,9 @@ import type { DocumentSnapshot } from 'firebase-admin/firestore';
 
 export const runtime = 'nodejs';
 
+/** سقف الدالة: نافذة البوابة أطول من سقف المنصّة (انظر metered-route.ts). */
+export const maxDuration = 60;
+
 async function authedUserId(req: NextRequest): Promise<string | null> {
   const auth = req.headers.get('Authorization');
   if (!auth?.startsWith('Bearer ')) return null;

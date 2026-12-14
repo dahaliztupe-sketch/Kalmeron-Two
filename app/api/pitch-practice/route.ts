@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { withMeteredAIGuard, meteredText } from '@/src/lib/llm/metered-route';
 import { MODELS } from '@/src/lib/gemini';
 
+/** سقف الدالة: نافذة البوابة أطول من سقف المنصّة (انظر metered-route.ts). */
+export const maxDuration = 60;
+
 export const POST = withMeteredAIGuard(
   { agent: 'PitchPractice', rateLimit: { limit: 15, guestLimit: 3 } },
   async (request, ctx) => {
