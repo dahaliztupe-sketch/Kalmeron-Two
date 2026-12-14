@@ -14,6 +14,7 @@
  * in that spec to keep the public contract spec-first.
  */
 import { NextResponse } from 'next/server';
+import { SITE_URL } from '@/src/lib/site';
 
 export interface ProblemDetails {
   type?: string;
@@ -44,7 +45,7 @@ export class HTTPError extends Error {
     this.code = code;
     this.detail = options.detail;
     this.errors = options.errors;
-    this.type = options.type ?? `https://kalmeron-two.vercel.app/errors/${code}`;
+    this.type = options.type ?? `${SITE_URL}/errors/${code}`;
     if (options.cause !== undefined) {
       (this as { cause?: unknown }).cause = options.cause;
     }

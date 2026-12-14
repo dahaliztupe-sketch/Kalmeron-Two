@@ -15,12 +15,13 @@ import { EXPERTS } from '@/src/lib/seo/experts';
 import { USE_CASES } from '@/src/lib/seo/use-cases';
 import { BLOG_POSTS } from '@/src/lib/seo/blog-posts';
 import { isRedirectedPath } from '@/src/lib/seo/redirected-paths';
+import { SITE_URL } from '@/src/lib/site';
 
 export const dynamic = 'force-static';
 export const revalidate = 3600;
 
 export async function GET() {
-  const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://kalmeron-two.vercel.app';
+  const siteUrl = SITE_URL;
 
   const lines: string[] = [];
   lines.push('# Kalmeron AI');

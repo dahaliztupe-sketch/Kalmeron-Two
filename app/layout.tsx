@@ -14,6 +14,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages } from 'next-intl/server';
 import { sanitizeJsonLd } from "@/src/lib/security/safe-json-ld";
 import { ScrollRestoration } from "@/components/utils/ScrollRestoration";
+import { SITE_URL } from '@/src/lib/site';
 
 // ═══ Lean typography stack — perf-first ═══
 // Reduced from 4 fonts × 17 weights → 2 fonts × 5 weights (~70% smaller font payload).
@@ -44,7 +45,7 @@ export const viewport: Viewport = {
   colorScheme: "dark light",
 };
 
-const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://kalmeron-two.vercel.app';
+const siteUrl = SITE_URL;
 
 export async function generateMetadata(): Promise<Metadata> {
   return {

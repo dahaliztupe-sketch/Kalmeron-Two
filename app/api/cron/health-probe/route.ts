@@ -18,6 +18,7 @@ import {
   type WorkerState,
 } from '@/src/lib/workers/availability-log';
 import { timedRoute } from '@/src/lib/observability/route-timing';
+import { SITE_URL } from '@/src/lib/site';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -37,10 +38,10 @@ async function handle(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
 
-  const origin = process.env.NEXT_PUBLIC_APP_URL ||
-    process.env.VERCEL_URL ||
-    `http://localhost:${process.env.PORT || 5000}`;
-  const baseUrl = origin.startsWith('http') ? origin : `https://${origin}`;
+  // The resolved site address. A local run against a dev server still works
+  // because resolveBaseUrl prefers the Replit dev host and NEXT_PUBLIC_APP_URL
+  // before the live host.
+  const baseUrl = SITE_URL;
 
   const start = Date.now();
   let status: 'healthy' | 'degraded' | 'down';

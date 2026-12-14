@@ -20,6 +20,7 @@ import {
 } from "@/src/lib/runway/calc";
 import type { RunwayInputs } from "@/src/lib/runway/types";
 import { timedRoute } from '@/src/lib/observability/route-timing';
+import { SITE_URL } from '@/src/lib/site';
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -73,7 +74,7 @@ export function formatRunwayEmail(p: RunwayEmailPayload): {
     ...recs.map((r, i) => `${i + 1}. ${r.title} — ${r.rationale}`),
     "",
     "افتح لوحة كلميرون لتعديل الأرقام أو إسكات التنبيه:",
-    "https://kalmeron-two.vercel.app/free-tools/cash-runway",
+    `${SITE_URL}/free-tools/cash-runway`,
   ].join("\n");
 
   const html = [
@@ -89,10 +90,10 @@ export function formatRunwayEmail(p: RunwayEmailPayload): {
     ),
     "</ol>",
     '<div style="margin:24px 0">',
-    '<a href="https://kalmeron-two.vercel.app/free-tools/cash-runway" style="display:inline-block;background:#4F46E5;color:white;padding:12px 24px;text-decoration:none;border-radius:8px;font-weight:bold">افتح لوحة كلميرون</a>',
+    `<a href="${SITE_URL}/free-tools/cash-runway" style="display:inline-block;background:#4F46E5;color:white;padding:12px 24px;text-decoration:none;border-radius:8px;font-weight:bold">افتح لوحة كلميرون</a>`,
     "</div>",
     "<hr/>",
-    '<p style="font-size:12px;color:#888">كلميرون · <a href="https://kalmeron-two.vercel.app/free-tools/cash-runway" style="color:#4F46E5">إدارة التنبيه</a></p>',
+    `<p style="font-size:12px;color:#888">كلميرون · <a href="${SITE_URL}/free-tools/cash-runway" style="color:#4F46E5">إدارة التنبيه</a></p>`,
     "</div>",
   ].join("\n");
 

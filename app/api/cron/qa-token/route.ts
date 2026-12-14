@@ -22,7 +22,7 @@
  * المخصّص يُبادَل بـ idToken عند
  * `POST https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=<NEXT_PUBLIC_FIREBASE_API_KEY>`
  * ومفتاح الويب في هذا المشروع **مقيَّد بالـreferrer**، فالنداء من سكربت بلا
- * `Referer` و`Origin` لتطبيق `https://kalmeron-two.vercel.app` يعود
+ * `Referer` و`Origin` لتطبيق الويب نفسه يعود
  * 403 «Permission denied on the service». أضف الترويستين فيعمل.
  */
 import { NextRequest, NextResponse } from 'next/server';
