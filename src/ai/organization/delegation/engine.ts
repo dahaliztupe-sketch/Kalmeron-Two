@@ -310,7 +310,9 @@ async function resolveExecutor(
  * تُطلق أحداث SSE على `delegationBus` في كل خطوة.
  */
 export async function delegateTask(req: DelegationRequest): Promise<DelegationResult> {
-  const traceId = `dlg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  // معرّف غير قابل للتخمين: `Math.random` وحده (36^6) لا يكفي كمعرّف وصول
+  // يُشترَك مع المتصفح في رابط الـ SSE.
+  const traceId = `dlg_${Date.now()}_${globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
   const startTime = Date.now();
 
   // 1. التحقق من صحة المُفوِّض
