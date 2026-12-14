@@ -1,5 +1,5 @@
 /**
- * GET /api/delegate/stream?traceId=dlg_xxx
+ * GET /api/delegate/stream?traceId=dlg_xxx&token=...
  * ─────────────────────────────────────────────────────────────────────────────
  * نقطة نهاية SSE (Server-Sent Events) لتتبع حالة التفويض في الوقت الفعلي.
  *
@@ -18,13 +18,18 @@
  *   heartbeat            — نبضة قلب كل 15 ثانية لإبقاء الاتصال حياً
  *
  * SECURITY:
- *   - يقبل Firebase token عبر query param `token` (EventSource لا يدعم headers).
- *   - يمكن الاشتراك في traceId محدد أو في جميع الأحداث (traceId=all).
+ *   - المصادقة إلزامية: رمز Firebase صالح في `token` (EventSource لا يدعم
+ *     headers). بلا رمز أو برمز غير صالح = 401. لا يوجد وضع "ضيف" هنا، لأن
+ *     الأحداث تحمل أسماء وكلاء ومحتوى مهام لمستخدم حقيقي.
+ *   - `traceId` مطلوب صراحةً. القناة `all` تبثّ أحداث كل المستخدمين، فلا
+ *     تُفتح إلا لمشرف منصة (`PLATFORM_ADMIN_UIDS`)؛ أي مستخدم آخر = 403.
+ *   - لا ترويسة CORS مفتوحة: الطلب من نفس المصدر فقط.
  *   - انتهاء المهلة التلقائية = 5 دقائق.
  */
 
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth } from '@/src/lib/firebase-admin';
+import { isPlatformAdmin } from '@/src/lib/security/rbac';
 import { delegationBus, type DelegationEvent } from '@/src/ai/organization/delegation/engine';
 
 export const runtime = 'nodejs';
@@ -42,18 +47,38 @@ function formatSSE(event: string, data: unknown): string {
 
 export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl;
-  const traceId = searchParams.get('traceId') ?? 'all';
+  const traceId = (searchParams.get('traceId') ?? '').trim();
   const token = searchParams.get('token');
 
-  // Auth: Bearer token عبر query param (ضروري لـ EventSource)
-  let userId = 'guest';
-  if (token) {
-    try {
-      const decoded = await adminAuth.verifyIdToken(token);
-      userId = decoded.uid;
-    } catch {
-      return new Response('Unauthorized', { status: 401 });
-    }
+  // 1) المصادقة أولاً — لا اشتراك مجهول في هذا المسار.
+  if (!token) {
+    return NextResponse.json(
+      { error: 'unauthorized', message: 'Missing token' },
+      { status: 401 },
+    );
+  }
+
+  let userId: string;
+  try {
+    const decoded = await adminAuth.verifyIdToken(token);
+    userId = decoded.uid;
+  } catch {
+    return NextResponse.json({ error: 'invalid_token' }, { status: 401 });
+  }
+
+  // 2) اشتراك عام ("all") غير مسموح إلا لمشرف منصة.
+  if (!traceId) {
+    return NextResponse.json(
+      { error: 'trace_required', message: 'traceId is required' },
+      { status: 400 },
+    );
+  }
+
+  if (traceId === 'all' && !isPlatformAdmin(userId)) {
+    return NextResponse.json(
+      { error: 'forbidden', message: 'traceId=all requires platform admin' },
+      { status: 403 },
+    );
   }
 
   // إنشاء ReadableStream لإرسال SSE
@@ -133,7 +158,6 @@ export async function GET(req: NextRequest) {
       'Cache-Control': 'no-cache, no-transform',
       'Connection': 'keep-alive',
       'X-Accel-Buffering': 'no',
-      'Access-Control-Allow-Origin': '*',
     },
   });
 }
