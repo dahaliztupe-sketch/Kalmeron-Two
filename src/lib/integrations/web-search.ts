@@ -6,6 +6,7 @@
  * Last-resort: simple DuckDuckGo HTML scrape (no key needed) — best-effort.
  */
 import { geminiModel } from '@/src/lib/model-ids';
+import { redactPII } from '@/src/lib/compliance/pii-redactor';
 import { GoogleGenAI } from '@google/genai';
 
 export interface WebSearchResult {
@@ -28,9 +29,13 @@ export interface WebSearchOpts {
   language?: string;
 }
 
-export async function webSearch(query: string, opts: WebSearchOpts = {}): Promise<WebSearchResult> {
+export async function webSearch(rawQuery: string, opts: WebSearchOpts = {}): Promise<WebSearchResult> {
   const max = opts.maxResults || 5;
   const provider = opts.provider;
+  // Every provider below sends this string to a third party. The gateway redacts before a
+  // model call; this path does not go through the gateway, so it redacts here. Callers pass
+  // founder-written text (an idea, a company blurb) that can carry a name, email or phone.
+  const query = redactPII(rawQuery).redacted;
 
   // 1) Gemini grounded search (preferred — free with the existing API key)
   const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
