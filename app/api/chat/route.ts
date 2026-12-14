@@ -33,7 +33,7 @@ import {
   readTurnStatus,
   noteTurnStages,
 } from '@/src/lib/chat/turn-registry';
-import { sweepOwnStaleTurns } from '@/src/lib/chat/turn-sweep-trigger';
+import { scheduleOwnStaleSweep } from '@/src/lib/chat/turn-sweep-trigger';
 import { startTurnCost, settleTurnCost, snapshotTurnCost, peekTurnCost } from '@/src/lib/llm/turn-cost';
 import { providerRefusal } from '@/src/lib/llm/provider-refusal';
 import {
@@ -402,7 +402,7 @@ async function handleChat(req: NextRequest) {
     chargeNotedAtMs = Date.now();
     // دور هُجر قبل الآن يُغلق هنا، لا عند 00:05 في المهمة اليومية: انظر
     // src/lib/chat/turn-sweep-trigger.ts. يعمل بعد الرد فلا يؤخر الجواب.
-    after(() => sweepOwnStaleTurns(userId));
+    scheduleOwnStaleSweep(userId);
     // The line that makes an id mismatch visible in the runtime log instead of
     // showing up later as a stop that quietly refunds nothing.
     log.info({
