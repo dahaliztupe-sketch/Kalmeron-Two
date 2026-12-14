@@ -35,6 +35,12 @@ export function useDelegationStream(
   const esRef = useRef<EventSource | null>(null);
   /** كم نافذة أُعيد الاتصال بها منذ آخر حدث نهائي. */
   const windowsRef = useRef(0);
+  /**
+   * أحدث نسخة من `connect`، ليستدعيها مستمع `stream_timeout` بعد إعادة الرسم.
+   * الاستدعاء المباشر داخل `connect` نفسه مرفوض: المتغيّر لم يُعرَّف بعد وقت
+   * بناء الدالة، ولن يرى النسخة الجديدة بعد تغيّر المعرّفات.
+   */
+  const connectRef = useRef<(() => void) | null>(null);
 
   const connect = useCallback(() => {
     if (!traceId || !idToken) return;
@@ -81,7 +87,7 @@ export function useDelegationStream(
         setStatus(s => ({ ...s, completed: true, connected: false, error: 'انتهت مهلة الاتصال' }));
         return;
       }
-      connect();
+      connectRef.current?.();
     });
 
     es.onerror = () => {
@@ -100,6 +106,10 @@ export function useDelegationStream(
     setEvents([]);
     setStatus({ connected: false, error: null, completed: false });
   }, [disconnect]);
+
+  useEffect(() => {
+    connectRef.current = connect;
+  }, [connect]);
 
   useEffect(() => {
     if (autoConnect && traceId && idToken) connect();

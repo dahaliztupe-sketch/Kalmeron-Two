@@ -41,7 +41,8 @@ describe('the client treats the end of a window as a reconnect, not a failure', 
     expect(hook).toContain('MAX_STREAM_WINDOWS');
     expect(hook).toContain('windowsRef.current += 1');
     expect(hook).toContain('if (windowsRef.current >= MAX_STREAM_WINDOWS)');
-    expect(hook).toContain('connect();');
+    expect(hook).toContain('connectRef.current?.();');
+    expect(hook).toContain('connectRef.current = connect;');
   });
 
   it('resets the window count when the delegation reaches a terminal event', () => {
