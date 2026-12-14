@@ -54,8 +54,17 @@ describe('the council charge has a record that outlives the request', () => {
     expect(route).toContain("await noteChargeFailed(turnId, 'credits_exhausted')");
   });
 
-  it('notes the first delivered answer, so the stop rule reads a real number', () => {
-    expect(route).toContain('void noteDeliveredChars(turnId, markdown.trim().length)');
+  it('notes the delivered characters, so the stop rule reads a real number', () => {
+    expect(route).toContain('void noteDeliveredChars(turnId, deliveredChars)');
+    expect(route).toContain('await noteDeliveredChars(turnId, deliveredChars)');
+    expect(route).toContain('ABORT_REFUND_MAX_DELIVERED_CHARS');
+  });
+
+  it('keeps the charge only for an answer the reader actually got', () => {
+    // `send` reports whether the event reached the stream; a reader who left
+    // first must not pay for text nobody saw.
+    expect(route).toContain('const delivered = send(\'agent_done\'');
+    expect(route).toContain('if (delivered && !error && markdown.trim().length > 0)');
   });
 
   it('settles a stream the reader left before the first byte', () => {

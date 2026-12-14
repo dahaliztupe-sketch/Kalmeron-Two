@@ -12,6 +12,7 @@ import { createSettlement, type Settlement } from '@/src/lib/billing/settlement'
 import { consumeGuestQuota, guestIdentity, GUEST_CAP_MESSAGES } from '@/src/lib/plan/guest-cap';
 import { councilCredits, MAX_COUNCIL_AGENTS } from '@/src/lib/billing/council-cost';
 import {
+  ABORT_REFUND_MAX_DELIVERED_CHARS,
   noteChargeFailed,
   noteDeliveredChars,
   noteTurnCharge,
@@ -288,6 +289,8 @@ export async function POST(req: NextRequest) {
   let deliveredMeaningful = false;
   /** Readable characters sent so far, the number the stop rule is written in. */
   let deliveredChars = 0;
+  /** Whether the running total has already been written past the stop rule's line. */
+  let deliveryNoted = false;
 
   // استهلاك المجلس كله (كل وكلاء الطلب) يُجمع هنا ويُكتب في `usage_daily`.
   // المجلس المرفوض أو المقطوع قد يكون قد استهلك رموزاً عند المزوّد، فلا يُسقط
@@ -302,10 +305,13 @@ export async function POST(req: NextRequest) {
     } else {
       await settlement.refund(reason);
     }
-    // The record is closed with what actually happened to the charge. A refund
-    // that could not be written leaves the record `open`, so the sweeper - not
-    // a lost write - is what decides its fate later.
+    // The record is closed with what actually happened to the charge, and with
+    // the final count, so a sweep reading it later sees the number the reader
+    // actually received rather than a partial one. A refund that could not be
+    // written leaves the record `open`, so the sweeper - not a lost write - is
+    // what decides its fate later.
     if (!isGuest) {
+      await noteDeliveredChars(turnId, deliveredChars);
       const outcome = settlement.outcome();
       if (outcome !== 'open') await settleTurnRecord(turnId, outcome);
     }
@@ -352,18 +358,27 @@ export async function POST(req: NextRequest) {
                 },
                 usage,
               );
-              if (!error && markdown.trim().length > 0) {
+              // The charge is kept only for an answer the reader actually got, so
+              // the flag comes from what `send` reports, not from what the model
+              // returned. A reader who left before this event gets the credits
+              // back instead of paying for text nobody saw.
+              const delivered = send('agent_done', {
+                agentId: agent.id,
+                labelAr: agent.labelAr,
+                markdown,
+                error,
+              });
+              if (delivered && !error && markdown.trim().length > 0) {
                 deliveredMeaningful = true;
-                // The first readable answer is what crosses the stop rule's
-                // 200-character line, so the record says a reader got something
-                // even if the invocation dies before the stream ends. One write,
-                // on the first answer only.
-                if (!isGuest && deliveredChars === 0) {
-                  void noteDeliveredChars(turnId, markdown.trim().length);
-                }
                 deliveredChars += markdown.trim().length;
+                // Written when the running total first crosses the stop rule's
+                // 200-character line, so a stream that dies afterwards is not
+                // refunded on the strength of a short first answer.
+                if (!isGuest && !deliveryNoted && deliveredChars > ABORT_REFUND_MAX_DELIVERED_CHARS) {
+                  deliveryNoted = true;
+                  void noteDeliveredChars(turnId, deliveredChars);
+                }
               }
-              send('agent_done', { agentId: agent.id, labelAr: agent.labelAr, markdown, error });
             } catch (err) {
               const msg = (err as Error)?.message || 'unknown';
               send('agent_done', {
