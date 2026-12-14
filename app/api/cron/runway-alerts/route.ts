@@ -74,7 +74,7 @@ export function formatRunwayEmail(p: RunwayEmailPayload): {
     ...recs.map((r, i) => `${i + 1}. ${r.title} — ${r.rationale}`),
     "",
     "افتح لوحة كلميرون لتعديل الأرقام أو إسكات التنبيه:",
-    "${SITE_URL}/free-tools/cash-runway",
+    `${SITE_URL}/free-tools/cash-runway`,
   ].join("\n");
 
   const html = [

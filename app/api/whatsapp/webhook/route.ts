@@ -224,7 +224,7 @@ export async function POST(request: NextRequest) {
   const userId = await lookupUserIdByPhone(from);
 
   if (!userId) {
-    return twimlReply('هذا الرقم غير مسجَّل أو لم يُفعَّل في منصة كلميرون. سجّل في ${SITE_URL.replace(/^https?:\/\//, "")} ثم أرسل رمز التحقق هنا.');
+    return twimlReply(`هذا الرقم غير مسجَّل أو لم يُفعَّل في منصة كلميرون. سجّل في ${SITE_URL.replace(/^https?:\/\//, "")} ثم أرسل رمز التحقق هنا.`);
   }
 
   // Detect which agent should handle this message
