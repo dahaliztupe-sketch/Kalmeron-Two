@@ -34,6 +34,7 @@ import {
   openTurn,
   settleTurnRecord,
 } from '@/src/lib/chat/turn-registry';
+import { scheduleOwnStaleSweep } from '@/src/lib/chat/turn-sweep-trigger';
 import { rateLimitAgent, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import { recordRouteTiming } from '@/src/lib/observability/route-timing';
 
@@ -149,6 +150,9 @@ async function handleStream(req: NextRequest) {
   await openTurn(turnId, auth.uid, charge.charged ?? undefined);
   startTurnCost({ turnId, userId: auth.uid, planId: plan?.planId, mode: 'stream' });
   await snapshotTurnCost(turnId);
+  // دور هُجر قبل الآن يُغلق هنا، لا عند 00:05 في المهمة اليومية: انظر
+  // src/lib/chat/turn-sweep-trigger.ts. يعمل بعد الرد فلا يؤخر الجواب.
+  scheduleOwnStaleSweep(auth.uid);
 
   // ما وصل الشاشة فعلاً: زر الإيقاف يقرأ هذا الرقم ليقرّر الردّ، فلو بقي صفراً
   // لاستُرجع دور سُلّم جوابه كاملاً. نكتب عند أول مقطع، ثم مرة أخرى حين يتجاوز

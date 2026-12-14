@@ -33,6 +33,7 @@ import {
   readTurnStatus,
   noteTurnStages,
 } from '@/src/lib/chat/turn-registry';
+import { scheduleOwnStaleSweep } from '@/src/lib/chat/turn-sweep-trigger';
 import { startTurnCost, settleTurnCost, snapshotTurnCost, peekTurnCost } from '@/src/lib/llm/turn-cost';
 import { providerRefusal } from '@/src/lib/llm/provider-refusal';
 import {
@@ -399,6 +400,9 @@ async function handleChat(req: NextRequest) {
     await noteTurnCharge(turnId, charged ?? undefined);
     // قياس الفجوة التي يقرأها زر الإيقاف: من كتابة الدور إلى كتابة خصمه.
     chargeNotedAtMs = Date.now();
+    // دور هُجر قبل الآن يُغلق هنا، لا عند 00:05 في المهمة اليومية: انظر
+    // src/lib/chat/turn-sweep-trigger.ts. يعمل بعد الرد فلا يؤخر الجواب.
+    scheduleOwnStaleSweep(userId);
     // The line that makes an id mismatch visible in the runtime log instead of
     // showing up later as a stop that quietly refunds nothing.
     log.info({

@@ -56,6 +56,16 @@ export interface SweepResult {
 interface SweepOptions {
   nowMs?: number;
   limit?: number;
+  /**
+   * Close only this user's turns.
+   *
+   * The per-request sweep (src/lib/chat/turn-sweep-trigger.ts) reads the same
+   * single-field `status == 'open'` query the daily job reads, because a
+   * `userId` + `status` query would need a composite index the project does not
+   * have. So it sees other users' documents and must skip them before it touches
+   * anything. The daily job passes nothing and keeps sweeping everyone.
+   */
+  userId?: string;
 }
 
 /** يقرأ الحقلين اللذين تقرّرهما القاعدة فقط. */
@@ -97,6 +107,8 @@ export async function sweepStaleChatTurns(opts: SweepOptions = {}): Promise<Swee
     // ليس مهجوراً بعد: قد يكون دوراً يعمل الآن.
     if (Number.isFinite(createdMs) && createdMs > Date.parse(cutoffIso)) continue;
     const record = doc.data() as Partial<TurnRecord>;
+    // A per-user sweep must not close a stranger's turn.
+    if (opts.userId && record.userId !== opts.userId) continue;
     const delivered = deliveredOf(record);
     // نفس مقارنة `claimAbort`: الرد حتى 200 محرف.
     const branch = sweepBranch(delivered);
