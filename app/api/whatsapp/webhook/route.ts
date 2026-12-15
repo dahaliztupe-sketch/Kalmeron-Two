@@ -17,6 +17,13 @@ import { SITE_URL } from '@/src/lib/site';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+/**
+ * سقف الدالة. المسار ينادي المزوّد عبر البوابة، ونافذتها الافتراضية (٦٠ ثانية
+ * للمحاولة، وإعادة واحدة) أطول من سقف المنصّة: بلا هذا السطر يقتل المنصّة
+ * الاستدعاء في منتصف النداء، فلا ردّ ولا سطر تكلفة.
+ */
+export const maxDuration = 60;
+
 const MODEL = google(geminiModel('flash'));
 
 const WHATSAPP_SUFFIX = `
@@ -83,10 +90,14 @@ function validateTwilioSignature(req: NextRequest, body: string): boolean {
     .update(str)
     .digest('base64');
 
-  return crypto.timingSafeEqual(
-    Buffer.from(signature),
-    Buffer.from(expected),
-  );
+  // A header of a different length is not a signature at all, and
+  // `timingSafeEqual` throws on that - which turned a malformed request into a
+  // 500 instead of a 403. The other three signature checks in this repo guard
+  // the length first for the same reason.
+  const provided = Buffer.from(signature);
+  const wanted = Buffer.from(expected);
+  if (provided.length !== wanted.length) return false;
+  return crypto.timingSafeEqual(provided, wanted);
 }
 
 function escapeXml(str: string): string {
@@ -166,17 +177,20 @@ export async function POST(request: NextRequest) {
   // is explicitly absent (i.e. during local development without .env.local).
   const twilioAuthToken = process.env.TWILIO_AUTH_TOKEN;
   if (!twilioAuthToken) {
-    // S005 — User-controlled bypass mitigation: use VERCEL_ENV (set by the
-    // deployment system, not user input) instead of NODE_ENV to detect a real
-    // production deployment that requires the auth token to be present.
-    const isProduction =
-      process.env.VERCEL_ENV === 'production' ||
-      process.env.NEXT_PHASE === 'phase-production-server';
-    if (isProduction) {
+    // S005 — User-controlled bypass mitigation: VERCEL_ENV is set by the
+    // deployment system, never by the caller.
+    //
+    // The gate used to name `production` only, so a preview deployment - which
+    // is a public URL with no signature check and no token - accepted any body
+    // anyone cared to post, and every one of those became a paid model call.
+    // Any deployment Vercel runs now requires the token; only a local run, where
+    // VERCEL_ENV is unset, may skip it.
+    const deployed = Boolean(process.env.VERCEL_ENV) || process.env.NEXT_PHASE === 'phase-production-server';
+    if (deployed) {
       console.error('[whatsapp/webhook] TWILIO_AUTH_TOKEN not set — rejecting request');
       return new NextResponse('Service Unavailable', { status: 503 });
     }
-    // development/test: allow without auth token
+    // local development/test: allow without auth token
   } else {
     if (!validateTwilioSignature(request, rawBody)) {
       return new NextResponse('Forbidden', { status: 403 });
