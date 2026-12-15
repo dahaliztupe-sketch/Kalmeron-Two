@@ -24,7 +24,7 @@ jobs:
       pull-requests: write
     steps:
       - name: Checkout reviewer
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: dahaliztupe-sketch/code-review-bot
           path: .reviewer
