@@ -76,21 +76,29 @@ export async function POST(req: NextRequest) {
   // ومحاولة تجد الحجز قائماً كانت تُجاب `dedup` بينما خطة العميل لم تُطبَّق
   // أصلاً: مالٌ دُفع والتزام لم يصل.
   const eventRef = adminDb.collection('stripe_events').doc(event.id);
-  const eventSnap = await eventRef.get();
-  if (eventSnap.exists) {
-    const claim = eventSnap.data() as { status?: string; createdAt?: number } | undefined;
-    // وثائق كُتبت قبل هذا التغيير بلا `status`: وجودها كان يعني «تمّت».
-    const status = claim?.status ?? 'done';
-    const staleClaim =
-      status === 'processing' && Date.now() - (claim?.createdAt ?? 0) > STALE_CLAIM_MS;
-    if (!staleClaim) return Response.json({ ok: true, dedup: true });
-    // حجز بهذا العمر يعني أن العملية ماتت في منتصف الحدث: المحاولة تأخذه.
-    logger.warn({ event: 'stripe_webhook_stale_claim', id: event.id, type: event.type });
-  }
-  await eventRef.set(
-    { type: event.type, status: 'processing', createdAt: Date.now() },
-    { merge: true },
-  );
+  // الحجز داخل معاملة: قراءة ثم كتابة منفصلتان تتركان نافذة، وتسليم متزامن
+  // لنفس الحدث (Stripe يعيد الإرسال أثناء مهلة، وأكثر من نسخة تعمل) يقرأ
+  // الاثنان «لا حجز» فيمرّان معاً: خطة مرتين ومكافأة مرتين.
+  const claimed = await adminDb.runTransaction(async (tx) => {
+    const snap = await tx.get(eventRef);
+    if (snap.exists) {
+      const claim = snap.data() as { status?: string; createdAt?: number } | undefined;
+      // وثائق كُتبت قبل هذا التغيير بلا `status`: وجودها كان يعني «تمّت».
+      const status = claim?.status ?? 'done';
+      const staleClaim =
+        status === 'processing' && Date.now() - (claim?.createdAt ?? 0) > STALE_CLAIM_MS;
+      if (!staleClaim) return false;
+      // حجز بهذا العمر يعني أن العملية ماتت في منتصف الحدث: المحاولة تأخذه.
+      logger.warn({ event: 'stripe_webhook_stale_claim', id: event.id, type: event.type });
+    }
+    tx.set(
+      eventRef,
+      { type: event.type, status: 'processing', createdAt: Date.now() },
+      { merge: true },
+    );
+    return true;
+  });
+  if (!claimed) return Response.json({ ok: true, dedup: true });
 
   try {
     switch (event.type) {
