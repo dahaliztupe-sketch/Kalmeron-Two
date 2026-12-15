@@ -886,3 +886,32 @@ that has it, or from the GitHub UI. Until then the check stays red on every pull
 If the check still fails after this file lands, the configuration is not workflow-backed after all and
 the fix is in the repository settings: Settings → Code security → Code scanning → delete the
 configuration that references `security.yml`. That screen needs the owner's account.
+
+## Rate limiting runs before authentication and keys on the address, not the caller
+
+`guardedRoute` rate-limits at step 1 and authenticates at step 2, so the bucket is the
+client address (or a caller-supplied `X-Forwarded-For` where the proxy appends instead of
+overwriting). Three consequences, none of them measured yet:
+
+- Two people behind one office or carrier NAT share a bucket, and one of them can spend it.
+- An authenticated caller who changes address gets a fresh bucket, so the limit is not a
+  limit on the account.
+- API-key callers fall back to the address bucket, because the principal helper verifies
+  Firebase ID tokens only and a `kal_live_` key is not one.
+
+Reordering means authenticating first, which makes every request pay for a token
+verification (and a Firestore read for an API key) even when it is about to be rate-limited
+out — the exact traffic a rate limiter exists to stop cheaply. That trade needs numbers
+before it is made:
+
+1. Requests per minute that arrive without any credential, and their share of total.
+2. Current 429 rate per address versus per authenticated user, from the route-timing and
+   rate-limit logs over a week.
+3. The p95 cost of `verifyIdToken` and of `verifyApiKey` on production hardware, so the
+   added latency per unauthenticated request is known rather than assumed.
+4. How many distinct addresses share one authenticated account today (the NAT case), and
+   how many accounts share one address.
+
+With those, the choice is between authenticating first, keeping the address limit as a
+coarse outer bound with a per-principal limit inside it, or keying the existing limit on a
+signed cookie set after sign-in. Left as-is on the owner's instruction on 2026-12-15.
