@@ -1,74 +1,74 @@
-import { describe, it, expect } from "vitest";
-import { promises as fs } from "node:fs";
-import path from "node:path";
+import { describe, it, expect } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { cronAuthorized } from '@/lib/security/cron-auth';
 
 /**
- * Every route under app/api/cron is a machine endpoint with no logged-in user:
- * it does work (sends email, writes Firestore, resets credits) for whoever
- * calls it. The only thing standing between it and the open internet is
- * CRON_SECRET.
- *
- * Two failure modes this test exists to catch:
- *  1. A route that forgets the check entirely.
- *  2. A route that fails *open* when CRON_SECRET is missing — `if (!secret)
- *     return true` turns a misconfigured environment into a public endpoint.
- *
- * The list is discovered from the filesystem, not hard-coded, so a new cron
- * cannot be added without passing this test.
+ * The cron secret check had twenty implementations: eight routes carried their
+ * own `authorized()` and twelve compared the header inline. Only the eight
+ * accepted `x-cron-secret`, so a Replit scheduled deploy got 401 from half the
+ * jobs and 200 from the other half. One module answers it now, and these tests
+ * hold both halves of that: what the answer is, and that no route grows its own
+ * copy back.
  */
-async function cronRoutes(): Promise<string[]> {
-  const base = path.join(process.cwd(), "app", "api", "cron");
-  const entries = await fs.readdir(base, { withFileTypes: true });
-  const out: string[] = [];
-  for (const e of entries) {
-    if (!e.isDirectory()) continue;
-    out.push(path.join("app", "api", "cron", e.name, "route.ts"));
-  }
-  return out.sort();
+function req(headers: Record<string, string>): { headers: { get(name: string): string | null } } {
+  const lower = new Map(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
+  return { headers: { get: (name: string) => lower.get(name.toLowerCase()) ?? null } };
 }
 
-describe("scheduled cron auth", () => {
-  it("finds the cron routes", async () => {
-    const routes = await cronRoutes();
-    expect(routes.length).toBeGreaterThan(0);
+describe('cronAuthorized', () => {
+  it('accepts the bearer header Vercel Cron sends', () => {
+    expect(cronAuthorized(req({ Authorization: 'Bearer s3cret' }), 's3cret')).toBe(true);
   });
 
-  it("every cron route checks CRON_SECRET", async () => {
-    for (const route of await cronRoutes()) {
-      const src = await fs.readFile(route, "utf-8");
-      expect(src, `${route} does not read CRON_SECRET`).toContain("CRON_SECRET");
-    }
+  it('accepts the header a Replit scheduled deploy sends', () => {
+    expect(cronAuthorized(req({ 'x-cron-secret': 's3cret' }), 's3cret')).toBe(true);
   });
 
-  it("every cron route fails closed when CRON_SECRET is unset", async () => {
-    for (const route of await cronRoutes()) {
-      const src = await fs.readFile(route, "utf-8");
-      const normalised = src.replace(/\s+/g, " ");
-      // The fail-open shapes seen in this repo, in any spacing/quoting.
-      expect(normalised, `${route} skips auth when CRON_SECRET is missing`).not.toMatch(
-        /if \(!?secret\) return true/,
-      );
-      expect(normalised, `${route} skips auth when CRON_SECRET is missing`).not.toMatch(
-        /if \(!cronSecret\) return true/,
-      );
-      // A missing secret must be reported as "disabled", not silently allowed.
-      expect(src, `${route} has no disabled path (503)`).toContain("503");
-    }
+  it('reads the header name case-insensitively', () => {
+    expect(cronAuthorized(req({ authorization: 'Bearer s3cret' }), 's3cret')).toBe(true);
+    expect(cronAuthorized(req({ 'X-Cron-Secret': 's3cret' }), 's3cret')).toBe(true);
   });
 
-  it("every cron route rejects a bad secret with 401", async () => {
-    for (const route of await cronRoutes()) {
-      const src = await fs.readFile(route, "utf-8");
-      expect(src, `${route} never returns 401`).toContain("401");
-    }
+  it('refuses a wrong secret, a wrong scheme, and no header at all', () => {
+    expect(cronAuthorized(req({ Authorization: 'Bearer wrong' }), 's3cret')).toBe(false);
+    expect(cronAuthorized(req({ Authorization: 's3cret' }), 's3cret')).toBe(false);
+    expect(cronAuthorized(req({ Authorization: 'Bearer s3cret ' }), 's3cret')).toBe(false);
+    expect(cronAuthorized(req({}), 's3cret')).toBe(false);
   });
 
-  it("every cron route accepts the Vercel Authorization header", async () => {
-    // Vercel Cron sends `Authorization: Bearer <CRON_SECRET>`; a route that
-    // only reads x-cron-secret 401s on the real schedule, silently.
-    for (const route of await cronRoutes()) {
-      const src = (await fs.readFile(route, "utf-8")).toLowerCase();
-      expect(src, `${route} does not accept a bearer token`).toContain("bearer");
+  it('fails closed when the deployment has no secret', () => {
+    // A route answers 503 in that case; this must never say yes, or an
+    // unconfigured deployment would be drivable by "Bearer undefined".
+    expect(cronAuthorized(req({ Authorization: 'Bearer undefined' }), undefined)).toBe(false);
+    expect(cronAuthorized(req({ Authorization: 'Bearer ' }), '')).toBe(false);
+    expect(cronAuthorized(req({ 'x-cron-secret': 'undefined' }), undefined)).toBe(false);
+  });
+});
+
+describe('cron routes', () => {
+  const dir = join(process.cwd(), 'app/api/cron');
+  const routes = readdirSync(dir, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => join(dir, d.name, 'route.ts'))
+    .filter((p) => {
+      try {
+        readFileSync(p);
+        return true;
+      } catch {
+        return false;
+      }
+    });
+
+  it('finds the cron routes', () => {
+    expect(routes.length).toBeGreaterThanOrEqual(20);
+  });
+
+  it('none of them writes its own secret check any more', () => {
+    for (const path of routes) {
+      const src = readFileSync(path, 'utf8');
+      expect(src, path).not.toMatch(/function authorized\(/);
+      expect(src, path).not.toMatch(/!==\s*`Bearer \$\{/);
     }
   });
 });

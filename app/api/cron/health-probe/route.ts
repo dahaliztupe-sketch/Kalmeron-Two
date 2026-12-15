@@ -19,22 +19,17 @@ import {
 } from '@/src/lib/workers/availability-log';
 import { timedRoute } from '@/src/lib/observability/route-timing';
 import { SITE_URL } from '@/src/lib/site';
+import { cronAuthorized } from '@/lib/security/cron-auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-function authorized(req: NextRequest, secret: string): boolean {
-  if (req.headers.get('Authorization') === `Bearer ${secret}`) return true;
-  if (req.headers.get('x-cron-secret') === secret) return true;
-  return false;
-}
 
 async function handle(req: NextRequest): Promise<NextResponse> {
   const secret = process.env.CRON_SECRET;
   if (!secret) {
     return NextResponse.json({ error: 'cron_disabled' }, { status: 503 });
   }
-  if (!authorized(req, secret)) {
+  if (!cronAuthorized(req, secret)) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
 
