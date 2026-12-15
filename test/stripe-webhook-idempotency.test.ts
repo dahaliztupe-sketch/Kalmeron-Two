@@ -71,6 +71,16 @@ vi.mock('@/src/lib/firebase-admin', () => ({
         }),
       }),
     }),
+    // الحجز صار داخل معاملة: هذا النموذج ينفّذها على الحالة نفسها، وهو ما يكفي
+    // لتثبيت أن الحجز يُكتب ويُقرأ في نفس الخطوة.
+    runTransaction: async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({
+        get: async (ref: { get: () => Promise<{ exists: boolean; data: () => unknown }> }) => ref.get(),
+        set: (ref: { set: (d: Record<string, unknown>, o?: { merge?: boolean }) => Promise<void> }, data: Record<string, unknown>, opts?: { merge?: boolean }) =>
+          ref.set(data, opts),
+        update: (ref: { update: (d: Record<string, unknown>) => Promise<void> }, data: Record<string, unknown>) =>
+          ref.update(data),
+      }),
   },
   adminAuth: { getUser: async () => ({ email: 'buyer@example.com' }) },
 }));
@@ -110,6 +120,8 @@ function checkoutEvent(id: string): Record<string, unknown> {
         metadata: { firebaseUid: 'uid-buyer', planId: 'pro', cycle: 'monthly' },
         amount_total: 1900,
         currency: 'usd',
+        // الجلسة اكتملت والمال وصل: هذا ما يسمح بالمنح.
+        payment_status: 'paid',
       },
     },
   };
