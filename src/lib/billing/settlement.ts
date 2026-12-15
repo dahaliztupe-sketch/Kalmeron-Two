@@ -47,20 +47,28 @@ export function createSettlement(
     isSettled: settled,
     outcome: () => state,
     keep: () => {
+      // A delivered answer does not undo money that already moved. Once the
+      // charge is settled, or a refund write is on its way, calling keep() here
+      // would record the opposite of what the wallet did.
+      if (settled() || inFlight) return;
       state = 'kept';
     },
     refund: async (reason: string) => {
       if (settled()) return false;
       // A second concurrent caller (deadline + finally) waits for the first
-      // write instead of racing it, and reports that it did not do the refund.
+      // write instead of racing it. If that write never landed the charge is
+      // still open, so this caller tries rather than reporting a refund that
+      // did not happen.
       if (inFlight) {
-        await inFlight;
-        return false;
+        await inFlight.catch(() => false);
+        if (settled()) return false;
       }
 
-      inFlight = (async () => {
+      const mine = (async () => {
         let lastError: Error | undefined;
         for (let attempt = 0; attempt < attempts; attempt += 1) {
+          // A delivery that lands between attempts wins: the charge stays.
+          if (settled()) return false;
           try {
             await refundCharge(reason);
             state = 'refunded';
@@ -72,11 +80,13 @@ export function createSettlement(
         options.onFailure?.(reason, lastError ?? new Error('refund_failed'));
         return false;
       })();
+      inFlight = mine;
 
       try {
-        return await inFlight;
+        return await mine;
       } finally {
-        inFlight = null;
+        // Only clear the marker this caller set: a later caller may already own it.
+        if (inFlight === mine) inFlight = null;
       }
     },
   };
