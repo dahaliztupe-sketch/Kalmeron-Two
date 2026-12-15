@@ -17,6 +17,7 @@ import { adminDb } from '@/src/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { logger } from '@/src/lib/logger';
 import { timedRoute } from '@/src/lib/observability/route-timing';
+import { cronAuthorized } from '@/src/lib/security/cron-auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -30,12 +31,6 @@ const COLLECTIONS_TO_SNAPSHOT = [
   'audit_logs',
   'webhooks',
 ];
-
-function authorized(req: NextRequest, secret: string): boolean {
-  if (req.headers.get('Authorization') === `Bearer ${secret}`) return true;
-  if (req.headers.get('x-cron-secret') === secret) return true;
-  return false;
-}
 
 async function nativeExport(projectId: string, bucket: string): Promise<{ ok: boolean; operation?: string; error?: string }> {
   try {
@@ -81,7 +76,7 @@ async function logicalSnapshot(): Promise<{ ok: boolean; counts: Record<string, 
 async function handle(req: NextRequest): Promise<NextResponse> {
   const secret = process.env.CRON_SECRET;
   if (!secret) return NextResponse.json({ error: 'cron_disabled' }, { status: 503 });
-  if (!authorized(req, secret)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!cronAuthorized(req, secret)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 
   const projectId = process.env.FIREBASE_PROJECT_ID;
   const bucket = process.env.FIRESTORE_BACKUP_GCS_BUCKET;
