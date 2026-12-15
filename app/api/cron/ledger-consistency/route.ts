@@ -17,6 +17,7 @@ import { readDayConsistency } from '@/src/lib/llm/ledger-consistency';
 import { dayWindowUtc, todayUtc } from '@/src/lib/llm/turn-cost-audit';
 import { logger } from '@/src/lib/logger';
 import { timedRoute } from '@/src/lib/observability/route-timing';
+import { cronAuthorized } from '@/src/lib/security/cron-auth';
 
 export const runtime = 'nodejs';
 
@@ -26,7 +27,7 @@ async function handleGET(req: NextRequest) {
     logger.warn({ msg: 'cron_ledger_consistency_no_secret' });
     return NextResponse.json({ error: 'CRON_SECRET not configured' }, { status: 503 });
   }
-  if (req.headers.get('Authorization') !== `Bearer ${cronSecret}`) {
+  if (!cronAuthorized(req, cronSecret)) {
     logger.warn({ msg: 'cron_ledger_consistency_unauthorized' });
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
