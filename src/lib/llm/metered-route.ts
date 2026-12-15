@@ -183,7 +183,7 @@ export function withMeteredAIGuard(
       const manager = new CreditManager(userId);
       let result: Awaited<ReturnType<CreditManager['consumeCredits']>>;
       try {
-        result = await manager.consumeCredits(credits, options.agent, model, 0);
+        result = await manager.consumeCredits(credits, options.agent, model, 0, undefined, turnId);
       } catch (e) {
         if (isBillingServiceUnavailable(e)) {
           // The wallet could not be read: the balance was never checked, so

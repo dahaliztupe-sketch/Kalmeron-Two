@@ -352,9 +352,16 @@ export class CreditManager {
      * قراءتها مرة ثانية في المسار الحرج. لا يغيّر ما يُكتب ولا ترتيبه.
      */
     planIdHint?: PlanId,
+    /**
+     * هوية الخصم (هوية الدور). حين تُمرَّر، صفّ الخصم يحمل معرّفاً مشتقاً منها:
+     * إعادة إرسال الطلب نفسه لا تخصم مرتين، بل تقرأ الصفّ الأول وتردّ ما خُصم.
+     */
+    chargeId?: string,
   ): Promise<{
     success: boolean;
     message: string;
+    /** الخصم كان مكتوباً بالفعل: لا شيء تحرّك الآن. */
+    duplicate?: boolean;
     /** What the charge actually took, so a failure can be reversed exactly. */
     charged?: ChargedBreakdown;
     /** متى يتجدّد الرصيد، من `monthlyResetAt` في المحفظة. */
@@ -374,7 +381,29 @@ export class CreditManager {
     const walletRef = adminDb.collection('user_credits').doc(this.userId);
     const planId = planIdHint ?? (await getUserPlanId(this.userId));
 
+    const ledgerRef = chargeId
+      ? adminDb.collection('credit_transactions').doc(`${this.userId}__${chargeId}__consume`)
+      : null;
+
     const result = await adminDb.runTransaction(async (transaction) => {
+      if (ledgerRef) {
+        const prior = await transaction.get(ledgerRef);
+        if (prior.exists) {
+          const data = prior.data() as Record<string, unknown> | undefined;
+          const unlimited = data?.unlimited === true;
+          return {
+            success: true,
+            duplicate: true,
+            message: 'تم خصم الأرصدة بنجاح',
+            charged: {
+              daily: finite(data?.dailyConsumed),
+              monthly: finite(data?.monthlyConsumed),
+              rollover: finite(data?.rolloverConsumed),
+              unlimited,
+            },
+          };
+        }
+      }
       const walletDoc = await transaction.get(walletRef);
       const wallet = walletDoc.data() as CreditWallet | undefined;
 
@@ -451,7 +480,7 @@ export class CreditManager {
         } else {
           transaction.update(walletRef, updatedFields);
         }
-        const txRef = adminDb.collection('credit_transactions').doc();
+        const txRef = ledgerRef ?? adminDb.collection('credit_transactions').doc();
         transaction.set(txRef, {
           userId: this.userId,
           type: 'consume',
@@ -460,6 +489,7 @@ export class CreditManager {
           modelUsed: model,
           plan: workingWallet.plan,
           timestamp: Timestamp.now(),
+          unlimited: true,
         });
         return {
           success: true,
@@ -527,11 +557,12 @@ export class CreditManager {
         });
       }
 
-      const txRef = adminDb.collection('credit_transactions').doc();
+      const txRef = ledgerRef ?? adminDb.collection('credit_transactions').doc();
       transaction.set(txRef, {
         userId: this.userId,
         type: 'consume',
         amount,
+        unlimited: false,
         dailyConsumed: 0,
         monthlyConsumed,
         rolloverConsumed,

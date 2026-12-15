@@ -107,7 +107,7 @@ async function handleStream(req: NextRequest) {
   const creditManager = new CreditManager(auth.uid);
   let charge: Awaited<ReturnType<CreditManager['consumeCredits']>>;
   try {
-    charge = await creditManager.consumeCredits(1, 'Stream', chosen.id, 0);
+    charge = await creditManager.consumeCredits(1, 'Stream', chosen.id, 0, undefined, turnId);
   } catch (e) {
     logger.error({ event: 'stream_charge_failed', userId: auth.uid, error: e instanceof Error ? e.message : 'unknown' });
     return NextResponse.json(

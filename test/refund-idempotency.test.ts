@@ -102,3 +102,40 @@ describe('ردّ واحد لنفس الدور', () => {
     expect(store.u1.monthlyBalance).toBe(52);
   });
 });
+
+describe('خصم واحد لنفس الدور', () => {
+  beforeEach(() => {
+    for (const key of Object.keys(store)) delete store[key];
+    store.u1 = {
+      plan: 'free',
+      dailyBalance: 100,
+      dailyLimit: 100,
+      dailyResetAt: { toMillis: () => RESET_AT },
+      monthlyBalance: 50,
+      monthlyLimit: 100,
+      monthlyResetAt: { toMillis: () => RESET_AT },
+      rolledOverCredits: 0,
+      lifetimeEarned: 100,
+      lifetimeConsumed: 50,
+      unlimited: false,
+    };
+  });
+
+  it('إعادة الطلب نفسه لا تخصم مرتين', async () => {
+    const { CreditManager } = await import('@/src/lib/billing/credit-manager');
+    const mgr = new CreditManager('u1');
+    const first = await mgr.consumeCredits(1, 'Supervisor', 'flash', 0, 'free', 'turn-xyz');
+    expect(first.success).toBe(true);
+    expect(first.duplicate).toBeUndefined();
+    expect(store.u1.monthlyBalance).toBe(49);
+
+    const second = await mgr.consumeCredits(1, 'Supervisor', 'flash', 0, 'free', 'turn-xyz');
+    expect(second.success).toBe(true);
+    expect(second.duplicate).toBe(true);
+    expect(second.charged?.monthly).toBe(1);
+    expect(store.u1.monthlyBalance).toBe(49);
+
+    const rows = Object.values(store).filter((doc: any) => doc?.type === 'consume');
+    expect(rows).toHaveLength(1);
+  });
+});

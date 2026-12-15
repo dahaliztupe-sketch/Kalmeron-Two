@@ -155,7 +155,7 @@ export async function POST(req: NextRequest) {
     // wrong, and serving the answer anyway would be a free one.
     let creditResult: Awaited<ReturnType<CreditManager['consumeCredits']>>;
     try {
-      creditResult = await creditManager.consumeCredits(credits, 'Council', geminiModel('flash'), 0);
+      creditResult = await creditManager.consumeCredits(credits, 'Council', geminiModel('flash'), 0, undefined, turnId);
     } catch (e) {
       logger.error({
         msg: 'council_charge_failed',
