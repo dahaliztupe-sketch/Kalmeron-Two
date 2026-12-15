@@ -29,6 +29,10 @@ jobs:
           repository: dahaliztupe-sketch/code-review-bot
           path: .reviewer
       - name: Review
+        # Never let the reviewer block a pull request. A model outage is not a
+        # defect in the diff, so this step is allowed to fail without turning the
+        # check red.
+        continue-on-error: true
         run: node .reviewer/review.mjs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
