@@ -1,4 +1,5 @@
 import { adminDb } from '@/src/lib/firebase-admin';
+import { logger } from '@/src/lib/logger';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { getPlan, PLANS, type PlanId } from './plans';
 import { planTransition } from './plan-transition';
@@ -14,6 +15,17 @@ import { pickPlanId } from '@/src/lib/billing/plan-source';
  * The wallet charge now records tokens only, and the real cost is written by
  * `recordProviderUsage` from the gateway's own numbers.
  */
+/**
+ * رقم المحفظة كما هو، أو صفر حين لا يكون رقماً.
+ *
+ * حقل غائب أو `null` في وثيقة قديمة كان يدخل الجمع مباشرة فيكتب `NaN` في
+ * الرصيد: خصم واحد يحوّل المحفظة إلى رقم لا يُقرأ ولا يُقارن، فيمرّ كل خصم بعد
+ * ذلك بلا رفض. الصفر هنا ليس رصيداً ممنوحاً، بل إعلان أن الوثيقة لا تحمل رقماً.
+ */
+function finite(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
 async function recordDailyUsage(userId: string, costUsd: number, tokens: number): Promise<void> {
   if (!adminDb?.collection) return;
   const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
@@ -29,8 +41,14 @@ async function recordDailyUsage(userId: string, costUsd: number, tokens: number)
       },
       { merge: true },
     );
-  } catch {
-    // Non-critical — swallow silently
+  } catch (e) {
+    // لا يكسر الخصم، لكنه لا يختفي: كتابة ضاعت تعني عدّاداً ناقصاً.
+    logger.error({
+      msg: 'usage_daily_write_failed',
+      userId,
+      tokens,
+      error: e instanceof Error ? e.message : 'unknown',
+    });
   }
 }
 
@@ -79,6 +97,12 @@ export interface ChargedBreakdown {
   monthly: number;
   rollover: number;
   unlimited: boolean;
+  /**
+   * آخر لحظة تجديد للمحفظة حين وقع الخصم (`monthlyResetAt`). الردّ يستعملها
+   * ليعرف أنه عبر التصفير الشهري: خصم من فترة سابقة لا يجوز أن يسقط عند سقف
+   * الفترة الجديدة، بل يُرحَّل.
+   */
+  periodResetAt?: number;
 }
 
 /**
@@ -92,7 +116,7 @@ export interface ChargedBreakdown {
  * `wallet_missing` ليست «رُدّ صفراً»: وثيقة محفظة يجب أن تكون موجودة وليست،
  * فتُسجَّل كخلل قائم بذاته بدل أن تُقرأ ردّاً ناجحاً.
  */
-export type RefundOutcome = 'moved' | 'unlimited' | 'nothing_charged' | 'wallet_missing';
+export type RefundOutcome = 'moved' | 'unlimited' | 'nothing_charged' | 'wallet_missing' | 'already_refunded';
 
 export interface RefundResult {
   outcome: RefundOutcome;
@@ -222,14 +246,45 @@ export class CreditManager {
    *
    * Idempotency is the caller's job: settle once per request.
    */
-  async refundCredits(charged: ChargedBreakdown, reason: string): Promise<RefundResult> {
+  /**
+   * @param chargeId هوية الخصم الذي يُردّ (هوية الدور). حين تُمرَّر، صفّ الردّ
+   *   يحمل معرّفاً مشتقاً منها: ردّان لنفس الدور - من التسوية، ومن المُكنسة، ومن
+   *   زر الإيقاف - يكتبان صفاً واحداً، والثاني يقرأ الأول ولا يحرّك شيئاً.
+   */
+  async refundCredits(charged: ChargedBreakdown, reason: string, chargeId?: string): Promise<RefundResult> {
     const nothing = { daily: 0, monthly: 0, rollover: 0, amount: 0 };
     if (charged.unlimited) return { outcome: 'unlimited', moved: nothing };
+    // دلو سالب أو غير رقمي ليس ردّاً: `rollover: -5` مع `monthly: 10` يجعل
+    // المجموع موجباً فيمرّ، ثم يُخصم 5 من الترحيل أثناء ردّ. الردّ لا يخصم أبداً.
+    if ([charged.daily, charged.monthly, charged.rollover].some((v) => !Number.isFinite(v) || v < 0)) {
+      return { outcome: 'nothing_charged', moved: nothing };
+    }
     const amount = charged.daily + charged.monthly + charged.rollover;
     if (amount <= 0) return { outcome: 'nothing_charged', moved: nothing };
 
     const walletRef = adminDb.collection('user_credits').doc(this.userId);
+    // المعرّف مشتق من هوية الخصم لا عشوائي: هذا ما يجعل الردّ الواحد واحداً
+    // مهما بلغ عدد المسارات التي تحاوله.
+    const ledgerRef = chargeId
+      ? adminDb.collection('credit_transactions').doc(`${this.userId}__${chargeId}__refund`)
+      : null;
     return adminDb.runTransaction(async (transaction): Promise<RefundResult> => {
+      if (ledgerRef) {
+        const prior = await transaction.get(ledgerRef);
+        if (prior.exists) {
+          const data = prior.data() as Record<string, unknown> | undefined;
+          return {
+            outcome: 'already_refunded',
+            moved: {
+              daily: finite(data?.dailyRefunded),
+              monthly: finite(data?.monthlyRefunded),
+              rollover: finite(data?.rolloverRefunded),
+              amount: finite(data?.amount),
+            },
+            ...(typeof data?.plan === 'string' ? { plan: data.plan } : {}),
+          };
+        }
+      }
       const walletDoc = await transaction.get(walletRef);
       const wallet = walletDoc.data() as CreditWallet | undefined;
       // محفظة غائبة ليست ردّاً بصفر: الدور خُصم من محفظة يجب أن تكون هنا.
@@ -239,24 +294,36 @@ export class CreditManager {
       // التصفير، فشل بعد التصفير، فيقع الردّ في الفترة الجديدة فوق رصيدها
       // الكامل. النتيجة رصيد 101/100 يراه المستخدم، ثم تسوية الليل تقصّه
       // فيرى رصيداً اختفى بلا استهلاك. السقف هنا يمنع الاثنين.
+      const walletDaily = finite(wallet.dailyBalance);
+      const walletMonthly = finite(wallet.monthlyBalance);
+      const walletRollover = finite(wallet.rolledOverCredits);
       const capDaily =
         typeof wallet.dailyLimit === 'number' && wallet.dailyLimit > 0
-          ? Math.min(wallet.dailyLimit, wallet.dailyBalance + charged.daily)
-          : wallet.dailyBalance + charged.daily;
+          ? Math.min(wallet.dailyLimit, walletDaily + charged.daily)
+          : walletDaily + charged.daily;
       // السقف من القاعدة الواحدة، ومعه سبب اختلافه عن حدّ الخطة: انظر
       // `refundCeiling` في wallet-rules.ts.
-      const capMonthly = refundCeiling(wallet.monthlyBalance, charged.monthly, wallet.monthlyLimit);
+      const capMonthly = refundCeiling(walletMonthly, charged.monthly, wallet.monthlyLimit);
 
       // ما دخل المحفظة فعلاً بعد سقف الخطة، لا ما طُلب: هذا رقم محاسب.
-      const movedDaily = capDaily - wallet.dailyBalance;
-      const movedMonthly = capMonthly - wallet.monthlyBalance;
-      const movedRollover = charged.rollover;
+      const movedDaily = capDaily - walletDaily;
+      const movedMonthly = capMonthly - walletMonthly;
+      // عبر الردّ تصفيراً شهرياً؟ خصم من فترة سابقة يُردّ الآن في فترة جديدة
+      // رصيدها كامل، فيقصّه السقف ويضيع. الجزء الذي منعه السقف يُرحَّل بدل أن
+      // يُحرق: نفس الكريدت، دلو آخر، ولا يتجاوز الشهري حدّه.
+      const walletPeriod = wallet.monthlyResetAt?.toMillis?.();
+      const crossedReset =
+        typeof charged.periodResetAt === 'number' &&
+        typeof walletPeriod === 'number' &&
+        walletPeriod > charged.periodResetAt;
+      const refusedMonthly = crossedReset ? Math.max(0, charged.monthly - movedMonthly) : 0;
+      const movedRollover = charged.rollover + refusedMonthly;
       const movedAmount = movedDaily + movedMonthly + movedRollover;
 
       transaction.update(walletRef, {
         dailyBalance: capDaily,
         monthlyBalance: capMonthly,
-        rolledOverCredits: (wallet.rolledOverCredits || 0) + charged.rollover,
+        rolledOverCredits: walletRollover + movedRollover,
         // The credits were not really consumed, so the lifetime figure stays
         // honest too rather than counting a refunded attempt as usage.
         //
@@ -264,11 +331,11 @@ export class CreditManager {
         // بمقدار الطلب: حين يقصّ سقف الخطة الردّ، كان هذا ينقص بمقدار لم يُردّ
         // فيصير أقل من الرصيد. الطلب محفوظ في صفّ المعاملة (`requestedAmount`)،
         // فلا يُفقد أثر.
-        lifetimeConsumed: Math.max(0, (wallet.lifetimeConsumed || 0) - movedAmount),
+        lifetimeConsumed: Math.max(0, finite(wallet.lifetimeConsumed) - movedAmount),
         lastUpdated: Timestamp.now(),
       });
 
-      const txRef = adminDb.collection('credit_transactions').doc();
+      const txRef = ledgerRef ?? adminDb.collection('credit_transactions').doc();
       transaction.set(txRef, {
         userId: this.userId,
         type: 'refund',
@@ -307,9 +374,16 @@ export class CreditManager {
      * قراءتها مرة ثانية في المسار الحرج. لا يغيّر ما يُكتب ولا ترتيبه.
      */
     planIdHint?: PlanId,
+    /**
+     * هوية الخصم (هوية الدور). حين تُمرَّر، صفّ الخصم يحمل معرّفاً مشتقاً منها:
+     * إعادة إرسال الطلب نفسه لا تخصم مرتين، بل تقرأ الصفّ الأول وتردّ ما خُصم.
+     */
+    chargeId?: string,
   ): Promise<{
     success: boolean;
     message: string;
+    /** الخصم كان مكتوباً بالفعل: لا شيء تحرّك الآن. */
+    duplicate?: boolean;
     /** What the charge actually took, so a failure can be reversed exactly. */
     charged?: ChargedBreakdown;
     /** متى يتجدّد الرصيد، من `monthlyResetAt` في المحفظة. */
@@ -320,12 +394,64 @@ export class CreditManager {
      */
     wallet?: WalletDelta;
   }> {
+    // مبلغ غير رقمي أو غير موجب ليس خصماً بصفر: `NaN` يمرّ من كل مقارنة ويكتب
+    // `NaN` في الرصيد، والسالب يزيد الرصيد. لا وثيقة تُكتب قبل هذا الفحص.
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return { success: false, message: 'مبلغ الخصم غير صالح.' };
+    }
+
     const walletRef = adminDb.collection('user_credits').doc(this.userId);
-    const planId = planIdHint ?? (await getUserPlanId(this.userId));
+    const userRef = adminDb.collection('users').doc(this.userId);
+
+    const ledgerRef = chargeId
+      ? adminDb.collection('credit_transactions').doc(`${this.userId}__${chargeId}__consume`)
+      : null;
 
     const result = await adminDb.runTransaction(async (transaction) => {
+      if (ledgerRef) {
+        const prior = await transaction.get(ledgerRef);
+        if (prior.exists) {
+          const data = prior.data() as Record<string, unknown> | undefined;
+          const unlimited = data?.unlimited === true;
+          return {
+            success: true,
+            duplicate: true,
+            message: 'تم خصم الأرصدة بنجاح',
+            charged: {
+              daily: finite(data?.dailyConsumed),
+              monthly: finite(data?.monthlyConsumed),
+              rollover: finite(data?.rolloverConsumed),
+              unlimited,
+            },
+          };
+        }
+      }
       const walletDoc = await transaction.get(walletRef);
       const wallet = walletDoc.data() as CreditWallet | undefined;
+
+      // الخطة تُقرأ داخل المعاملة لا قبلها. قراءتها خارجها تركت ثغرة حقيقية:
+      // خصم يقرأ `pro`، ثم يهبط الاشتراك إلى `free` قبل أن يبدأ، فتقرأ
+      // المعاملة محفظة `free` وتظنها تغيير خطة فتعيدها إلى `pro` وتملأ رصيدها.
+      // الآن القراءة والكتابة في نفس اللقطة، فالتغيير المتزامن يُفشل المعاملة
+      // ويعيد المحاولة بالخطة الجديدة.
+      let planId: PlanId;
+      if (planIdHint) {
+        planId = planIdHint;
+      } else {
+        let userDoc;
+        try {
+          userDoc = await transaction.get(userRef);
+        } catch (e) {
+          // خطة لا تُقرأ ليست خطة مجانية.
+          throw new BillingServiceUnavailableError('billing_plan_read_failed', { cause: e });
+        }
+        const user = userDoc.data() as Record<string, unknown> | undefined;
+        planId = pickPlanId({
+          walletPlan: wallet?.plan,
+          userPlan: user?.['plan'],
+          hasServerMarker: Boolean(user?.['planUpdatedAt']),
+        }).planId;
+      }
 
       let createdNew = false;
       let workingWallet: CreditWallet;
@@ -355,17 +481,41 @@ export class CreditManager {
               rolledOverCredits: transition.rolledOverCredits,
             };
           } else {
+            // وثيقة قديمة بخطة لا نعرفها: لا نعيد الملء إلى الحدّ (هذا كان
+            // يخفي الاستهلاك)، لكن لا نتركها فوق حدّ خطتها ولا تبقى بلا حدّ
+            // إن كانت الخطة الجديدة محدودة. الفائض يرحّل بدل أن يُحرق، تماماً
+            // كما يفعل التخفيض الحقيقي.
             const plan = getPlan(planId);
+            const monthlyBefore = Math.max(0, Number.isFinite(workingWallet.monthlyBalance) ? workingWallet.monthlyBalance : 0);
+            const ceiling = plan.unlimited ? monthlyBefore : Math.max(0, plan.monthlyCredits);
+            const excess = Math.max(0, monthlyBefore - ceiling);
             workingWallet = {
               ...workingWallet,
               plan: plan.id,
               dailyLimit: plan.dailyCredits,
               monthlyLimit: plan.monthlyCredits,
               unlimited: plan.unlimited,
+              monthlyBalance: monthlyBefore - excess,
+              dailyBalance: plan.unlimited
+                ? Math.max(0, Number.isFinite(workingWallet.dailyBalance) ? workingWallet.dailyBalance : 0)
+                : Math.min(Math.max(0, Number.isFinite(workingWallet.dailyBalance) ? workingWallet.dailyBalance : 0), plan.dailyCredits),
+              rolledOverCredits: Math.max(0, Number.isFinite(workingWallet.rolledOverCredits) ? (workingWallet.rolledOverCredits as number) : 0) + excess,
             };
           }
         }
       }
+
+      // الأرقام تُقرأ من الوثيقة كما هي أو صفراً؛ لا `NaN` يدخل الجمع.
+      workingWallet = {
+        ...workingWallet,
+        dailyBalance: finite(workingWallet.dailyBalance),
+        monthlyBalance: finite(workingWallet.monthlyBalance),
+        rolledOverCredits: finite(workingWallet.rolledOverCredits),
+        lifetimeConsumed: finite(workingWallet.lifetimeConsumed),
+      };
+
+      // لحظة تجديد الشهر كما قرأها الخصم: الردّ يقارنها بما في المحفظة حين يردّ.
+      const resetMsAtCharge = workingWallet.monthlyResetAt?.toMillis?.();
 
       if (workingWallet.unlimited) {
         const updatedFields = {
@@ -379,7 +529,7 @@ export class CreditManager {
         } else {
           transaction.update(walletRef, updatedFields);
         }
-        const txRef = adminDb.collection('credit_transactions').doc();
+        const txRef = ledgerRef ?? adminDb.collection('credit_transactions').doc();
         transaction.set(txRef, {
           userId: this.userId,
           type: 'consume',
@@ -388,11 +538,18 @@ export class CreditManager {
           modelUsed: model,
           plan: workingWallet.plan,
           timestamp: Timestamp.now(),
+          unlimited: true,
         });
         return {
           success: true,
           message: 'تم خصم الأرصدة بنجاح (خطة غير محدودة)',
-          charged: { daily: 0, monthly: 0, rollover: 0, unlimited: true },
+          charged: {
+            daily: 0,
+            monthly: 0,
+            rollover: 0,
+            unlimited: true,
+            ...(resetMsAtCharge !== undefined ? { periodResetAt: resetMsAtCharge } : {}),
+          },
         };
       }
 
@@ -455,11 +612,12 @@ export class CreditManager {
         });
       }
 
-      const txRef = adminDb.collection('credit_transactions').doc();
+      const txRef = ledgerRef ?? adminDb.collection('credit_transactions').doc();
       transaction.set(txRef, {
         userId: this.userId,
         type: 'consume',
         amount,
+        unlimited: false,
         dailyConsumed: 0,
         monthlyConsumed,
         rolloverConsumed,
@@ -479,6 +637,7 @@ export class CreditManager {
           monthly: monthlyConsumed,
           rollover: rolloverConsumed,
           unlimited: false,
+          ...(resetMsAtCharge !== undefined ? { periodResetAt: resetMsAtCharge } : {}),
         },
         wallet: {
           beforeMonthly: wallet ? wallet.monthlyBalance : null,
@@ -490,13 +649,21 @@ export class CreditManager {
           createdNew,
         },
       };
+    }).catch((e: unknown): never => {
+      // خطة أو محفظة لا تُقرأ، أو معاملة فشلت: الخصم لم يقع، والجواب الصحيح
+      // 503 «تعذّر التحقق من رصيدك» لا 500 ولا خصم بصفر.
+      if (isBillingServiceUnavailable(e)) throw e;
+      throw new BillingServiceUnavailableError('billing_charge_failed', { cause: e });
     });
 
     // Record the charge outside the transaction (fire-and-forget, non-critical).
     // No dollar figure here: credits are not dollars, and the only honest cost
     // is the one the provider reported for the call (see recordProviderUsage).
     if (result.success && tokens > 0) {
-      void recordDailyUsage(this.userId, 0, tokens);
+      // بانتظار الكتابة لا `void`: في بيئة الخادم تُقطع الكتابات غير المنتظرة عند
+      // إغلاق الردّ فتضيع بصمت. وفشلها لا يكسر الخصم (`recordDailyUsage` تسجّل
+      // الخطأ وترجع).
+      await recordDailyUsage(this.userId, 0, tokens);
     }
 
     return result;

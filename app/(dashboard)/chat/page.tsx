@@ -60,6 +60,7 @@ import { FAILURE_BODY, isFailureBubble } from "@/src/lib/chat/failure";
 
 import { Citation, ChatMessage, Conversation, CouncilResponse, SavedPrompt } from "@/src/lib/chat/page-types";
 import { COUNCIL_AGENTS, SLASH_COMMANDS, chipColorClasses, getDailyPrompts } from "@/src/lib/chat/page-data";
+import { COUNCIL_CLIENT_TIMEOUT_MS } from "@/src/lib/council/deadline";
 import { ChatSidebar, SavedPromptsPanel } from "@/components/chat/ChatSidebar";
 import { MessageBubble } from "@/components/chat/MessageParts";
 import { SlashCommandMenu } from "@/components/chat/ComposerParts";
@@ -524,7 +525,10 @@ const CHAT_IDLE_TIMEOUT_MS = 55_000;
 
     const token = user ? await user.getIdToken().catch(() => null) : null;
 
-    // 30 second AbortController for council stream
+    // The browser's own ceiling on a council stream. It has to sit above the
+    // server's 45-second call budget: at 30 seconds the tab was aborting
+    // councils that were still working, over a charge already taken. The number
+    // lives in src/lib/council/deadline.ts with the other three.
     const councilController = new AbortController();
     councilAbortRef.current = councilController;
     const councilWaitTimer = setTimeout(() => {
@@ -538,10 +542,11 @@ const CHAT_IDLE_TIMEOUT_MS = 55_000;
     const councilTimeout = setTimeout(() => {
       councilController.abort();
       setCouncilTimedOut(true);
+      const seconds = Math.round(COUNCIL_CLIENT_TIMEOUT_MS / 1000);
       setCouncilResponses((prev) =>
-        prev.map((r) => r.streaming ? { ...r, content: "انتهت مهلة الاستجابة (30 ثانية)", streaming: false } : r)
+        prev.map((r) => r.streaming ? { ...r, content: `انتهت مهلة الاستجابة (${seconds} ثانية)`, streaming: false } : r)
       );
-    }, 30000);
+    }, COUNCIL_CLIENT_TIMEOUT_MS);
 
     try {
       const res = await fetch("/api/council/stream", {

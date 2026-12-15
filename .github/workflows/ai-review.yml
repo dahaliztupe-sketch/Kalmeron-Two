@@ -1,0 +1,43 @@
+name: ai-review
+
+on:
+  pull_request:
+    types: [opened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Pull request number to review
+        required: true
+        type: string
+
+concurrency:
+  group: ai-review-${{ github.event.pull_request.number || inputs.pr_number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout reviewer
+        uses: actions/checkout@v4
+        with:
+          repository: dahaliztupe-sketch/code-review-bot
+          path: .reviewer
+      - name: Review
+        # Never let the reviewer block a pull request. A model outage is not a
+        # defect in the diff, so this step is allowed to fail without turning the
+        # check red.
+        continue-on-error: true
+        run: node .reviewer/review.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODELS: ${{ vars.GEMINI_MODELS || 'gemini-4-hydrogen,gemini-4-flash,gemini-2.5-flash' }}
+          MAX_FILES: ${{ vars.MAX_FILES || '5' }}

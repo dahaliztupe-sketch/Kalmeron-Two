@@ -23,6 +23,10 @@ import {
 import { buildPanelRoster } from './router';
 import { routePanelHybrid } from './router-cache';
 import { ALL_EXPERTS } from './experts';
+import {
+  COUNCIL_ATTEMPT_TIMEOUT_MS,
+  COUNCIL_CALL_BUDGET_MS,
+} from '@/src/lib/council/deadline';
 import { councilEnabled } from '@/src/lib/llm/turn-budget';
 import { addCallUsage, emptyUsage, type UsageAccumulator } from '@/src/lib/billing/route-usage';
 
@@ -111,14 +115,7 @@ export async function runCouncil(
   // عدّاد استهلاك يمرّره المسار، فيبقى معه حتى لو رُمي خطأ بعد نداء مدفوع.
   usage: UsageAccumulator = emptyUsage(),
 ): Promise<CouncilResult> {
-  /** Ceiling for one council attempt, and for all attempts of one council call. */
-// 25s for the first attempt: the council has never answered inside 12s on
-// prod, so 25s is enough to tell "slow but working" from "never answers".
-// Two attempts still fit inside the route's 50s deadline.
-const COUNCIL_ATTEMPT_TIMEOUT_MS = 25_000;
-const COUNCIL_CALL_BUDGET_MS = 45_000;
-
-const t0 = Date.now();
+  const t0 = Date.now();
   const mode = input.mode ?? 'deep';
 
   // Fast mode: skip the router (saves ~ 600-1200ms + 1 LITE call) and run the

@@ -6,8 +6,31 @@
 /** Contact address confirmed by the owner (2026-11-26). Personal Gmail until a project domain exists. */
 export const CONTACT_EMAIL = "abdalrahman32008@gmail.com";
 
+/**
+ * The site's own address, resolved once.
+ *
+ * This used to be a second, independent knob: `NEXT_PUBLIC_SITE_URL` here and
+ * `NEXT_PUBLIC_APP_URL` in `resolveBaseUrl` below, with the production host
+ * written out again wherever a link was built. Setting one variable moved some
+ * links and left the rest pointing at the Vercel host - including the links in
+ * the alert emails, which a user clicks.
+ *
+ * Now there is one order: an explicit `NEXT_PUBLIC_SITE_URL`, then everything
+ * `resolveBaseUrl` already knows (Replit, `NEXT_PUBLIC_APP_URL`, Vercel's own
+ * production host), then the known live host.
+ */
+/**
+ * The host the deployment actually serves today.
+ *
+ * Exported because one caller needs it as a fact rather than as a fallback: the
+ * CSRF allow-list has to accept the production origin even when an environment
+ * variable points the app somewhere else, and writing the literal there again is
+ * what this change is removing.
+ */
+export const KNOWN_LIVE_URL = "https://kalmeron-two.vercel.app";
+
 export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || "https://kalmeron-two.vercel.app"
+  process.env.NEXT_PUBLIC_SITE_URL?.trim() || resolveBaseUrl()
 ).replace(/\/+$/, "");
 
 /**
@@ -34,5 +57,5 @@ export function resolveBaseUrl(env: Record<string, string | undefined> = process
   const vercelHost = (env.VERCEL_PROJECT_PRODUCTION_URL || env.VERCEL_URL || "").trim();
   if (vercelHost) return `https://${vercelHost}`.replace(/\/+$/, "");
 
-  return "https://kalmeron-two.vercel.app";
+  return KNOWN_LIVE_URL;
 }

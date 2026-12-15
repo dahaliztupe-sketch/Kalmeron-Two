@@ -49,6 +49,14 @@ export interface SweepResult {
   refunded: number;
   kept: number;
   failed: number;
+  /**
+   * Turns this run could not age because `createdAt` was missing or unreadable.
+   *
+   * A turn we cannot age is not a turn we know is stale. Closing it would refund
+   * (or keep) a charge on a guess; leaving it open keeps it visible to the next
+   * run. Counted and logged so the state is visible rather than silent.
+   */
+  unageable: number;
   timeoutMinutes: number;
   truncated: boolean;
 }
@@ -56,6 +64,16 @@ export interface SweepResult {
 interface SweepOptions {
   nowMs?: number;
   limit?: number;
+  /**
+   * Close only this user's turns.
+   *
+   * The per-request sweep (src/lib/chat/turn-sweep-trigger.ts) reads the same
+   * single-field `status == 'open'` query the daily job reads, because a
+   * `userId` + `status` query would need a composite index the project does not
+   * have. So it sees other users' documents and must skip them before it touches
+   * anything. The daily job passes nothing and keeps sweeping everyone.
+   */
+  userId?: string;
 }
 
 /** يقرأ الحقلين اللذين تقرّرهما القاعدة فقط. */
@@ -75,6 +93,7 @@ export async function sweepStaleChatTurns(opts: SweepOptions = {}): Promise<Swee
     refunded: 0,
     kept: 0,
     failed: 0,
+    unageable: 0,
     timeoutMinutes: STALE_TURN_TIMEOUT_MINUTES,
     truncated: false,
   };
@@ -94,9 +113,24 @@ export async function sweepStaleChatTurns(opts: SweepOptions = {}): Promise<Swee
   for (const doc of snap.docs) {
     const createdAtRaw = (doc.data() as Partial<TurnRecord>).createdAt;
     const createdMs = Date.parse(typeof createdAtRaw === 'string' ? createdAtRaw : '');
+    // سجل لا نعرف عمره ليس سجلاً نعرف أنه مهجور. كان يُغلق هنا لأن الشرط
+    // التالي كان يُقرأ على أنه «ليس أحدث من المهلة» عند غياب التاريخ، فيُردّ
+    // خصم دور أُنشئ للتوّ لو غاب حقله. يُترك مفتوحاً ويُبلَّغ عنه بدلاً من ذلك،
+    // ويبقى مرئياً للجولة التالية.
+    if (!Number.isFinite(createdMs)) {
+      result.unageable += 1;
+      logger.warn({
+        msg: 'chat_turn_sweep_unageable',
+        requestId: doc.id,
+        createdAt: typeof createdAtRaw === 'string' ? createdAtRaw : null,
+      });
+      continue;
+    }
     // ليس مهجوراً بعد: قد يكون دوراً يعمل الآن.
-    if (Number.isFinite(createdMs) && createdMs > Date.parse(cutoffIso)) continue;
+    if (createdMs > Date.parse(cutoffIso)) continue;
     const record = doc.data() as Partial<TurnRecord>;
+    // A per-user sweep must not close a stranger's turn.
+    if (opts.userId && record.userId !== opts.userId) continue;
     const delivered = deliveredOf(record);
     // نفس مقارنة `claimAbort`: الرد حتى 200 محرف.
     const branch = sweepBranch(delivered);
@@ -146,7 +180,7 @@ export async function sweepStaleChatTurns(opts: SweepOptions = {}): Promise<Swee
           refundAnomaly = 'charge_unknown';
           logger.error({ msg: 'chat_turn_sweep_charge_unknown', userId, requestId: doc.id });
         } else if (userId && !charged.unlimited) {
-          const refundResult = await new CreditManager(userId).refundCredits(charged, 'sweeper_timeout');
+          const refundResult = await new CreditManager(userId).refundCredits(charged, 'sweeper_timeout', doc.id);
           const refund = refundLogFields(charged, refundResult);
           if (refund.anomaly) {
             // محفظة غائبة على دور خُصم فعلاً: خلل يُسجَّل ويُكتب على الوثيقة.

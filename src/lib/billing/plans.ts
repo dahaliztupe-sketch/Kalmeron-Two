@@ -46,6 +46,19 @@ export function getStripePriceIds(planId: PlanId): StripePriceIds {
   };
 }
 
+/**
+ * هل في خريطة أسعار مضبوطة على الخادم أصلاً؟
+ *
+ * يستعملها مسار الـwebhook ليفرّق بين «السعر غير معروف» (يجب ألّا يُمنح شيء)
+ * و«النشر بلا خريطة أسعار» (لا مرجع غير المتاديتا، فيُسجَّل تحذير صريح).
+ */
+export function hasStripePriceMap(): boolean {
+  return (['starter', 'pro', 'founder', 'free', 'enterprise'] as PlanId[]).some((planId) => {
+    const ids = getStripePriceIds(planId);
+    return Boolean(ids.monthlyUsd || ids.annualUsd || ids.monthlyEgp || ids.annualEgp);
+  });
+}
+
 /** Map a Stripe Price ID back to a (planId, cycle) pair, for webhook handling. */
 export function planFromStripePriceId(priceId: string): { planId: PlanId; cycle: BillingCycle } | null {
   const order: PlanId[] = ['starter', 'pro', 'founder', 'free', 'enterprise'];

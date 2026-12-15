@@ -7,6 +7,26 @@ import { FieldValue } from 'firebase-admin/firestore';
 
 export type Tier = 'free' | 'pro' | 'enterprise';
 
+/**
+ * قراءة الخطة فشلت: ليست خطة مجانية.
+ *
+ * `getWorkspaceTier` كانت تلتقط كل خطأ وتردّ `free`، فورشة مدفوعة تُخنق بحدود
+ * الخطة المجانية عند أول تعثّر قراءة، والمستخدم لا يرى سبباً. الخطأ يُرفع الآن
+ * ويُترجم إلى 503 عند الحاجز.
+ */
+export class MeteringUnavailableError extends Error {
+  readonly code = 'metering_unavailable';
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = 'MeteringUnavailableError';
+  }
+}
+
+/** رقم غير سالب أو صفر. */
+function nonNegative(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
+}
+
 export interface TierLimits {
   dailyAgentRuns: number;
   monthlyTokens: number;
@@ -51,13 +71,14 @@ function monthKey(d = new Date()) {
 }
 
 export async function getWorkspaceTier(workspaceId: string): Promise<Tier> {
+  let doc;
   try {
-    const doc = await adminDb.collection('workspaces').doc(workspaceId).get();
-    if (!doc.exists) return 'free';
-    return ((doc.data() as { tier?: Tier } | undefined)?.tier) ?? 'free';
-  } catch {
-    return 'free';
+    doc = await adminDb.collection('workspaces').doc(workspaceId).get();
+  } catch (e) {
+    throw new MeteringUnavailableError('workspace_tier_read_failed', { cause: e });
   }
+  if (!doc.exists) return 'free';
+  return ((doc.data() as { tier?: Tier } | undefined)?.tier) ?? 'free';
 }
 
 export async function recordUsage(args: {
@@ -70,7 +91,11 @@ export async function recordUsage(args: {
 }) {
   const dk = dayKey();
   const mk = monthKey();
-  const totalTokens = (args.inputTokens || 0) + (args.outputTokens || 0);
+  // العدّاد لا ينقص: عدد سالب أو NaN كان يُكتب كما هو فينقص الاستهلاك المسجَّل.
+  const inputTokens = nonNegative(args.inputTokens);
+  const outputTokens = nonNegative(args.outputTokens);
+  const costUSD = nonNegative(args.costUSD);
+  const totalTokens = inputTokens + outputTokens;
 
   const dailyRef = adminDb
     .collection('usage_daily')
@@ -82,17 +107,20 @@ export async function recordUsage(args: {
   const inc = {
     workspaceId: args.workspaceId,
     runs: FieldValue.increment(1),
-    inputTokens: FieldValue.increment(args.inputTokens || 0),
-    outputTokens: FieldValue.increment(args.outputTokens || 0),
+    inputTokens: FieldValue.increment(inputTokens),
+    outputTokens: FieldValue.increment(outputTokens),
     totalTokens: FieldValue.increment(totalTokens),
-    costUSD: FieldValue.increment(args.costUSD || 0),
+    costUSD: FieldValue.increment(costUSD),
     updatedAt: FieldValue.serverTimestamp(),
   };
 
-  await Promise.all([
-    dailyRef.set({ ...inc, day: dk }, { merge: true }),
-    monthlyRef.set({ ...inc, month: mk }, { merge: true }),
-  ]);
+  // كتابة واحدة ذرّية: قبلها كان `Promise.all` على كتابتين مستقلتين، فإذا نجحت
+  // اليومية وفشلت الشهرية بقي الاستهلاك في عدّاد واحد فقط، فمرّت الحصة الشهرية
+  // كأنها لم تُستهلك.
+  const batch = adminDb.batch();
+  batch.set(dailyRef, { ...inc, day: dk }, { merge: true });
+  batch.set(monthlyRef, { ...inc, month: mk }, { merge: true });
+  await batch.commit();
 }
 
 export async function checkQuota(workspaceId: string): Promise<{

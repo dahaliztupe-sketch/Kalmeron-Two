@@ -102,7 +102,7 @@ export async function POST(req: NextRequest) {
     // الافتراضي «لا شيء» لا «رسالة شهرية»: سجل قديم بلا تفصيل خصم لا يجوز أن
     // يفتح ردّاً على محفظة. `refundCredits` يتجاهل صفراً، فالاتجاه الآمن هو هذا.
     const charged = claim.charged ?? { daily: 0, monthly: 0, rollover: 0, unlimited: false };
-    const refundResult = await new CreditManager(userId).refundCredits(charged, 'client_abort');
+    const refundResult = await new CreditManager(userId).refundCredits(charged, 'client_abort', turnId);
     // السطر يوصف الحركة لا الطلب: `refundCredits` تُرجع ما تحرّك فعلاً.
     const refund = refundLogFields(charged, refundResult);
     if (refund.anomaly) {

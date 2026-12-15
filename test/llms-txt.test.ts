@@ -1,8 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { GET } from "@/app/llms.txt/route";
 import { isRedirectedPath } from "@/src/lib/seo/redirected-paths";
+import { SITE_URL } from "@/src/lib/site";
 
-const SITE = "https://kalmeron-two.vercel.app";
+// The host the file itself now derives from, so this test cannot pass against a
+// file that has drifted to another domain.
+const SITE = SITE_URL;
 
 /**
  * /llms.txt is read by AI crawlers, so a dead link there is a promise we break

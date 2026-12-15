@@ -171,7 +171,7 @@ describe('رصيد الأسئلة الشهري', () => {
     const route = readFileSync('app/api/chat/route.ts', 'utf8');
     expect(route).not.toContain('releaseReservedTurns(reason)');
     expect(route).not.toContain('turn_budget_released');
-    expect(route).toContain('refundCredits(charged, reason)');
+    expect(route).toContain('refundCredits(charged, reason, turnId)');
   });
 
   it('القيم من الإعدادات: الرصيد مشتق من أرصدة الخطط، واللجنة مغلقة افتراضياً', () => {

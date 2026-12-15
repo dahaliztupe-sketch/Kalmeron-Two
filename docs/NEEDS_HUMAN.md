@@ -82,6 +82,18 @@ The same paragraph adds a second rule: the service must not be "directed towards
 
 GitHub reports a failing check named "CodeQL: 1 configuration not found" on pull requests. The CodeQL analysis workflow itself passes. Fixing it needs repository settings access (Settings → Code security); the automation token has Contents and Pull request write only, no security scope.
 
+**Checked again 2026-12-15 (eight PRs merged that night).** The same message reads
+`neutral` on the commits already on `main` (#676, #677, #679, #680, #681) and
+`failure` on the PRs opened afterwards, with both `Analyze (actions)` and
+`Analyze (javascript-typescript)` green in every case and no finding reported. So
+the red check is the repository's configuration state, not the diff: this repo
+runs an advanced CodeQL workflow for two languages while a second, default-setup
+configuration appears to be expected as well. Nothing in a branch can change it.
+Until he opens Settings → Code security and settles whether default or advanced
+setup is the one in use, PRs are merged with every substantive check green and
+this one red, which is the owner's call recorded here rather than a rule bent in
+silence.
+
 ## 5. Signup funnel stage (resolved in code)
 
 `/api/auth/mark-signup` existed but nothing called it, so the first funnel stage was always zero. `contexts/AuthContext.tsx` now calls it once when Google returns a brand-new account (popup and redirect flows). Residual: nobody has watched the number move in production yet, because that needs a real sign-up.
@@ -853,3 +865,73 @@ dynamic `/api/council/stream`, and restore `/api/council` to a flat `FIXED_COUNC
 that route runs the fixed multi-expert panel rather than pricing the one agent its body names. Both
 constants live in `src/lib/billing/council-cost.ts`. `KALMERON_COUNCIL_TURN_COST` is still not read by
 either route; the per-turn knob stays inert, which the ruling accepted.
+
+## CodeQL configuration that names a workflow file the repository does not have
+
+Every pull request carries one CodeQL check that fails in about five seconds with
+`1 configuration not found — Actions workflow (security.yml) → security.yml:codeql`.
+The repository's real analysis is `.github/workflows/codeql.yml`, which runs and passes; the failing
+check is a code-scanning configuration stored in the repository settings that points at a workflow
+file nobody can find, not in the tree and not in the history of any branch.
+
+Why it matters beyond the one check: a red check on every PR is how a team learns to ignore red.
+
+What was tried: restoring a `security.yml` under `.github/workflows` with the job id the configuration
+names (`codeql`), the same pinned action commits as the advanced workflow, the repository's own
+`codeql-config.yml`, and its own upload category so the two analyses do not overwrite each other. The
+push was refused: `refusing to allow a Personal Access Token to create or update workflow ... without
+workflow scope`. The automation token has no `workflow` scope, so the file can only come from a token
+that has it, or from the GitHub UI. Until then the check stays red on every pull request.
+
+If the check still fails after this file lands, the configuration is not workflow-backed after all and
+the fix is in the repository settings: Settings → Code security → Code scanning → delete the
+configuration that references `security.yml`. That screen needs the owner's account.
+
+## Rate limiting runs before authentication and keys on the address, not the caller
+
+`guardedRoute` rate-limits at step 1 and authenticates at step 2, so the bucket is the
+client address (or a caller-supplied `X-Forwarded-For` where the proxy appends instead of
+overwriting). Three consequences, none of them measured yet:
+
+- Two people behind one office or carrier NAT share a bucket, and one of them can spend it.
+- An authenticated caller who changes address gets a fresh bucket, so the limit is not a
+  limit on the account.
+- API-key callers fall back to the address bucket, because the principal helper verifies
+  Firebase ID tokens only and a `kal_live_` key is not one.
+
+Reordering means authenticating first, which makes every request pay for a token
+verification (and a Firestore read for an API key) even when it is about to be rate-limited
+out — the exact traffic a rate limiter exists to stop cheaply. That trade needs numbers
+before it is made:
+
+1. Requests per minute that arrive without any credential, and their share of total.
+2. Current 429 rate per address versus per authenticated user, from the route-timing and
+   rate-limit logs over a week.
+3. The p95 cost of `verifyIdToken` and of `verifyApiKey` on production hardware, so the
+   added latency per unauthenticated request is known rather than assumed.
+4. How many distinct addresses share one authenticated account today (the NAT case), and
+   how many accounts share one address.
+
+With those, the choice is between authenticating first, keeping the address limit as a
+coarse outer bound with a per-principal limit inside it, or keying the existing limit on a
+signed cookie set after sign-in. Left as-is on the owner's instruction on 2026-12-15.
+
+## Refunds and disputes: recorded and flagged, never an automatic downgrade
+
+Decided by the owner on 2026-12-15. Stripe's `charge.refunded`, `charge.dispute.created`
+and `charge.dispute.funds_withdrawn` (and the equivalent Fawry reversal states) do not
+change a customer's plan. Each one:
+
+- writes an `admin_review` document with the event, the provider object, the amount, the
+  currency and the customer, `status: 'open'`, `policy: 'no_automatic_downgrade'`;
+- stamps `paymentReversedAt` and `paymentReversedReason` on the user document so the state
+  is visible without reading the review queue;
+- logs `stripe_payment_reversed_for_review`.
+
+The reason it is not automatic: a dispute can be a bank action on a stolen card, filed
+before the customer has spoken to anyone, and cutting access on that signal harms a paying
+customer more than it protects the business. The review queue is where a human decides.
+
+What is still open: nothing consumes `admin_review` yet — there is no admin screen and no
+alert, so an item sits there until someone looks. A review surface (or a daily digest of
+open items) is the next piece if the owner wants these acted on.

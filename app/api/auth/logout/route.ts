@@ -9,6 +9,7 @@
  * Idempotent — safe to call when no session exists.
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { assertSameOrigin, CsrfError } from '@/src/lib/security/csrf';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -39,11 +40,19 @@ function buildResponse(): NextResponse {
   return res;
 }
 
-export async function POST(_req: NextRequest) {
+export async function POST(req: NextRequest) {
+  // تسجيل الخروج يغيّر حالة الجلسة، فهو طلب كتابة: يُشترط نفس الأصل حتى لا
+  // يستطيع موقع آخر إنزاله من صفحته وقطع جلسة الزائر.
+  try {
+    assertSameOrigin(req);
+  } catch (e) {
+    if (e instanceof CsrfError) {
+      return NextResponse.json({ error: 'forbidden', message: 'طلب من أصل غير موثوق' }, { status: 403 });
+    }
+    throw e;
+  }
   return buildResponse();
 }
 
-// Some clients prefer GET for logout via a link click — accept it too.
-export async function GET(_req: NextRequest) {
-  return buildResponse();
-}
+// لا GET: كانت صورة في صفحة أي موقع (`<img src="/api/auth/logout">`) تقطع جلسة
+// الزائر. تسجيل الخروج فعل كتابة، ولا يقع بطلب آمن من أصل آخر.

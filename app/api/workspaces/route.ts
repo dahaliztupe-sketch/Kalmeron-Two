@@ -115,8 +115,14 @@ export async function POST(req: NextRequest) {
       if (typeof targetUid !== 'string' || !targetUid) {
         return NextResponse.json({ error: 'targetUid_required' }, { status: 400 });
       }
-      await removeMember({ workspaceId, byUid: uid, uid: targetUid });
-      await recordAudit({ workspaceId, userId: uid, action: 'member.remove', target: targetUid });
+      const removal = await removeMember({ workspaceId, byUid: uid, uid: targetUid });
+      await recordAudit({
+        workspaceId,
+        userId: uid,
+        action: 'member.remove',
+        target: targetUid,
+        details: { revokedKeys: removal.revokedKeys },
+      });
     } else {
       return NextResponse.json({ error: 'unknown_op' }, { status: 400 });
     }

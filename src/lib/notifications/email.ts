@@ -1,3 +1,4 @@
+import { SITE_URL } from '@/src/lib/site';
 /**
  * Thin email-sending layer. Designed to ship as a SCAFFOLD: when no provider
  * is configured (no `RESEND_API_KEY`), `sendEmail` becomes a no-op that logs
@@ -95,7 +96,7 @@ export async function sendSubscriptionConfirmation(
   return sendEmail({
     to: email,
     subject: `🎉 تم تفعيل اشتراكك في كلميرون — ${plan}`,
-    text: `مرحباً،\n\nتم تفعيل اشتراكك في باقة "${plan}" (${cycleAr}) بنجاح.\nالمبلغ المدفوع: ${amountFormatted}\n\nيمكنك الآن الاستفادة الكاملة من جميع مميزات الباقة.\n\nتفاصيل الباقة والأسعار: https://kalmeron-two.vercel.app/pricing\n\nشكراً لثقتك في كلميرون!\nفريق كلميرون`,
+    text: `مرحباً،\n\nتم تفعيل اشتراكك في باقة "${plan}" (${cycleAr}) بنجاح.\nالمبلغ المدفوع: ${amountFormatted}\n\nيمكنك الآن الاستفادة الكاملة من جميع مميزات الباقة.\n\nتفاصيل الباقة والأسعار: ${SITE_URL}/pricing\n\nشكراً لثقتك في كلميرون!\nفريق كلميرون`,
     html: `<div dir="rtl" style="font-family:sans-serif;max-width:520px;margin:auto;color:#1a1a2e">
       <h2 style="color:#7c3aed">🎉 تم تفعيل اشتراكك بنجاح!</h2>
       <p>مرحباً،</p>
@@ -105,7 +106,7 @@ export async function sendSubscriptionConfirmation(
         <tr><td style="padding:8px 16px;font-weight:bold">المبلغ المدفوع</td><td style="padding:8px 16px">${amountFormatted}</td></tr>
       </table>
       <p>يمكنك الآن الاستفادة الكاملة من جميع مميزات الباقة.</p>
-      <a href="https://kalmeron-two.vercel.app/pricing" style="display:inline-block;margin:12px 0;padding:10px 24px;background:#7c3aed;color:#fff;border-radius:8px;text-decoration:none;font-weight:bold">تفاصيل الباقة</a>
+      <a href="${SITE_URL}/pricing" style="display:inline-block;margin:12px 0;padding:10px 24px;background:#7c3aed;color:#fff;border-radius:8px;text-decoration:none;font-weight:bold">تفاصيل الباقة</a>
       <p style="color:#888;font-size:12px">فريق كلميرون</p>
     </div>`,
   });
@@ -120,13 +121,13 @@ export async function sendCreditWarning(
   return sendEmail({
     to: email,
     subject: `⚠️ تنبيه: استخدمت ${pctStr}% من رصيدك في كلميرون`,
-    text: `مرحباً،\n\nلقد استخدمت ${pctStr}% من رصيدك في النسخة التجريبية من كلميرون.\n\nلا توجد مدفوعات حالياً ولم تُحدَّد الأسعار بعد؛ يتجدّد رصيدك تلقائياً في تاريخ التجديد.\n\nالحالة الحالية للأسعار: https://kalmeron-two.vercel.app/pricing\n\nفريق كلميرون`,
+    text: `مرحباً،\n\nلقد استخدمت ${pctStr}% من رصيدك في النسخة التجريبية من كلميرون.\n\nلا توجد مدفوعات حالياً ولم تُحدَّد الأسعار بعد؛ يتجدّد رصيدك تلقائياً في تاريخ التجديد.\n\nالحالة الحالية للأسعار: ${SITE_URL}/pricing\n\nفريق كلميرون`,
     html: `<div dir="rtl" style="font-family:sans-serif;max-width:520px;margin:auto;color:#1a1a2e">
       <h2 style="color:#d97706">⚠️ تنبيه رصيد كلميرون</h2>
       <p>مرحباً،</p>
       <p>لقد استخدمت <strong style="color:#d97706">${pctStr}%</strong> من رصيدك في النسخة التجريبية.</p>
       <p>لا توجد مدفوعات حالياً ولم تُحدَّد الأسعار بعد؛ يتجدّد رصيدك تلقائياً في تاريخ التجديد.</p>
-      <a href="https://kalmeron-two.vercel.app/pricing" style="display:inline-block;margin:12px 0;padding:10px 24px;background:#d97706;color:#fff;border-radius:8px;text-decoration:none;font-weight:bold">الحالة الحالية للأسعار</a>
+      <a href="${SITE_URL}/pricing" style="display:inline-block;margin:12px 0;padding:10px 24px;background:#d97706;color:#fff;border-radius:8px;text-decoration:none;font-weight:bold">الحالة الحالية للأسعار</a>
       <p style="color:#888;font-size:12px">فريق كلميرون</p>
     </div>`,
   });
@@ -141,7 +142,7 @@ export async function sendAnnualRenewalConfirmation(
   return sendEmail({
     to: email,
     subject: `✅ تم تجديد اشتراكك السنوي في كلميرون — ${plan}`,
-    text: `مرحباً،\n\nتم تجديد اشتراكك السنوي في باقة "${plan}" بنجاح.\nتاريخ التجديد القادم: ${renewalDate}\n\nتفاصيل الباقة والأسعار: https://kalmeron-two.vercel.app/pricing\n\nشكراً لاستمرار ثقتك في كلميرون!\nفريق كلميرون`,
+    text: `مرحباً،\n\nتم تجديد اشتراكك السنوي في باقة "${plan}" بنجاح.\nتاريخ التجديد القادم: ${renewalDate}\n\nتفاصيل الباقة والأسعار: ${SITE_URL}/pricing\n\nشكراً لاستمرار ثقتك في كلميرون!\nفريق كلميرون`,
     html: `<div dir="rtl" style="font-family:sans-serif;max-width:520px;margin:auto;color:#1a1a2e">
       <h2 style="color:#059669">✅ تم تجديد اشتراكك السنوي</h2>
       <p>مرحباً،</p>
@@ -150,7 +151,7 @@ export async function sendAnnualRenewalConfirmation(
         <tr><td style="padding:8px 16px;font-weight:bold">الباقة</td><td style="padding:8px 16px">${plan}</td></tr>
         <tr><td style="padding:8px 16px;font-weight:bold">تاريخ التجديد القادم</td><td style="padding:8px 16px">${renewalDate}</td></tr>
       </table>
-      <a href="https://kalmeron-two.vercel.app/pricing" style="display:inline-block;margin:12px 0;padding:10px 24px;background:#059669;color:#fff;border-radius:8px;text-decoration:none;font-weight:bold">تفاصيل الباقة</a>
+      <a href="${SITE_URL}/pricing" style="display:inline-block;margin:12px 0;padding:10px 24px;background:#059669;color:#fff;border-radius:8px;text-decoration:none;font-weight:bold">تفاصيل الباقة</a>
       <p style="color:#888;font-size:12px">فريق كلميرون</p>
     </div>`,
   });

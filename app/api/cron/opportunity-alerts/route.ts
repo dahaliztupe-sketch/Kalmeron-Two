@@ -13,6 +13,7 @@ import { sendEmail, isEmailEnabled } from '@/src/lib/notifications/email';
 import { getPersonalizedOpportunities } from '@/src/agents/opportunity-radar/agent';
 import { logger } from '@/src/lib/logger';
 import { timedRoute } from '@/src/lib/observability/route-timing';
+import { SITE_URL } from '@/src/lib/site';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -45,7 +46,7 @@ function formatOpportunitiesEmail(
     '',
     ...lines.map((l, i) => `${i + 1}. ${l}`),
     '',
-    'اطّلع على التفاصيل الكاملة من لوحة كلميرون → https://kalmeron-two.vercel.app/opportunities',
+    `اطّلع على التفاصيل الكاملة من لوحة كلميرون → ${SITE_URL}/opportunities`,
   ].join('\n');
 
   const html = [
@@ -64,7 +65,7 @@ function formatOpportunitiesEmail(
     ),
     '</ul>',
     '<hr/>',
-    '<p style="font-size:12px;color:#888">كلميرون · <a href="https://kalmeron-two.vercel.app/opportunities">فرصك كلها هنا</a></p>',
+    `<p style="font-size:12px;color:#888">كلميرون · <a href="${SITE_URL}/opportunities">فرصك كلها هنا</a></p>`,
     '</div>',
   ].join('\n');
 

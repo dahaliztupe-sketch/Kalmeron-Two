@@ -10,7 +10,7 @@ import { createRequestLogger } from '@/src/lib/logger';
 import { verifyApiKey } from '@/src/lib/security/api-keys';
 import { requirePermission, isPlatformAdmin, type Permission } from '@/src/lib/security/rbac';
 import { writeAudit, extractClientInfo, type AuditAction } from '@/src/lib/audit/log';
-import { checkQuota } from '@/src/lib/billing/metering';
+import { checkQuota, MeteringUnavailableError } from '@/src/lib/billing/metering';
 import { isHTTPError } from '@/src/lib/security/api-error';
 
 export type ActorType = 'user' | 'api_key' | 'admin';
@@ -107,8 +107,14 @@ export function guardedRoute<T extends ZodType>(
       return NextResponse.json({ error: 'unauthorized', message: 'غير مصرح' }, { status: 401 });
     }
     if (opts.requirePlatformAdmin) {
-      if (!isPlatformAdmin(auth.userId)) {
-        return NextResponse.json({ error: 'forbidden', message: 'ممنوع — صلاحية مسؤول المنصة مطلوبة' }, { status: 403 });
+      // مسؤول المنصة يدخل بجلسة تفاعلية، لا بمفتاح API. المفتاح يورّث هوية
+      // مالكه، فمفتاح ورشة يملكه مسؤول كان يفتح مسارات /api/admin كلها، والمفتاح
+      // يُنسخ ويُشارك ولا يمرّ بخطوة دخول.
+      if (auth.actorType === 'api_key' || !isPlatformAdmin(auth.userId)) {
+        return NextResponse.json(
+          { error: 'forbidden', message: 'ممنوع — صلاحية مسؤول المنصة مطلوبة', reason: 'interactive_admin_required' },
+          { status: 403 }
+        );
       }
     }
 
@@ -142,6 +148,15 @@ export function guardedRoute<T extends ZodType>(
       }
       // API keys must carry the corresponding scope
       if (auth.actorType === 'api_key') {
+        // المفتاح يعمل في ورشته وحدها. `workspaceId` يُقرأ من الجسم أو الاستعلام
+        // قبل المفتاح، فمفتاح ورشة يملك `workspace:write` كان يكتب في أي ورشة
+        // يسمّيها في الطلب: تصعيد صلاحيات بين الورش بمفتاح مشروع.
+        if (!auth.workspaceIdFromKey || workspaceId !== auth.workspaceIdFromKey) {
+          return NextResponse.json(
+            { error: 'forbidden', message: 'مفتاح API لا يعمل خارج ورشته', reason: 'api_key_workspace_mismatch' },
+            { status: 403 }
+          );
+        }
         if (!(auth.apiKeyScopes || []).includes(opts.requirePermission)) {
           return NextResponse.json(
             { error: 'forbidden', message: 'مفتاح API لا يملك الصلاحية المطلوبة' },
@@ -160,8 +175,33 @@ export function guardedRoute<T extends ZodType>(
     }
 
     // 5) Quota check (workspace-scoped operations)
+    if (opts.checkQuota && !workspaceId) {
+      // طلب بلا ورشة على مسار يعدّ الاستهلاك: كان الفحص يُتخطى بصمت، فيمرّ
+      // الطلب بلا عدّ. الغياب ليس إعفاءً.
+      return NextResponse.json(
+        { error: 'workspace_required', message: 'معرّف مساحة العمل مطلوب' },
+        { status: 400 }
+      );
+    }
     if (opts.checkQuota && workspaceId) {
-      const q = await checkQuota(workspaceId);
+      let q;
+      try {
+        q = await checkQuota(workspaceId);
+      } catch (e) {
+        if (e instanceof MeteringUnavailableError) {
+          // حصة لا تُقرأ ليست حصة صفر: 503 صريح بدل تطبيق حدود الخطة المجانية
+          // على ورشة مدفوعة.
+          return NextResponse.json(
+            {
+              error: 'metering_unavailable',
+              message: 'تعذّر التحقق من حصة الورشة الآن، فلم يبدأ الطلب. أعد المحاولة بعد قليل.',
+              retryable: true,
+            },
+            { status: 503 },
+          );
+        }
+        throw e;
+      }
       if (!q.ok) {
         await writeAudit({
           actorId: auth.userId,
@@ -235,8 +275,11 @@ export function guardedRoute<T extends ZodType>(
       if (isHTTPError(err)) {
         return err.toResponse(requestId, req.nextUrl.pathname);
       }
+      // رسالة الخطأ الداخلية تبقى في السجل والتدقيق، لا في جسم الردّ: قد تحمل
+      // مسار مستند أو معرّفاً أو تفصيلاً عن البنية، والقارئ لا يحتاج أكثر من
+      // معرّف الطلب ليربط شكوته بسطر السجل.
       return NextResponse.json(
-        { error: 'internal_error', message: errMessage || 'خطأ غير متوقع' },
+        { error: 'internal_error', message: 'خطأ غير متوقع', requestId },
         { status: 500, headers: { 'X-Request-ID': requestId } }
       );
     }

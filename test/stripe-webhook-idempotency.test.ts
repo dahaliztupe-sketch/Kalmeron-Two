@@ -18,6 +18,9 @@ const state = vi.hoisted(() => ({
   event: {} as Record<string, unknown>,
   applyThrows: false,
   warnings: [] as unknown[],
+  // خريطة أسعار وهمية: السعر ← خطة، وهل الخريطة مضبوطة أصلاً.
+  priceMap: {} as Record<string, { planId: string; cycle: 'monthly' | 'annual' }>,
+  priceMapConfigured: false,
 }));
 
 vi.mock('stripe', () => {
@@ -71,6 +74,16 @@ vi.mock('@/src/lib/firebase-admin', () => ({
         }),
       }),
     }),
+    // الحجز صار داخل معاملة: هذا النموذج ينفّذها على الحالة نفسها، وهو ما يكفي
+    // لتثبيت أن الحجز يُكتب ويُقرأ في نفس الخطوة.
+    runTransaction: async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({
+        get: async (ref: { get: () => Promise<{ exists: boolean; data: () => unknown }> }) => ref.get(),
+        set: (ref: { set: (d: Record<string, unknown>, o?: { merge?: boolean }) => Promise<void> }, data: Record<string, unknown>, opts?: { merge?: boolean }) =>
+          ref.set(data, opts),
+        update: (ref: { update: (d: Record<string, unknown>) => Promise<void> }, data: Record<string, unknown>) =>
+          ref.update(data),
+      }),
   },
   adminAuth: { getUser: async () => ({ email: 'buyer@example.com' }) },
 }));
@@ -84,7 +97,8 @@ vi.mock('@/src/lib/billing/apply-plan', () => ({
 
 vi.mock('@/src/lib/billing/plans', () => ({
   getPlan: (id: string) => ({ id, nameAr: `خطة ${id}` }),
-  planFromStripePriceId: () => null,
+  planFromStripePriceId: (priceId: string) => state.priceMap[priceId] ?? null,
+  hasStripePriceMap: () => state.priceMapConfigured,
 }));
 
 vi.mock('@/src/lib/notifications/email', () => ({
@@ -110,6 +124,8 @@ function checkoutEvent(id: string): Record<string, unknown> {
         metadata: { firebaseUid: 'uid-buyer', planId: 'pro', cycle: 'monthly' },
         amount_total: 1900,
         currency: 'usd',
+        // الجلسة اكتملت والمال وصل: هذا ما يسمح بالمنح.
+        payment_status: 'paid',
       },
     },
   };
@@ -204,5 +220,60 @@ describe('stripe webhook idempotency', () => {
     expect(res.status).toBe(400);
     expect(state.docs.has('stripe_events/evt_7')).toBe(false);
     expect(state.applied).toEqual([]);
+  });
+});
+
+/**
+ * الاسترداد والاعتراض: تسجيل وتحويل للمراجعة، بلا تخفيض تلقائي.
+ *
+ * إزالة صلاحية تلقائية على اعتراض قد تضر عميلاً حقيقياً. فالحادثة تُكتب في
+ * `admin_review`، والدفعة تُعلَّم معكوسة على وثيقة المستخدم، وخطته لا تتغيّر.
+ */
+describe('refund and dispute handling', () => {
+  it('flags the payment for review and leaves the plan alone', async () => {
+    state.applied = [];
+    state.docs.clear();
+    const res = await post({
+      id: 'evt_refund_1',
+      type: 'charge.refunded',
+      data: { object: { id: 'ch_1', payment_intent: 'pi_1', amount: 1900, currency: 'usd', customer: 'cus_1' } },
+    });
+    expect(res.status).toBe(200);
+    expect(state.applied).toHaveLength(0);
+    const review = state.docs.get('admin_review/charge_refunded_evt_refund_1');
+    expect(review?.policy).toBe('no_automatic_downgrade');
+    expect(review?.status).toBe('open');
+  });
+});
+
+/**
+ * الخطة تأتي من سعر Stripe لا من المتاديتا.
+ *
+ * المتاديتا يكتبها من ينشئ الجلسة، فلا تصلح مرجعاً لسعر؛ ومن يدفع 1 دولار
+ * ويكتب `planId: 'enterprise'` كان يحصل عليها. السعر يُقرأ من عناصر الجلسة،
+ * وإن غاب السعر مع وجود خريطة أسعار على الخادم فلا يُمنح شيء.
+ */
+describe('checkout plan resolution', () => {
+  it('grants nothing when the price is not in the server map', async () => {
+    state.priceMapConfigured = true;
+    state.applied = [];
+    state.docs.clear();
+    const event = checkoutEvent('evt_unknown_price');
+    (event.data as any).object.line_items = { data: [{ price: { id: 'price_not_ours' } }] };
+    const res = await post(event);
+    expect(res.status).toBe(200);
+    expect(state.applied).toHaveLength(0);
+  });
+
+  it('grants the plan the price belongs to, not the one in metadata', async () => {
+    state.priceMapConfigured = true;
+    state.priceMap = { price_starter_monthly: { planId: 'starter', cycle: 'monthly' } };
+    state.applied = [];
+    state.docs.clear();
+    const event = checkoutEvent('evt_price_mapped');
+    (event.data as any).object.line_items = { data: [{ price: { id: 'price_starter_monthly' } }] };
+    const res = await post(event);
+    expect(res.status).toBe(200);
+    expect(state.applied).toEqual([{ uid: 'uid-buyer', plan: 'starter' }]);
   });
 });

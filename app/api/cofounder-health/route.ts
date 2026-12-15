@@ -3,6 +3,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { withMeteredAIGuard, meteredText } from '@/src/lib/llm/metered-route';
 import { cofounderHealthCheckAction } from '@/src/ai/agents/cofounder-coach/agent';
 
+/** سقف الدالة: نافذة البوابة أطول من سقف المنصّة (انظر metered-route.ts). */
+export const maxDuration = 60;
+
 export const POST = withMeteredAIGuard(
   { agent: 'CofounderHealth', rateLimit: { limit: 8, guestLimit: 2 } },
   async (request, ctx) => {

@@ -1,0 +1,45 @@
+# The repository's code scanning settings carry a configuration named
+# `.github/workflows/security.yml:codeql`, and that file is not in the tree.
+# GitHub reports every pull request that way ("1 configuration not found"), so a
+# permanently red CodeQL check sat next to the real ones and taught everyone to
+# ignore red. This is the file the configuration points at.
+#
+# The heavier analysis stays in codeql.yml (actions + javascript-typescript with
+# the repository's own query config). This job uploads under its own category so
+# the two do not overwrite each other's results.
+name: "CodeQL Security"
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  codeql:
+    name: CodeQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      security-events: write
+      packages: read
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          config-file: ./.github/codeql-config.yml
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          category: "/language:javascript-typescript-security"

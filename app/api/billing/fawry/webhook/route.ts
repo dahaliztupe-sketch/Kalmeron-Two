@@ -86,32 +86,66 @@ export async function POST(req: NextRequest) {
   }
 
   const orderRef = adminDb.collection('fawry_orders').doc(payload.merchantRefNumber);
-  const orderSnap = await orderRef.get();
-  if (!orderSnap.exists) {
-    return Response.json({ error: 'Unknown order' }, { status: 404 });
-  }
-  const order = orderSnap.data()!;
-  if (order.status === 'paid') {
-    return Response.json({ ok: true, idempotent: true });
-  }
 
-  if (payload.orderStatus !== 'PAID') {
-    await orderRef.update({
-      status: payload.orderStatus.toLowerCase(),
-      lastCallbackAt: new Date().toISOString(),
-      lastCallbackPayload: payload as unknown as Record<string, unknown>,
+  // المطالبة بالطلب داخل معاملة واحدة.
+  //
+  // كانت القراءة ثم الكتابة منفصلتين: نداءان متزامنان (أو إعادة إرسال أثناء
+  // الأول) يقرآن `status !== 'paid'` معاً، فيمرّان معاً، فتُطبَّق الخطة مرتين
+  // ويُمنح المُحيل مكافأته مرتين. الآن واحد فقط ينتقل بالطلب إلى `paid`،
+  // والآخر يجد الحالة ويخرج.
+  type Claim =
+    | { kind: 'unknown' }
+    | { kind: 'already_paid' }
+    | { kind: 'not_paid'; status: string }
+    | { kind: 'amount_mismatch' }
+    | { kind: 'claimed'; userId: string; planId: PlanId; cycle: 'monthly' | 'annual'; userEmail: string | null };
+
+  const claim = await adminDb.runTransaction(async (tx): Promise<Claim> => {
+    const snap = await tx.get(orderRef);
+    if (!snap.exists) return { kind: 'unknown' };
+    const order = snap.data()!;
+    if (order.status === 'paid') return { kind: 'already_paid' };
+
+    if (payload.orderStatus !== 'PAID') {
+      tx.update(orderRef, {
+        status: payload.orderStatus.toLowerCase(),
+        lastCallbackAt: new Date().toISOString(),
+        lastCallbackPayload: payload as unknown as Record<string, unknown>,
+      });
+      return { kind: 'not_paid', status: payload.orderStatus };
+    }
+
+    // المقارنة بالمبلغ المدفوع فعلاً (`paymentAmount`)، لا بالمبلغ المعلن في
+    // الطلب (`orderAmount`): الأول هو ما وصل، والثاني رقم يرسله الطرف الآخر عن
+    // نفسه. طلب يقول 199 ودفع 1 كان يمرّ لأن الرقمين المعلنين متساويان.
+    if (Math.abs((order.amountEgp as number) - payload.paymentAmount) > 0.01) {
+      tx.update(orderRef, {
+        status: 'amount_mismatch',
+        mismatchPayload: payload as unknown as Record<string, unknown>,
+      });
+      return { kind: 'amount_mismatch' };
+    }
+
+    tx.update(orderRef, {
+      status: 'paid',
+      paidAt: new Date().toISOString(),
+      callbackPayload: payload as unknown as Record<string, unknown>,
     });
-    return Response.json({ ok: true, status: payload.orderStatus });
-  }
+    return {
+      kind: 'claimed',
+      userId: order.userId as string,
+      planId: order.planId as PlanId,
+      cycle: order.cycle as 'monthly' | 'annual',
+      userEmail: (order.userEmail as string | null) ?? null,
+    };
+  });
 
-  if (Math.abs((order.amountEgp as number) - payload.orderAmount) > 0.01) {
-    await orderRef.update({ status: 'amount_mismatch', mismatchPayload: payload as unknown as Record<string, unknown> });
-    return Response.json({ error: 'Amount mismatch' }, { status: 400 });
-  }
+  if (claim.kind === 'unknown') return Response.json({ error: 'Unknown order' }, { status: 404 });
+  if (claim.kind === 'already_paid') return Response.json({ ok: true, idempotent: true });
+  if (claim.kind === 'not_paid') return Response.json({ ok: true, status: claim.status });
+  if (claim.kind === 'amount_mismatch') return Response.json({ error: 'Amount mismatch' }, { status: 400 });
 
-  const userId = order.userId as string;
-  const planId = order.planId as PlanId;
-  const cycle = order.cycle as 'monthly' | 'annual';
+  const { userId, planId, cycle, userEmail } = claim;
   const periodMs = cycle === 'annual' ? 365 * 24 * 60 * 60 * 1000 : 30 * 24 * 60 * 60 * 1000;
   const renewsAt = new Date(Date.now() + periodMs).toISOString();
 
@@ -138,11 +172,6 @@ export async function POST(req: NextRequest) {
     paidAt: new Date().toISOString(),
     paymentMethod: payload.paymentMethod,
   });
-  paymentBatch.update(orderRef, {
-    status: 'paid',
-    paidAt: new Date().toISOString(),
-    callbackPayload: payload as unknown as Record<string, unknown>,
-  });
   await paymentBatch.commit();
 
   // Reward referrer (idempotent)
@@ -151,7 +180,6 @@ export async function POST(req: NextRequest) {
   }
 
   // Send subscription confirmation email (best-effort)
-  const userEmail = order.userEmail as string | null;
   if (userEmail) {
     const plan = getPlan(planId);
     const amountFormatted = `${payload.orderAmount.toFixed(2)} ج.م`;

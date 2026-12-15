@@ -52,6 +52,43 @@ describe('chat credit settlement', () => {
     expect(refund).toHaveBeenCalledWith('no_done');
   });
 
+  it('ignores keep() that lands while the refund write is on its way', async () => {
+    // The deadline fires, the refund write is in flight, and only then does the
+    // stream report success. The wallet is moving, so the charge is refunded and
+    // the late keep() must not claim it was kept.
+    let release: (() => void) | undefined;
+    const refund = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const s = createSettlement(refund);
+    const pending = s.refund('deadline');
+    await Promise.resolve();
+    s.keep();
+    release?.();
+    expect(await pending).toBe(true);
+    expect(s.outcome()).toBe('refunded');
+    expect(refund).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the second caller refund when the first caller wrote nothing', async () => {
+    // Deadline and finally race. The deadline caller's only write fails, so the
+    // charge is still open and the waiting caller has to try instead of
+    // reporting a refund that never happened.
+    let calls = 0;
+    const refund = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) throw new Error('firestore unavailable');
+    });
+    const s = createSettlement(refund, { attempts: 1 });
+    const [first, second] = await Promise.all([s.refund('deadline'), s.refund('no_done')]);
+    expect([first, second].filter(Boolean)).toHaveLength(1);
+    expect(refund).toHaveBeenCalledTimes(2);
+    expect(s.outcome()).toBe('refunded');
+  });
+
   it('starts settled for a guest with nothing charged', async () => {
     // Guests get a no-op settlement whose refund never runs.
     const s = { isSettled: () => true, keep: () => {}, refund: async (_reason: string) => false };

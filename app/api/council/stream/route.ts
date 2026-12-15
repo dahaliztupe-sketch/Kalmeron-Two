@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { runCouncilSafe } from '@/src/ai/panel';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
@@ -10,9 +11,32 @@ import { creditRefusalBody } from '@/src/lib/billing/refusal';
 import { createSettlement, type Settlement } from '@/src/lib/billing/settlement';
 import { consumeGuestQuota, guestIdentity, GUEST_CAP_MESSAGES } from '@/src/lib/plan/guest-cap';
 import { councilCredits, MAX_COUNCIL_AGENTS } from '@/src/lib/billing/council-cost';
+import {
+  ABORT_REFUND_MAX_DELIVERED_CHARS,
+  noteChargeFailed,
+  noteDeliveredChars,
+  noteTurnCharge,
+  openTurn,
+  settleTurnRecord,
+} from '@/src/lib/chat/turn-registry';
 import { emptyUsage, flushUsage, GUEST_USAGE_BUCKET } from '@/src/lib/billing/route-usage';
 
 export const runtime = 'nodejs';
+
+/**
+ * The council grants itself 45 seconds of model time (one 25-second attempt and
+ * a second on the lighter model), so the function needs a ceiling above that.
+ * Without this line the route ran on the platform default, which is shorter
+ * than the budget it hands itself: the invocation is killed mid-stream, no
+ * settlement runs, and the charge stays on a wallet that received nothing. The
+ * chat routes have declared this ceiling since they were built.
+ *
+ * The number has to be written here as a literal: Next reads this field
+ * statically at build time and refuses an imported constant. It must equal
+ * `COUNCIL_ROUTE_MAX_DURATION_S` in src/lib/council/deadline.ts, and the test
+ * that holds the four ceilings together fails if the two drift apart.
+ */
+export const maxDuration = 60;
 
 /** The Firestore guest counter this surface draws on. */
 const GUEST_KIND = 'councils' as const;
@@ -171,14 +195,23 @@ export async function POST(req: NextRequest) {
 
   // One credit per requested agent, charged before the first model call. The
   // charge is provisional: it is kept only when at least one agent answered.
+  //
+  // The charge is also written down before it is taken. A council turn was
+  // charged and recorded nowhere: the invocation is torn down when the client
+  // disconnects or the platform deadline lands (measured for chat on
+  // 2026-12-08), so neither `cancel` nor `req.signal` settles it, and the stale
+  // turn sweeper had no record to close. With the record in place an abandoned
+  // council is refunded by the same sweeper rule as an abandoned chat turn.
+  const turnId = `council-${randomUUID()}`;
   let settlement: Settlement = NOTHING_CHARGED;
   if (!isGuest) {
+    await openTurn(turnId, userId, undefined, { chargePending: true });
     const creditManager = new CreditManager(userId);
     // One credit per agent, the same price `/api/council` charges.
     const cost = councilCredits(resolvedAgents.length);
     let charge: Awaited<ReturnType<CreditManager['consumeCredits']>>;
     try {
-      charge = await creditManager.consumeCredits(cost, 'Council', geminiModel('flash'), 0);
+      charge = await creditManager.consumeCredits(cost, 'Council', geminiModel('flash'), 0, undefined, turnId);
     } catch (e) {
       // The wallet could not be read: no answer rather than a free one, the same
       // refusal /api/chat gives when the charge itself throws.
@@ -187,6 +220,9 @@ export async function POST(req: NextRequest) {
         userId,
         err: e instanceof Error ? e.message : 'unknown',
       });
+      // Nothing was charged, so the record is closed rather than left open for
+      // the sweeper to read as an abandoned turn.
+      await noteChargeFailed(turnId, 'billing_unavailable');
       return new Response(
         JSON.stringify({
           error: 'billing_unavailable',
@@ -208,6 +244,7 @@ export async function POST(req: NextRequest) {
       charged: charge.charged ?? null,
     });
     if (!charge.success) {
+      await noteChargeFailed(turnId, 'credits_exhausted');
       // جسم واحد للرفض في كل المسارات. انظر src/lib/billing/refusal.ts.
       return new Response(JSON.stringify(creditRefusalBody(charge)), {
         status: 402,
@@ -215,10 +252,13 @@ export async function POST(req: NextRequest) {
       });
     }
     const charged = charge.charged;
+    // The charge reaches the record before any model call, so a turn that dies
+    // later is closed with the amount that actually left the wallet.
+    await noteTurnCharge(turnId, charged ?? undefined);
     if (charged) {
       settlement = createSettlement(
         async (reason: string) => {
-          const refunded = await creditManager.refundCredits(charged, reason);
+          const refunded = await creditManager.refundCredits(charged, reason, turnId);
           logger.info({
             msg: 'council_stream_refunded',
             userId,
@@ -247,6 +287,10 @@ export async function POST(req: NextRequest) {
   // Set once an agent answers. Nothing was delivered before that, so a request
   // that ends earlier gives the credits back.
   let deliveredMeaningful = false;
+  /** Readable characters sent so far, the number the stop rule is written in. */
+  let deliveredChars = 0;
+  /** Whether the running total has already been written past the stop rule's line. */
+  let deliveryNoted = false;
 
   // استهلاك المجلس كله (كل وكلاء الطلب) يُجمع هنا ويُكتب في `usage_daily`.
   // المجلس المرفوض أو المقطوع قد يكون قد استهلك رموزاً عند المزوّد، فلا يُسقط
@@ -258,9 +302,19 @@ export async function POST(req: NextRequest) {
     await flushUsage(usageBucket, usage);
     if (deliveredMeaningful) {
       settlement.keep();
-      return;
+    } else {
+      await settlement.refund(reason);
     }
-    await settlement.refund(reason);
+    // The record is closed with what actually happened to the charge, and with
+    // the final count, so a sweep reading it later sees the number the reader
+    // actually received rather than a partial one. A refund that could not be
+    // written leaves the record `open`, so the sweeper - not a lost write - is
+    // what decides its fate later.
+    if (!isGuest) {
+      await noteDeliveredChars(turnId, deliveredChars);
+      const outcome = settlement.outcome();
+      if (outcome !== 'open') await settleTurnRecord(turnId, outcome);
+    }
   };
 
   const stream = new ReadableStream({
@@ -280,7 +334,12 @@ export async function POST(req: NextRequest) {
 
       // Announce all agents as starting
       for (const agent of resolvedAgents) {
-        if (!send('agent_start', { agentId: agent.id, labelAr: agent.labelAr })) return;
+        if (!send('agent_start', { agentId: agent.id, labelAr: agent.labelAr })) {
+          // The reader left before the first byte. Nothing was delivered, so the
+          // charge is settled here instead of waiting for the sweeper.
+          await settleOnEnd('client_abort');
+          return;
+        }
       }
 
       // Fire all agents in parallel; emit each result the moment it resolves
@@ -299,8 +358,27 @@ export async function POST(req: NextRequest) {
                 },
                 usage,
               );
-              if (!error && markdown.trim().length > 0) deliveredMeaningful = true;
-              send('agent_done', { agentId: agent.id, labelAr: agent.labelAr, markdown, error });
+              // The charge is kept only for an answer the reader actually got, so
+              // the flag comes from what `send` reports, not from what the model
+              // returned. A reader who left before this event gets the credits
+              // back instead of paying for text nobody saw.
+              const delivered = send('agent_done', {
+                agentId: agent.id,
+                labelAr: agent.labelAr,
+                markdown,
+                error,
+              });
+              if (delivered && !error && markdown.trim().length > 0) {
+                deliveredMeaningful = true;
+                deliveredChars += markdown.trim().length;
+                // Written when the running total first crosses the stop rule's
+                // 200-character line, so a stream that dies afterwards is not
+                // refunded on the strength of a short first answer.
+                if (!isGuest && !deliveryNoted && deliveredChars > ABORT_REFUND_MAX_DELIVERED_CHARS) {
+                  deliveryNoted = true;
+                  void noteDeliveredChars(turnId, deliveredChars);
+                }
+              }
             } catch (err) {
               const msg = (err as Error)?.message || 'unknown';
               send('agent_done', {

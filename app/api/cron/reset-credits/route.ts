@@ -14,6 +14,7 @@ import { purgeTurnCosts } from '@/src/lib/llm/turn-cost-retention';
 import { purgeTurnRecords } from '@/src/lib/llm/turn-record-retention';
 import { reconcileStaleWallets } from '@/src/lib/billing/reconcile-wallets';
 import { sweepStaleChatTurns, reconcileClosedTurns, sweepOrphanLedgerTurns } from '@/src/lib/chat/turn-sweeper';
+import { buildAdminReviewDigest } from '@/src/lib/billing/admin-review-digest';
 import { logger } from '@/src/lib/logger';
 import { timedRoute } from '@/src/lib/observability/route-timing';
 
@@ -42,6 +43,21 @@ async function handleGET(req: NextRequest) {
 
   const startedAt = Date.now();
   const results: Record<string, unknown> = {};
+
+  // ملخص المراجعة البشرية: يُبنى مع هذه المهمة اليومية نفسها ولا يفشلها.
+  // الاسترداد والاعتراض لا يغيّران خطة أحد تلقائياً، فالملخص هو ما يجعل
+  // البنود مرئية بدل أن تبقى في مجموعة لا يقرؤها أحد.
+  try {
+    const digest = await buildAdminReviewDigest();
+    results.adminReview = {
+      ok: true,
+      openCount: digest.openCount,
+      byKind: digest.byKind,
+      oldestCreatedAt: digest.oldestCreatedAt,
+    };
+  } catch (e) {
+    results.adminReview = { ok: false, error: e instanceof Error ? e.message : 'unknown' };
+  }
 
   try {
     const monthlyResult = await resetMonthlyCredits();
@@ -89,6 +105,21 @@ async function handleGET(req: NextRequest) {
     const msg = e instanceof Error ? e.message : 'unknown';
     logger.error({ event: 'cron_purge_turn_records_failed', error: msg });
     results.turnRecords = { ok: false, error: msg };
+  }
+
+  // مطالبات رسائل واتساب الواردة: صفّ لكل رسالة، عمره يومان. بلا هذا السطر
+  // تنمو المجموعة مع كل رسالة إلى الأبد، وهي ليست بيانات مستخدم تحتفظ بها
+  // عمداً - تُحذف بمجرد أن يستحيل أن يصل تكرار لها.
+  try {
+    // Dynamic on purpose: this module pulls the admin SDK, and the daily job must
+    // not fail to load because of a dependency it only needs once a day.
+    const { purgeInboundClaims } = await import('@/src/lib/whatsapp/inbound-claims');
+    const claims = await purgeInboundClaims();
+    results.inboundClaims = { ok: true, ...claims };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : 'unknown';
+    logger.error({ event: 'cron_purge_inbound_claims_failed', error: msg });
+    results.inboundClaims = { ok: false, error: msg };
   }
 
   // تسوية المحافظ القديمة على السلم: تقصّ ولا تمنح، وتكرارها لا يغيّر شيئاً.
