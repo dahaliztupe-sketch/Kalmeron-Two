@@ -418,7 +418,7 @@ async function handleChat(req: NextRequest) {
     settlement = createSettlement(
       async (reason: string) => {
         if (!charged) return;
-        const refundResult = await creditManager.refundCredits(charged, reason);
+        const refundResult = await creditManager.refundCredits(charged, reason, turnId);
         // الحركة لا الطلب: هذه القيمة هي ما تحرّك في المحفظة فعلاً.
         const refund = refundLogFields(charged, refundResult);
         if (refund.anomaly) {

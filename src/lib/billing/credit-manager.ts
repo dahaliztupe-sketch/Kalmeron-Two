@@ -103,7 +103,7 @@ export interface ChargedBreakdown {
  * `wallet_missing` ليست «رُدّ صفراً»: وثيقة محفظة يجب أن تكون موجودة وليست،
  * فتُسجَّل كخلل قائم بذاته بدل أن تُقرأ ردّاً ناجحاً.
  */
-export type RefundOutcome = 'moved' | 'unlimited' | 'nothing_charged' | 'wallet_missing';
+export type RefundOutcome = 'moved' | 'unlimited' | 'nothing_charged' | 'wallet_missing' | 'already_refunded';
 
 export interface RefundResult {
   outcome: RefundOutcome;
@@ -233,7 +233,12 @@ export class CreditManager {
    *
    * Idempotency is the caller's job: settle once per request.
    */
-  async refundCredits(charged: ChargedBreakdown, reason: string): Promise<RefundResult> {
+  /**
+   * @param chargeId هوية الخصم الذي يُردّ (هوية الدور). حين تُمرَّر، صفّ الردّ
+   *   يحمل معرّفاً مشتقاً منها: ردّان لنفس الدور - من التسوية، ومن المُكنسة، ومن
+   *   زر الإيقاف - يكتبان صفاً واحداً، والثاني يقرأ الأول ولا يحرّك شيئاً.
+   */
+  async refundCredits(charged: ChargedBreakdown, reason: string, chargeId?: string): Promise<RefundResult> {
     const nothing = { daily: 0, monthly: 0, rollover: 0, amount: 0 };
     if (charged.unlimited) return { outcome: 'unlimited', moved: nothing };
     // دلو سالب أو غير رقمي ليس ردّاً: `rollover: -5` مع `monthly: 10` يجعل
@@ -245,7 +250,28 @@ export class CreditManager {
     if (amount <= 0) return { outcome: 'nothing_charged', moved: nothing };
 
     const walletRef = adminDb.collection('user_credits').doc(this.userId);
+    // المعرّف مشتق من هوية الخصم لا عشوائي: هذا ما يجعل الردّ الواحد واحداً
+    // مهما بلغ عدد المسارات التي تحاوله.
+    const ledgerRef = chargeId
+      ? adminDb.collection('credit_transactions').doc(`${this.userId}__${chargeId}__refund`)
+      : null;
     return adminDb.runTransaction(async (transaction): Promise<RefundResult> => {
+      if (ledgerRef) {
+        const prior = await transaction.get(ledgerRef);
+        if (prior.exists) {
+          const data = prior.data() as Record<string, unknown> | undefined;
+          return {
+            outcome: 'already_refunded',
+            moved: {
+              daily: finite(data?.dailyRefunded),
+              monthly: finite(data?.monthlyRefunded),
+              rollover: finite(data?.rolloverRefunded),
+              amount: finite(data?.amount),
+            },
+            ...(typeof data?.plan === 'string' ? { plan: data.plan } : {}),
+          };
+        }
+      }
       const walletDoc = await transaction.get(walletRef);
       const wallet = walletDoc.data() as CreditWallet | undefined;
       // محفظة غائبة ليست ردّاً بصفر: الدور خُصم من محفظة يجب أن تكون هنا.
@@ -287,7 +313,7 @@ export class CreditManager {
         lastUpdated: Timestamp.now(),
       });
 
-      const txRef = adminDb.collection('credit_transactions').doc();
+      const txRef = ledgerRef ?? adminDb.collection('credit_transactions').doc();
       transaction.set(txRef, {
         userId: this.userId,
         type: 'refund',

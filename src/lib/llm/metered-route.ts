@@ -242,7 +242,7 @@ export function withMeteredAIGuard(
     try {
       response = await handler(req, ctx);
     } catch (e) {
-      const refunded = await refund(charge, options.agent, userId, 'handler_threw');
+      const refunded = await refund(charge, options.agent, userId, 'handler_threw', turnId);
       // Only a refund that moved closes the record. A refund that failed leaves it
       // open, so the sweeper - not a lost write - decides its fate later.
       if (refunded) await closeTurn('refunded');
@@ -261,7 +261,7 @@ export function withMeteredAIGuard(
     // is the caller's own bad request: also refunded, because no answer was
     // produced. Only a real answer keeps the credit.
     if (response.status >= 400) {
-      const refunded = await refund(charge, options.agent, userId, `status_${response.status}`);
+      const refunded = await refund(charge, options.agent, userId, `status_${response.status}`, turnId);
       if (refunded) await closeTurn('refunded');
     } else {
       await closeTurn('kept');
@@ -282,10 +282,15 @@ async function refund(
   agent: string,
   userId: string | null,
   reason: string,
+  turnId: string,
 ): Promise<boolean> {
   if (!charge) return false;
   try {
-    const result = await charge.manager.refundCredits(charge.charged, `${agent.toLowerCase()}_${reason}`);
+    const result = await charge.manager.refundCredits(
+      charge.charged,
+      `${agent.toLowerCase()}_${reason}`,
+      turnId,
+    );
     const fields = refundLogFields(charge.charged, result);
     if (fields.anomaly) {
       logger.error({ msg: 'metered_route_refund_wallet_missing', agent, userId, ...fields });

@@ -180,7 +180,7 @@ export async function sweepStaleChatTurns(opts: SweepOptions = {}): Promise<Swee
           refundAnomaly = 'charge_unknown';
           logger.error({ msg: 'chat_turn_sweep_charge_unknown', userId, requestId: doc.id });
         } else if (userId && !charged.unlimited) {
-          const refundResult = await new CreditManager(userId).refundCredits(charged, 'sweeper_timeout');
+          const refundResult = await new CreditManager(userId).refundCredits(charged, 'sweeper_timeout', doc.id);
           const refund = refundLogFields(charged, refundResult);
           if (refund.anomaly) {
             // محفظة غائبة على دور خُصم فعلاً: خلل يُسجَّل ويُكتب على الوثيقة.

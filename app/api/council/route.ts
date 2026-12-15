@@ -213,7 +213,7 @@ export async function POST(req: NextRequest) {
     // مجلس فشل بلا جواب: يُرجع ما خُصم، فلا يُحسب على المستخدم مجلس لم يجبه.
     if (councilCharge) {
       try {
-        const refundResult = await councilCharge.manager.refundCredits(councilCharge.charged, 'council_failed');
+        const refundResult = await councilCharge.manager.refundCredits(councilCharge.charged, 'council_failed', turnId);
         const refund = refundLogFields(councilCharge.charged, refundResult);
         if (refund.anomaly) {
           logger.error({ msg: 'council_credits_refund_wallet_missing', userId, ...refund });

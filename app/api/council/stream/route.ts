@@ -258,7 +258,7 @@ export async function POST(req: NextRequest) {
     if (charged) {
       settlement = createSettlement(
         async (reason: string) => {
-          const refunded = await creditManager.refundCredits(charged, reason);
+          const refunded = await creditManager.refundCredits(charged, reason, turnId);
           logger.info({
             msg: 'council_stream_refunded',
             userId,
