@@ -1,5 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 
+// الببر يُضبط صراحةً: بلا ببر ولا مفتاح إدارة ترفض الوحدة العمل (انظر
+// `api-key-pepper` أدناه)، وهذا هو السلوك المطلوب لا حالة اختبار.
+process.env.API_KEY_HASH_PEPPER = 'test-pepper-not-a-real-secret';
+
 const store: Record<string, any> = {};
 vi.mock('@/src/lib/firebase-admin', () => ({
   adminDb: {
@@ -72,5 +76,24 @@ describe('api-keys', () => {
     await revokeApiKey(k.id, 'user-2');
     const v = await verifyApiKey(k.raw);
     expect(v.ok).toBe(false);
+  });
+});
+
+describe('api key pepper', () => {
+  it('refuses to work without a pepper or an admin credential', async () => {
+    const pepper = process.env.API_KEY_HASH_PEPPER;
+    const priv = process.env.FIREBASE_ADMIN_PRIVATE_KEY;
+    const email = process.env.FIREBASE_ADMIN_CLIENT_EMAIL;
+    delete process.env.API_KEY_HASH_PEPPER;
+    delete process.env.FIREBASE_ADMIN_PRIVATE_KEY;
+    delete process.env.FIREBASE_ADMIN_CLIENT_EMAIL;
+    try {
+      const { generateKey } = await import('@/src/lib/security/api-keys');
+      expect(() => generateKey()).toThrow(/API_KEY_HASH_PEPPER/);
+    } finally {
+      process.env.API_KEY_HASH_PEPPER = pepper;
+      if (priv !== undefined) process.env.FIREBASE_ADMIN_PRIVATE_KEY = priv;
+      if (email !== undefined) process.env.FIREBASE_ADMIN_CLIENT_EMAIL = email;
+    }
   });
 });
