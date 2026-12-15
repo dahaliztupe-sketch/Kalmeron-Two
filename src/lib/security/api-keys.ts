@@ -149,11 +149,9 @@ export async function revokeApiKeysForMember(workspaceId: string, ownerId: strin
     .where('workspaceId', '==', workspaceId)
     .where('ownerId', '==', ownerId)
     .get();
-  const live = snap.docs.filter((d: { data: () => Partial<ApiKeyRecord> }) => !d.data().revokedAt);
+  const live = snap.docs.filter((d) => !(d.data() as Partial<ApiKeyRecord>).revokedAt);
   await Promise.all(
-    live.map((d: { ref: { update: (v: unknown) => Promise<unknown> } }) =>
-      d.ref.update({ revokedAt: FieldValue.serverTimestamp() }),
-    ),
+    live.map((d) => d.ref.update({ revokedAt: FieldValue.serverTimestamp() })),
   );
   return live.length;
 }
