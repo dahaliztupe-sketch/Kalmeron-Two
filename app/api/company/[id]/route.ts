@@ -9,12 +9,26 @@ import { z } from 'zod';
 import { adminAuth } from '@/src/lib/firebase-admin';
 import { getCompany, updateCompany, deleteCompany } from '@/src/lib/company-builder/engine';
 import type { CompanyStage } from '@/src/lib/company-builder/types';
+import { logger } from '@/src/lib/logger';
 
 async function authenticate(req: NextRequest): Promise<string> {
   const h = req.headers.get('authorization');
   if (!h?.startsWith('Bearer ')) throw new Error('UNAUTHORIZED');
   const decoded = await adminAuth.verifyIdToken(h.slice(7));
   return decoded.uid;
+}
+
+
+/**
+ * سبب الفشل يُكتب في السجل، لا في الرد: رسالة Firestore تحمل أسماء المجموعات
+ * والوثائق. الحالات المعروفة تُترجم إلى رمز، وما عداها `internal_error`.
+ */
+function failure(err: unknown, event: string, context: Record<string, unknown>) {
+  const msg = err instanceof Error ? err.message : 'error';
+  if (msg === 'NOT_FOUND') return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  if (msg === 'FORBIDDEN') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  logger.error({ event, error: msg, ...context });
+  return NextResponse.json({ error: 'internal_error' }, { status: 500 });
 }
 
 async function authorizeCompany(userId: string, companyId: string) {
@@ -50,10 +64,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const company = await authorizeCompany(userId, id);
     return NextResponse.json({ company });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'error';
-    if (msg === 'NOT_FOUND') return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    if (msg === 'FORBIDDEN') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return failure(err, 'company_read_failed', { companyId: id });
   }
 }
 
@@ -74,10 +85,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     await updateCompany(id, patch);
     return NextResponse.json({ success: true });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'error';
-    if (msg === 'NOT_FOUND') return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    if (msg === 'FORBIDDEN') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return failure(err, 'company_patch_failed', { companyId: id });
   }
 }
 
@@ -91,9 +99,6 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     await deleteCompany(id);
     return NextResponse.json({ success: true });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'error';
-    if (msg === 'NOT_FOUND') return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    if (msg === 'FORBIDDEN') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return failure(err, 'company_delete_failed', { companyId: id });
   }
 }
