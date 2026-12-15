@@ -102,12 +102,21 @@ export async function POST(req: NextRequest) {
 
   try {
     switch (event.type) {
-      case 'checkout.session.completed': {
+      case 'checkout.session.completed':
+      case 'checkout.session.async_payment_succeeded': {
         const s = event.data.object as Stripe.Checkout.Session;
         const uid = s.metadata?.firebaseUid as string | undefined;
         const planId = (s.metadata?.planId as PlanId) || 'pro';
         const cycle = (s.metadata?.cycle as 'monthly' | 'annual') || 'monthly';
-        if (uid) {
+        // `completed` يعني أن الجلسة انتهت، لا أن المال وصل: بطاقات وطرق دفع
+        // مؤجّلة (تحويل بنكي، محافظ) تُكمل الجلسة و`payment_status` ما زال
+        // `unpaid`، والمال يوصل بعدها أو لا يوصل. المنح ينتظر الدفع، والحدث
+        // `async_payment_succeeded` هو الذي يحمله.
+        const settled = s.payment_status === 'paid' || s.payment_status === 'no_payment_required';
+        if (uid && !settled) {
+          logger.warn({ event: 'stripe_checkout_not_settled', id: event.id, payment_status: s.payment_status });
+        }
+        if (uid && settled) {
           await applyPlanToUser(uid, planId);
           if (planId !== 'free') {
             await rewardReferrerOnUpgrade(uid).catch(() => {});
@@ -171,6 +180,17 @@ export async function POST(req: NextRequest) {
         const uid = (sub.metadata?.firebaseUid as string)
           || await uidFromCustomer(sub.customer as string);
         if (uid) await applyPlanToUser(uid, 'free');
+        break;
+      }
+      case 'checkout.session.async_payment_failed': {
+        // الدفع المؤجّل فشل: الجلسة اكتملت سابقاً ولم يُمنح شيء، ويُسجَّل الحدث
+        // حتى يظهر في التدقيق بدل أن يمرّ صامتاً.
+        const s = event.data.object as Stripe.Checkout.Session;
+        logger.warn({
+          event: 'stripe_async_payment_failed',
+          id: event.id,
+          uid: (s.metadata?.firebaseUid as string | undefined) ?? null,
+        });
         break;
       }
       case 'invoice.payment_failed': {
