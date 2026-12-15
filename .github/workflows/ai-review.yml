@@ -35,5 +35,5 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-4-hydrogen' }}
+          GEMINI_MODELS: ${{ vars.GEMINI_MODELS || 'gemini-4-hydrogen,gemini-4-flash,gemini-2.5-flash' }}
           MAX_FILES: ${{ vars.MAX_FILES || '5' }}
