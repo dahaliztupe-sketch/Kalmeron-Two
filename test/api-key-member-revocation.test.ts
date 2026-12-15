@@ -109,3 +109,37 @@ describe('member removal revokes API keys', () => {
     expect(db.keys.find((k) => k.id === 'k1').revokedAt).toBeTruthy();
   });
 });
+
+describe('verifyApiKey and membership', () => {
+  it('refuses and revokes a key whose owner is no longer a member', async () => {
+    const { generateKey, verifyApiKey } = await import('@/src/lib/security/api-keys');
+    const made = generateKey();
+    db.keys = [{ id: 'k1', workspaceId: 'ws-1', ownerId: 'u1', revokedAt: null, hash: made.hash }];
+    db.member = false;
+    db.ownerId = 'someone-else';
+    const res = await verifyApiKey(made.raw);
+    expect(res.ok).toBe(false);
+    expect(db.keys[0].revokedAt).toBeTruthy();
+  });
+
+  it('keeps the key working while the owner is a member', async () => {
+    const { generateKey, verifyApiKey } = await import('@/src/lib/security/api-keys');
+    const made = generateKey();
+    db.keys = [{ id: 'k1', workspaceId: 'ws-1', ownerId: 'u1', revokedAt: null, hash: made.hash }];
+    db.member = true;
+    const res = await verifyApiKey(made.raw);
+    expect(res.ok).toBe(true);
+    expect(db.keys[0].revokedAt).toBeFalsy();
+  });
+
+  it('rejects the request but revokes nothing when the membership read fails', async () => {
+    const { generateKey, verifyApiKey } = await import('@/src/lib/security/api-keys');
+    const made = generateKey();
+    db.keys = [{ id: 'k1', workspaceId: 'ws-1', ownerId: 'u1', revokedAt: null, hash: made.hash }];
+    db.readFails = true;
+    const res = await verifyApiKey(made.raw).catch(() => ({ ok: false }));
+    expect(res.ok).toBe(false);
+    db.readFails = false;
+    expect(db.keys[0].revokedAt).toBeFalsy();
+  });
+});
