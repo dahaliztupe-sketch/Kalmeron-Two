@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { createHash } from 'node:crypto';
+import { NextRequest } from 'next/server';
 
 /**
  * نداءان لنفس الطلب لا يمنحان الخطة مرتين.
@@ -101,11 +101,12 @@ const body = () => ({
 });
 
 function req() {
-  return new Request('http://x/api/billing/fawry/webhook', {
+  // المسار يقرأ `nextUrl` للحارس، فالنموذج يجب أن يكون طلب Next لا Request عادياً.
+  return new NextRequest('http://x/api/billing/fawry/webhook', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body()),
-  }) as any;
+  });
 }
 
 beforeEach(() => {
