@@ -865,3 +865,21 @@ dynamic `/api/council/stream`, and restore `/api/council` to a flat `FIXED_COUNC
 that route runs the fixed multi-expert panel rather than pricing the one agent its body names. Both
 constants live in `src/lib/billing/council-cost.ts`. `KALMERON_COUNCIL_TURN_COST` is still not read by
 either route; the per-turn knob stays inert, which the ruling accepted.
+
+## CodeQL configuration that names a workflow file the repository does not have
+
+Every pull request carries one CodeQL check that fails in about five seconds with
+`1 configuration not found — Actions workflow (security.yml) → .github/workflows/security.yml:codeql`.
+The repository's real analysis is `.github/workflows/codeql.yml`, which runs and passes; the failing
+check is a code-scanning configuration stored in the repository settings that points at a workflow
+file nobody can find, not in the tree and not in the history of any branch.
+
+Why it matters beyond the one check: a red check on every PR is how a team learns to ignore red.
+
+What was done: `.github/workflows/security.yml` is restored with the job id the configuration names
+(`codeql`), the same pinned action commits as `codeql.yml`, the repository's own `codeql-config.yml`,
+and its own upload category so the two analyses do not overwrite each other.
+
+If the check still fails after this file lands, the configuration is not workflow-backed after all and
+the fix is in the repository settings: Settings → Code security → Code scanning → delete the
+configuration that references `security.yml`. That screen needs the owner's account.
