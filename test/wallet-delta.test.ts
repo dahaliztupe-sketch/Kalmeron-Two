@@ -92,6 +92,26 @@ describe('الخصم يعلن الرقم قبل والرقم بعد', () => {
     expect(state.wallet.monthlyBalance).toBe(98);
   });
 
+  it('وثيقة بخطة لا نعرفها تُقصّ عند حدّ خطتها وترحّل الفائض', async () => {
+    // خطة قديمة أُعيدت تسميتها أو أُزيلت: الوثيقة تحمل رصيداً فوق حدّ أي خطة
+    // معروفة و`unlimited` من زمن آخر. بلا هذا القصّ يبقى الرصيد 3000 بحدّ
+    // 100، وتبقى `unlimited` تعطي دورات مجانية بلا نهاية.
+    state.wallet = freshWallet({
+      plan: 'legacy-plan',
+      monthlyBalance: 3000,
+      monthlyLimit: 3000,
+      rolledOverCredits: 0,
+      unlimited: true,
+    });
+    const { CreditManager } = await import('@/src/lib/billing/credit-manager');
+    const res = await new CreditManager('u1').consumeCredits(1, 'Supervisor', 'flash', 0);
+    expect(res.success).toBe(true);
+    expect(state.wallet.monthlyLimit).toBe(100);
+    expect(state.wallet.unlimited).toBe(false);
+    expect(state.wallet.monthlyBalance).toBe(99);
+    expect(state.wallet.rolledOverCredits).toBe(2900);
+  });
+
   it('محفظة بلا حقل خطة لا تُملأ إلى الحد قبل كل خصم', async () => {
     // وثيقة قديمة قد لا تحمل `plan`. كان مسار «اختلفت الخطة» يعيد الملء إلى
     // الحد قبل الخصم، فيقرأ المستخدم 100 بعد كل خصم مهما استهلك.

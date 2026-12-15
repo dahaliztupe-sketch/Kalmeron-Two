@@ -355,13 +355,25 @@ export class CreditManager {
               rolledOverCredits: transition.rolledOverCredits,
             };
           } else {
+            // وثيقة قديمة بخطة لا نعرفها: لا نعيد الملء إلى الحدّ (هذا كان
+            // يخفي الاستهلاك)، لكن لا نتركها فوق حدّ خطتها ولا تبقى بلا حدّ
+            // إن كانت الخطة الجديدة محدودة. الفائض يرحّل بدل أن يُحرق، تماماً
+            // كما يفعل التخفيض الحقيقي.
             const plan = getPlan(planId);
+            const monthlyBefore = Math.max(0, Number.isFinite(workingWallet.monthlyBalance) ? workingWallet.monthlyBalance : 0);
+            const ceiling = plan.unlimited ? monthlyBefore : Math.max(0, plan.monthlyCredits);
+            const excess = Math.max(0, monthlyBefore - ceiling);
             workingWallet = {
               ...workingWallet,
               plan: plan.id,
               dailyLimit: plan.dailyCredits,
               monthlyLimit: plan.monthlyCredits,
               unlimited: plan.unlimited,
+              monthlyBalance: monthlyBefore - excess,
+              dailyBalance: plan.unlimited
+                ? Math.max(0, Number.isFinite(workingWallet.dailyBalance) ? workingWallet.dailyBalance : 0)
+                : Math.min(Math.max(0, Number.isFinite(workingWallet.dailyBalance) ? workingWallet.dailyBalance : 0), plan.dailyCredits),
+              rolledOverCredits: Math.max(0, Number.isFinite(workingWallet.rolledOverCredits) ? (workingWallet.rolledOverCredits as number) : 0) + excess,
             };
           }
         }
