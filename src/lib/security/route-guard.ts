@@ -175,6 +175,14 @@ export function guardedRoute<T extends ZodType>(
     }
 
     // 5) Quota check (workspace-scoped operations)
+    if (opts.checkQuota && !workspaceId) {
+      // طلب بلا ورشة على مسار يعدّ الاستهلاك: كان الفحص يُتخطى بصمت، فيمرّ
+      // الطلب بلا عدّ. الغياب ليس إعفاءً.
+      return NextResponse.json(
+        { error: 'workspace_required', message: 'معرّف مساحة العمل مطلوب' },
+        { status: 400 }
+      );
+    }
     if (opts.checkQuota && workspaceId) {
       let q;
       try {
