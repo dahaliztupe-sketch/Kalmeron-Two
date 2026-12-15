@@ -119,6 +119,43 @@ export async function revokeApiKey(id: string, ownerId: string): Promise<boolean
   return true;
 }
 
+/**
+ * هل صاحب المفتاح ما زال عضواً نشطاً في ورشة المفتاح؟
+ *
+ * `true` عضو، `false` لم يعد كذلك، `null` تعذّرت القراءة. الفرق مهم: `false`
+ * يُلغي المفتاح، و`null` يرفض الطلب الحالي فقط ولا يلغي شيئاً - تعثّر قراءة
+ * عابر لا يجوز أن يحرق مفاتيح صحيحة.
+ */
+async function memberStillActive(workspaceId: string, ownerId: string): Promise<boolean | null> {
+  try {
+    const doc = await adminDb.collection('workspace_members').doc(`${workspaceId}_${ownerId}`).get();
+    if (doc.exists) return true;
+    // سجل المالك قد يكون على وثيقة الورشة نفسها.
+    const ws = await adminDb.collection('workspaces').doc(workspaceId).get();
+    const owner = ws.exists ? (ws.data() as { ownerId?: string } | undefined)?.ownerId : undefined;
+    return owner === ownerId;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * إلغاء كل مفاتيح عضو في ورشة واحدة. يُستدعى عند إزالة العضو، وعند اكتشاف
+ * مفتاح صاحبه لم يعد عضواً.
+ */
+export async function revokeApiKeysForMember(workspaceId: string, ownerId: string): Promise<number> {
+  const snap = await adminDb
+    .collection(COL)
+    .where('workspaceId', '==', workspaceId)
+    .where('ownerId', '==', ownerId)
+    .get();
+  const live = snap.docs.filter((d) => !(d.data() as Partial<ApiKeyRecord>).revokedAt);
+  await Promise.all(
+    live.map((d) => d.ref.update({ revokedAt: FieldValue.serverTimestamp() })),
+  );
+  return live.length;
+}
+
 export async function verifyApiKey(raw: string): Promise<{
   ok: boolean;
   ownerId?: string;
@@ -134,6 +171,19 @@ export async function verifyApiKey(raw: string): Promise<{
   if (!doc) return { ok: false };
   const data = doc.data() as Partial<ApiKeyRecord> | undefined;
   if (!data || data.revokedAt) return { ok: false };
+
+  // مفتاح عضو أُزيل من الورشة ليس مفتاحاً: الإزالة تُلغي المفاتيح وقت حدوثها،
+  // وهذا الفحص يمسك ما أفلت منها (إزالة تمت بأداة أخرى أو وثيقة قديمة).
+  if (data.workspaceId) {
+    const active = await memberStillActive(data.workspaceId, data.ownerId ?? '');
+    if (active === false) {
+      await doc.ref.update({ revokedAt: FieldValue.serverTimestamp() }).catch(() => {});
+      return { ok: false };
+    }
+    // قراءة فشلت: لا نلغي المفتاح ولا نمرّره في هذه المحاولة.
+    if (active === null) return { ok: false };
+  }
+
   // fire-and-forget touch
   doc.ref.update({ lastUsedAt: FieldValue.serverTimestamp() }).catch(() => {});
   return {

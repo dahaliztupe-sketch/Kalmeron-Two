@@ -123,12 +123,34 @@ export async function removeMember(opts: {
   workspaceId: string;
   byUid: string;
   uid: string;
-}): Promise<void> {
+}): Promise<{ revokedKeys: number }> {
   if (!adminDb?.collection) throw new Error('firestore_unavailable');
   const callerRole = await getMemberRole(opts.workspaceId, opts.byUid);
   if (callerRole !== 'owner') throw new Error('forbidden');
   if (opts.uid === opts.byUid) throw new Error('cannot_remove_self_owner');
-  await adminDb.collection('workspaces').doc(opts.workspaceId).collection('members').doc(opts.uid).delete();
+
+  // المفاتيح تُقرأ قبل الدفعة، وتُلغى فيها مع حذف العضوية: عضو أُزيل ومفتاحه
+  // ما زال يعمل هو عضو لم يُزل فعلاً. وثيقة `workspace_members` المسطّحة تُحذف
+  // أيضاً، لأن `getUserRole` يقرأ منها ويعطي الدور من نسخة قديمة.
+  const keys = await adminDb
+    .collection('api_keys')
+    .where('workspaceId', '==', opts.workspaceId)
+    .where('ownerId', '==', opts.uid)
+    .get();
+  const live = keys.docs.filter((d: { data: () => Record<string, unknown> }) => !d.data()?.revokedAt);
+
+  const batch = adminDb.batch();
+  batch.delete(adminDb.collection('workspaces').doc(opts.workspaceId).collection('members').doc(opts.uid));
+  batch.delete(adminDb.collection('workspace_members').doc(`${opts.workspaceId}_${opts.uid}`));
+  for (const key of live) {
+    batch.update(key.ref, {
+      revokedAt: new Date(),
+      revokedBy: opts.byUid,
+      revokedReason: 'member_removed',
+    });
+  }
+  await batch.commit();
+  return { revokedKeys: live.length };
 }
 
 // ---------- Audit log ----------
