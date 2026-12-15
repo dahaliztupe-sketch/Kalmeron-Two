@@ -40,8 +40,11 @@ vi.mock('@/src/lib/firebase-admin', () => {
       runTransaction: async (fn: any) =>
         fn({
           get: async (ref: any) => ref.get(),
-          set: (ref: any, v: any) => ref.set(v),
+          set: (ref: any, v: any) => {
+            db.orders[ref.id] = { ...(db.orders[ref.id] ?? {}), ...v };
+          },
           update: (ref: any, v: any) => {
+            // داخل المعاملة الكتابة تنفّذ: هذا هو الفرق الذي يقيسه الاختبار.
             db.txWrites.push(`${ref.id}:${v.status ?? 'update'}`);
             db.orders[ref.id] = { ...(db.orders[ref.id] ?? {}), ...v };
           },
