@@ -14,6 +14,17 @@ import { pickPlanId } from '@/src/lib/billing/plan-source';
  * The wallet charge now records tokens only, and the real cost is written by
  * `recordProviderUsage` from the gateway's own numbers.
  */
+/**
+ * رقم المحفظة كما هو، أو صفر حين لا يكون رقماً.
+ *
+ * حقل غائب أو `null` في وثيقة قديمة كان يدخل الجمع مباشرة فيكتب `NaN` في
+ * الرصيد: خصم واحد يحوّل المحفظة إلى رقم لا يُقرأ ولا يُقارن، فيمرّ كل خصم بعد
+ * ذلك بلا رفض. الصفر هنا ليس رصيداً ممنوحاً، بل إعلان أن الوثيقة لا تحمل رقماً.
+ */
+function finite(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
 async function recordDailyUsage(userId: string, costUsd: number, tokens: number): Promise<void> {
   if (!adminDb?.collection) return;
   const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
@@ -225,6 +236,11 @@ export class CreditManager {
   async refundCredits(charged: ChargedBreakdown, reason: string): Promise<RefundResult> {
     const nothing = { daily: 0, monthly: 0, rollover: 0, amount: 0 };
     if (charged.unlimited) return { outcome: 'unlimited', moved: nothing };
+    // دلو سالب أو غير رقمي ليس ردّاً: `rollover: -5` مع `monthly: 10` يجعل
+    // المجموع موجباً فيمرّ، ثم يُخصم 5 من الترحيل أثناء ردّ. الردّ لا يخصم أبداً.
+    if ([charged.daily, charged.monthly, charged.rollover].some((v) => !Number.isFinite(v) || v < 0)) {
+      return { outcome: 'nothing_charged', moved: nothing };
+    }
     const amount = charged.daily + charged.monthly + charged.rollover;
     if (amount <= 0) return { outcome: 'nothing_charged', moved: nothing };
 
@@ -239,24 +255,27 @@ export class CreditManager {
       // التصفير، فشل بعد التصفير، فيقع الردّ في الفترة الجديدة فوق رصيدها
       // الكامل. النتيجة رصيد 101/100 يراه المستخدم، ثم تسوية الليل تقصّه
       // فيرى رصيداً اختفى بلا استهلاك. السقف هنا يمنع الاثنين.
+      const walletDaily = finite(wallet.dailyBalance);
+      const walletMonthly = finite(wallet.monthlyBalance);
+      const walletRollover = finite(wallet.rolledOverCredits);
       const capDaily =
         typeof wallet.dailyLimit === 'number' && wallet.dailyLimit > 0
-          ? Math.min(wallet.dailyLimit, wallet.dailyBalance + charged.daily)
-          : wallet.dailyBalance + charged.daily;
+          ? Math.min(wallet.dailyLimit, walletDaily + charged.daily)
+          : walletDaily + charged.daily;
       // السقف من القاعدة الواحدة، ومعه سبب اختلافه عن حدّ الخطة: انظر
       // `refundCeiling` في wallet-rules.ts.
-      const capMonthly = refundCeiling(wallet.monthlyBalance, charged.monthly, wallet.monthlyLimit);
+      const capMonthly = refundCeiling(walletMonthly, charged.monthly, wallet.monthlyLimit);
 
       // ما دخل المحفظة فعلاً بعد سقف الخطة، لا ما طُلب: هذا رقم محاسب.
-      const movedDaily = capDaily - wallet.dailyBalance;
-      const movedMonthly = capMonthly - wallet.monthlyBalance;
+      const movedDaily = capDaily - walletDaily;
+      const movedMonthly = capMonthly - walletMonthly;
       const movedRollover = charged.rollover;
       const movedAmount = movedDaily + movedMonthly + movedRollover;
 
       transaction.update(walletRef, {
         dailyBalance: capDaily,
         monthlyBalance: capMonthly,
-        rolledOverCredits: (wallet.rolledOverCredits || 0) + charged.rollover,
+        rolledOverCredits: walletRollover + charged.rollover,
         // The credits were not really consumed, so the lifetime figure stays
         // honest too rather than counting a refunded attempt as usage.
         //
@@ -264,7 +283,7 @@ export class CreditManager {
         // بمقدار الطلب: حين يقصّ سقف الخطة الردّ، كان هذا ينقص بمقدار لم يُردّ
         // فيصير أقل من الرصيد. الطلب محفوظ في صفّ المعاملة (`requestedAmount`)،
         // فلا يُفقد أثر.
-        lifetimeConsumed: Math.max(0, (wallet.lifetimeConsumed || 0) - movedAmount),
+        lifetimeConsumed: Math.max(0, finite(wallet.lifetimeConsumed) - movedAmount),
         lastUpdated: Timestamp.now(),
       });
 
@@ -320,6 +339,12 @@ export class CreditManager {
      */
     wallet?: WalletDelta;
   }> {
+    // مبلغ غير رقمي أو غير موجب ليس خصماً بصفر: `NaN` يمرّ من كل مقارنة ويكتب
+    // `NaN` في الرصيد، والسالب يزيد الرصيد. لا وثيقة تُكتب قبل هذا الفحص.
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return { success: false, message: 'مبلغ الخصم غير صالح.' };
+    }
+
     const walletRef = adminDb.collection('user_credits').doc(this.userId);
     const planId = planIdHint ?? (await getUserPlanId(this.userId));
 
@@ -366,6 +391,15 @@ export class CreditManager {
           }
         }
       }
+
+      // الأرقام تُقرأ من الوثيقة كما هي أو صفراً؛ لا `NaN` يدخل الجمع.
+      workingWallet = {
+        ...workingWallet,
+        dailyBalance: finite(workingWallet.dailyBalance),
+        monthlyBalance: finite(workingWallet.monthlyBalance),
+        rolledOverCredits: finite(workingWallet.rolledOverCredits),
+        lifetimeConsumed: finite(workingWallet.lifetimeConsumed),
+      };
 
       if (workingWallet.unlimited) {
         const updatedFields = {
