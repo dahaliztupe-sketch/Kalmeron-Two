@@ -104,10 +104,14 @@ async function handleStream(req: NextRequest) {
   // 2026-12-08: طلب واحد أعاد «مرحباً.» و`storedMonthly` بقي 2863 كما كان.
   // الرصيد لا يتحرك هنا إلا بعد نجاح الخصم، والرفض هو رفض المحفظة نفسه (402)
   // بنفس الشكل الذي يرفض به /api/chat.
+  // معرّف الدور قبل الخصم: الخصم نفسه يُكتب تحته، فإعادة الطلب نفسه لا تخصم
+  // مرتين. (كانت السطور هنا أسفل الخصم، فنُقلت.)
+  const bodyRequestId = typeof body.requestId === 'string' ? body.requestId : '';
+  const turnId = bodyRequestId || req.headers.get('X-Request-ID') || crypto.randomUUID();
   const creditManager = new CreditManager(auth.uid);
   let charge: Awaited<ReturnType<CreditManager['consumeCredits']>>;
   try {
-    charge = await creditManager.consumeCredits(1, 'Stream', chosen.id, 0);
+    charge = await creditManager.consumeCredits(1, 'Stream', chosen.id, 0, undefined, turnId);
   } catch (e) {
     logger.error({ event: 'stream_charge_failed', userId: auth.uid, error: e instanceof Error ? e.message : 'unknown' });
     return NextResponse.json(
@@ -140,8 +144,6 @@ async function handleStream(req: NextRequest) {
   // أن تصل إلى الدالة (مقيس على الإنتاج 2026-12-08: زر الإيقاف أرسل معرّفاً لم
   // تُكتب الوثيقة تحته، فردّ `not_found` ولم يُرَدّ شيء). الجسم يحمل المعرّف نفسه
   // ولا يُسقَط.
-  const bodyRequestId = typeof body.requestId === 'string' ? body.requestId : '';
-  const turnId = bodyRequestId || req.headers.get('X-Request-ID') || crypto.randomUUID();
   const plan = await resolvePlanId(auth.uid).catch(() => null);
   // الدور يُكتب في `chat_turns` كما في مسار المحادثة. بلا هذا السطر لا يعرف
   // زر الإيقاف هذا الدور (يردّ `not_found` فلا يردّ شيئاً)، ولا تراه المغسلة،

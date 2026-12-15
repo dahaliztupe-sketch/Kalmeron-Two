@@ -343,7 +343,7 @@ async function handleChat(req: NextRequest) {
     let creditResult: Awaited<ReturnType<CreditManager['consumeCredits']>>;
     try {
       const planHint = planIdForCharge ?? undefined;
-      creditResult = await creditManager.consumeCredits(1, 'Supervisor', geminiModel('flash'), 0, planHint);
+      creditResult = await creditManager.consumeCredits(1, 'Supervisor', geminiModel('flash'), 0, planHint, turnId);
     } catch (e) {
       // المحفظة لم تُقرأ: لا نعرف كم بقي، فلا نبدأ جواباً لا نعرف من يدفعه.
       // هذا ليس قراراً جديداً بل نفس ما كان يحدث (طلب فاشل)، لكنه صار رسالة

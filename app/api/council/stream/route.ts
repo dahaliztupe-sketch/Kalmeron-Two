@@ -211,7 +211,7 @@ export async function POST(req: NextRequest) {
     const cost = councilCredits(resolvedAgents.length);
     let charge: Awaited<ReturnType<CreditManager['consumeCredits']>>;
     try {
-      charge = await creditManager.consumeCredits(cost, 'Council', geminiModel('flash'), 0);
+      charge = await creditManager.consumeCredits(cost, 'Council', geminiModel('flash'), 0, undefined, turnId);
     } catch (e) {
       // The wallet could not be read: no answer rather than a free one, the same
       // refusal /api/chat gives when the charge itself throws.
