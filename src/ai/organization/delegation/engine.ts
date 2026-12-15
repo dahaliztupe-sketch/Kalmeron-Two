@@ -27,6 +27,7 @@ import { runCouncilSafe } from '../../panel';
 import { routeModel } from '@/src/lib/model-router';
 import { logTrace, type AgentTrace } from '../../meta/tracer';
 import { governedFor } from '@/src/lib/llm/governed';
+import { registerTraceOwner } from '@/src/lib/delegation/trace-owner';
 
 const gov = governedFor('delegation');
 
@@ -313,6 +314,8 @@ export async function delegateTask(req: DelegationRequest): Promise<DelegationRe
   // معرّف غير قابل للتخمين: `Math.random` وحده (36^6) لا يكفي كمعرّف وصول
   // يُشترَك مع المتصفح في رابط الـ SSE.
   const traceId = `dlg_${Date.now()}_${globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+  // البثّ الذي يُفتح بهذا المعرّف يُقرأ بصاحبه فقط (انظر trace-owner.ts).
+  if (req.userId) registerTraceOwner(traceId, req.userId);
   const startTime = Date.now();
 
   // 1. التحقق من صحة المُفوِّض
