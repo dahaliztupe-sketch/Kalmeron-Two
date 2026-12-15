@@ -189,8 +189,12 @@ export default function UsagePage() {
             <div className="grid grid-cols-2 gap-3">
               <StatCard
                 label="الرصيد الشهري المتبقي"
-                value={view.unlimited ? "∞" : formatCredits(view.remainingMonth)}
-                sub={`من ${formatCredits(view.limitMonth)} رسالة`}
+                value={view.unlimited ? "∞" : formatCredits(view.spendableMonth)}
+                sub={
+                  view.rolloverMonth > 0
+                    ? `من ${formatCredits(view.limitMonth)} رسالة + ${formatCredits(view.rolloverMonth)} مُرحّلة`
+                    : `من ${formatCredits(view.limitMonth)} رسالة`
+                }
                 color="text-cyan-300"
               />
               <StatCard
