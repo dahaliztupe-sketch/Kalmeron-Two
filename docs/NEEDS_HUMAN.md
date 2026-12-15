@@ -915,3 +915,23 @@ before it is made:
 With those, the choice is between authenticating first, keeping the address limit as a
 coarse outer bound with a per-principal limit inside it, or keying the existing limit on a
 signed cookie set after sign-in. Left as-is on the owner's instruction on 2026-12-15.
+
+## Refunds and disputes: recorded and flagged, never an automatic downgrade
+
+Decided by the owner on 2026-12-15. Stripe's `charge.refunded`, `charge.dispute.created`
+and `charge.dispute.funds_withdrawn` (and the equivalent Fawry reversal states) do not
+change a customer's plan. Each one:
+
+- writes an `admin_review` document with the event, the provider object, the amount, the
+  currency and the customer, `status: 'open'`, `policy: 'no_automatic_downgrade'`;
+- stamps `paymentReversedAt` and `paymentReversedReason` on the user document so the state
+  is visible without reading the review queue;
+- logs `stripe_payment_reversed_for_review`.
+
+The reason it is not automatic: a dispute can be a bank action on a stolen card, filed
+before the customer has spoken to anyone, and cutting access on that signal harms a paying
+customer more than it protects the business. The review queue is where a human decides.
+
+What is still open: nothing consumes `admin_review` yet — there is no admin screen and no
+alert, so an item sits there until someone looks. A review surface (or a daily digest of
+open items) is the next piece if the owner wants these acted on.

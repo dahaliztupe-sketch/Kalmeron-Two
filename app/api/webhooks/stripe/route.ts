@@ -204,6 +204,42 @@ export async function POST(req: NextRequest) {
         }
         break;
       }
+      case 'charge.refunded':
+      case 'charge.dispute.created':
+      case 'charge.dispute.funds_withdrawn': {
+        // سياسة مبدئية: لا تخفيض تلقائي على استرداد أو اعتراض.
+        //
+        // إزالة صلاحية عميل تلقائياً بسبب اعتراض قد تضر عميلاً حقيقياً (اعتراض
+        // بنكي على بطاقة مسروقة يصل قبل أن يكلّم العميل أحداً). فالحادثة
+        // تُسجَّل، والدفعة تُعلَّم معكوسة، وتُحوَّل لمراجعة بشرية - ولا يتغيّر
+        // شيء في خطة المستخدم هنا.
+        const obj = event.data.object as { id?: string; payment_intent?: string; amount?: number; currency?: string; customer?: string };
+        const uid = obj.customer ? await uidFromCustomer(obj.customer as string) : null;
+        const reviewRef = adminDb.collection('admin_review').doc(`${event.type.replace(/\./g, '_')}_${event.id}`);
+        await reviewRef.set(
+          {
+            kind: event.type,
+            eventId: event.id,
+            uid,
+            providerObjectId: obj.id ?? null,
+            paymentIntent: obj.payment_intent ?? null,
+            amount: obj.amount ?? null,
+            currency: obj.currency ?? null,
+            status: 'open',
+            policy: 'no_automatic_downgrade',
+            createdAt: new Date().toISOString(),
+          },
+          { merge: true },
+        );
+        if (uid) {
+          await adminDb.collection('users').doc(uid).set(
+            { paymentReversedAt: Date.now(), paymentReversedReason: event.type },
+            { merge: true },
+          );
+        }
+        logger.warn({ event: 'stripe_payment_reversed_for_review', id: event.id, type: event.type, uid });
+        break;
+      }
       default:
         break;
     }
