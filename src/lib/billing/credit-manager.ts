@@ -386,7 +386,7 @@ export class CreditManager {
     }
 
     const walletRef = adminDb.collection('user_credits').doc(this.userId);
-    const planId = planIdHint ?? (await getUserPlanId(this.userId));
+    const userRef = adminDb.collection('users').doc(this.userId);
 
     const ledgerRef = chargeId
       ? adminDb.collection('credit_transactions').doc(`${this.userId}__${chargeId}__consume`)
@@ -413,6 +413,30 @@ export class CreditManager {
       }
       const walletDoc = await transaction.get(walletRef);
       const wallet = walletDoc.data() as CreditWallet | undefined;
+
+      // الخطة تُقرأ داخل المعاملة لا قبلها. قراءتها خارجها تركت ثغرة حقيقية:
+      // خصم يقرأ `pro`، ثم يهبط الاشتراك إلى `free` قبل أن يبدأ، فتقرأ
+      // المعاملة محفظة `free` وتظنها تغيير خطة فتعيدها إلى `pro` وتملأ رصيدها.
+      // الآن القراءة والكتابة في نفس اللقطة، فالتغيير المتزامن يُفشل المعاملة
+      // ويعيد المحاولة بالخطة الجديدة.
+      let planId: PlanId;
+      if (planIdHint) {
+        planId = planIdHint;
+      } else {
+        let userDoc;
+        try {
+          userDoc = await transaction.get(userRef);
+        } catch (e) {
+          // خطة لا تُقرأ ليست خطة مجانية.
+          throw new BillingServiceUnavailableError('billing_plan_read_failed', { cause: e });
+        }
+        const user = userDoc.data() as Record<string, unknown> | undefined;
+        planId = pickPlanId({
+          walletPlan: wallet?.plan,
+          userPlan: user?.['plan'],
+          hasServerMarker: Boolean(user?.['planUpdatedAt']),
+        }).planId;
+      }
 
       let createdNew = false;
       let workingWallet: CreditWallet;
@@ -600,6 +624,11 @@ export class CreditManager {
           createdNew,
         },
       };
+    }).catch((e: unknown): never => {
+      // خطة أو محفظة لا تُقرأ، أو معاملة فشلت: الخصم لم يقع، والجواب الصحيح
+      // 503 «تعذّر التحقق من رصيدك» لا 500 ولا خصم بصفر.
+      if (isBillingServiceUnavailable(e)) throw e;
+      throw new BillingServiceUnavailableError('billing_charge_failed', { cause: e });
     });
 
     // Record the charge outside the transaction (fire-and-forget, non-critical).
