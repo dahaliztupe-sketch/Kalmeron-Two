@@ -10,6 +10,7 @@ import {
   type WorkspaceRole,
 } from '@/src/lib/workspaces/workspaces';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
+import { logger } from '@/src/lib/logger';
 
 export const runtime = 'nodejs';
 
@@ -24,8 +25,17 @@ async function authedUserId(req: NextRequest): Promise<string | null> {
   }
 }
 
-function errMsg(e: unknown): string {
-  return e instanceof Error ? e.message : 'unknown_error';
+/**
+ * سبب الفشل يُكتب في السجل، لا في الرد. رسالة Firestore تحمل أسماء المجموعات
+ * ووثائقها، ورسالة `addMember` تحمل `forbidden` التي تعني "لست مالكاً" — وهي
+ * معلومة عن المساحة لا عن الطلب. الرد يحمل رمزاً ثابتاً يستطيع العميل عرضه.
+ */
+function failureCode(e: unknown): { code: string; status: number } {
+  const message = e instanceof Error ? e.message : 'unknown_error';
+  if (message === 'forbidden') return { code: 'forbidden', status: 403 };
+  if (message === 'cannot_remove_self_owner') return { code: 'cannot_remove_self_owner', status: 400 };
+  if (message === 'firestore_unavailable') return { code: 'service_unavailable', status: 503 };
+  return { code: 'request_failed', status: 400 };
 }
 
 export async function GET(req: NextRequest) {
@@ -49,7 +59,11 @@ export async function GET(req: NextRequest) {
     const members = wid ? await listMembers(wid, uid) : [];
     return NextResponse.json({ workspaces, members });
   } catch (e: unknown) {
-    return NextResponse.json({ error: errMsg(e) }, { status: 500 });
+    logger.error({
+      event: 'workspaces_list_failed',
+      error: e instanceof Error ? e.message : 'unknown_error',
+    });
+    return NextResponse.json({ error: 'internal_error' }, { status: 500 });
   }
 }
 
@@ -132,6 +146,13 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json({ ok: true });
   } catch (e: unknown) {
-    return NextResponse.json({ error: errMsg(e) }, { status: 400 });
+    const { code, status } = failureCode(e);
+    logger.warn({
+      event: 'workspace_op_failed',
+      op: typeof op === 'string' ? op : 'unknown',
+      workspaceId,
+      error: e instanceof Error ? e.message : 'unknown_error',
+    });
+    return NextResponse.json({ error: code }, { status });
   }
 }
