@@ -71,6 +71,16 @@ export async function POST(req: NextRequest) {
 
     const bytes = await file.arrayBuffer();
 
+    // النوع المعلن والامتداد كلاهما من العميل: ملف HTML اسمه `x.pdf` كان يمرّ
+    // إلى `pdf-parse` في المسار الاحتياطي. أول خمس بايتات هي ما يقرّر أن هذا
+    // ملف PDF فعلاً، والقراءة نفسها لا تتغيّر.
+    if (!Buffer.from(bytes.slice(0, 5)).equals(Buffer.from('%PDF-'))) {
+      return NextResponse.json(
+        { error: 'الملف ليس ملف PDF صالحاً.' },
+        { status: 415 },
+      );
+    }
+
     // 1. Preferred path — Python worker (Arabic-aware, paragraph-aware chunks).
     const worker = await extractPdf(bytes, { filename: file.name });
     if (worker.ok) {
