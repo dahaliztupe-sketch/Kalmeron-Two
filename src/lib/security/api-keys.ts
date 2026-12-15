@@ -45,9 +45,15 @@ function getPepper(): Buffer {
     return crypto.createHash('sha256').update(explicit).digest();
   }
   const fallback =
-    process.env.FIREBASE_ADMIN_PRIVATE_KEY ||
-    process.env.FIREBASE_ADMIN_CLIENT_EMAIL ||
-    'kalmeron-default-pepper-do-not-use-in-prod';
+    process.env.FIREBASE_ADMIN_PRIVATE_KEY || process.env.FIREBASE_ADMIN_CLIENT_EMAIL;
+  if (!fallback) {
+    // لا مفتاح صريح ولا مفتاح إدارة: الببر الثابت في الكود معروف لأي قارئ
+    // للمستودع، فبصمة المفتاح تصير قابلة للتخمين من نسخة مسروقة من القاعدة.
+    // الفشل هنا يمنع إنشاء المفاتيح والتحقق منها بدل أن يبنيها على سرّ منشور.
+    throw new Error(
+      'API_KEY_HASH_PEPPER is not set and no Firebase Admin credential is available to derive it from',
+    );
+  }
   return crypto.createHash('sha256').update(fallback).digest();
 }
 
