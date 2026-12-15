@@ -10,7 +10,7 @@ import { createRequestLogger } from '@/src/lib/logger';
 import { verifyApiKey } from '@/src/lib/security/api-keys';
 import { requirePermission, isPlatformAdmin, type Permission } from '@/src/lib/security/rbac';
 import { writeAudit, extractClientInfo, type AuditAction } from '@/src/lib/audit/log';
-import { checkQuota } from '@/src/lib/billing/metering';
+import { checkQuota, MeteringUnavailableError } from '@/src/lib/billing/metering';
 import { isHTTPError } from '@/src/lib/security/api-error';
 
 export type ActorType = 'user' | 'api_key' | 'admin';
@@ -161,7 +161,24 @@ export function guardedRoute<T extends ZodType>(
 
     // 5) Quota check (workspace-scoped operations)
     if (opts.checkQuota && workspaceId) {
-      const q = await checkQuota(workspaceId);
+      let q;
+      try {
+        q = await checkQuota(workspaceId);
+      } catch (e) {
+        if (e instanceof MeteringUnavailableError) {
+          // حصة لا تُقرأ ليست حصة صفر: 503 صريح بدل تطبيق حدود الخطة المجانية
+          // على ورشة مدفوعة.
+          return NextResponse.json(
+            {
+              error: 'metering_unavailable',
+              message: 'تعذّر التحقق من حصة الورشة الآن، فلم يبدأ الطلب. أعد المحاولة بعد قليل.',
+              retryable: true,
+            },
+            { status: 503 },
+          );
+        }
+        throw e;
+      }
       if (!q.ok) {
         await writeAudit({
           actorId: auth.userId,
