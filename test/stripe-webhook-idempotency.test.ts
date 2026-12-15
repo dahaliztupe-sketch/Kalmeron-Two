@@ -218,3 +218,26 @@ describe('stripe webhook idempotency', () => {
     expect(state.applied).toEqual([]);
   });
 });
+
+/**
+ * الاسترداد والاعتراض: تسجيل وتحويل للمراجعة، بلا تخفيض تلقائي.
+ *
+ * إزالة صلاحية تلقائية على اعتراض قد تضر عميلاً حقيقياً. فالحادثة تُكتب في
+ * `admin_review`، والدفعة تُعلَّم معكوسة على وثيقة المستخدم، وخطته لا تتغيّر.
+ */
+describe('refund and dispute handling', () => {
+  it('flags the payment for review and leaves the plan alone', async () => {
+    state.applied = [];
+    state.docs.clear();
+    const res = await post({
+      id: 'evt_refund_1',
+      type: 'charge.refunded',
+      data: { object: { id: 'ch_1', payment_intent: 'pi_1', amount: 1900, currency: 'usd', customer: 'cus_1' } },
+    });
+    expect(res.status).toBe(200);
+    expect(state.applied).toHaveLength(0);
+    const review = state.docs.get('admin_review/charge_refunded_evt_refund_1');
+    expect(review?.policy).toBe('no_automatic_downgrade');
+    expect(review?.status).toBe('open');
+  });
+});
