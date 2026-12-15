@@ -12,7 +12,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { resetMonthlyCredits } from '@/src/lib/billing/reset-scheduler';
 import { purgeTurnCosts } from '@/src/lib/llm/turn-cost-retention';
 import { purgeTurnRecords } from '@/src/lib/llm/turn-record-retention';
-import { purgeInboundClaims } from '@/src/lib/whatsapp/inbound-claims';
 import { reconcileStaleWallets } from '@/src/lib/billing/reconcile-wallets';
 import { sweepStaleChatTurns, reconcileClosedTurns, sweepOrphanLedgerTurns } from '@/src/lib/chat/turn-sweeper';
 import { logger } from '@/src/lib/logger';
@@ -96,6 +95,9 @@ async function handleGET(req: NextRequest) {
   // تنمو المجموعة مع كل رسالة إلى الأبد، وهي ليست بيانات مستخدم تحتفظ بها
   // عمداً - تُحذف بمجرد أن يستحيل أن يصل تكرار لها.
   try {
+    // Dynamic on purpose: this module pulls the admin SDK, and the daily job must
+    // not fail to load because of a dependency it only needs once a day.
+    const { purgeInboundClaims } = await import('@/src/lib/whatsapp/inbound-claims');
     const claims = await purgeInboundClaims();
     results.inboundClaims = { ok: true, ...claims };
   } catch (e) {

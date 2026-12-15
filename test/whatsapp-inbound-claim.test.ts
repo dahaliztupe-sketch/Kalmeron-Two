@@ -48,6 +48,7 @@ describe('one inbound WhatsApp message is claimed once', () => {
 
   it('ages the claims out on the daily job, not forever', () => {
     expect(INBOUND_CLAIM_RETENTION_DAYS).toBeLessThanOrEqual(7);
+    expect(cron).toContain("await import('@/src/lib/whatsapp/inbound-claims')");
     expect(cron).toContain('await purgeInboundClaims()');
     expect(claims).toContain(".where('createdAt', '<', cutoffMs)");
   });
