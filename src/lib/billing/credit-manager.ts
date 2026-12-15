@@ -1,4 +1,5 @@
 import { adminDb } from '@/src/lib/firebase-admin';
+import { logger } from '@/src/lib/logger';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { getPlan, PLANS, type PlanId } from './plans';
 import { planTransition } from './plan-transition';
@@ -40,8 +41,14 @@ async function recordDailyUsage(userId: string, costUsd: number, tokens: number)
       },
       { merge: true },
     );
-  } catch {
-    // Non-critical — swallow silently
+  } catch (e) {
+    // لا يكسر الخصم، لكنه لا يختفي: كتابة ضاعت تعني عدّاداً ناقصاً.
+    logger.error({
+      msg: 'usage_daily_write_failed',
+      userId,
+      tokens,
+      error: e instanceof Error ? e.message : 'unknown',
+    });
   }
 }
 
@@ -599,7 +606,10 @@ export class CreditManager {
     // No dollar figure here: credits are not dollars, and the only honest cost
     // is the one the provider reported for the call (see recordProviderUsage).
     if (result.success && tokens > 0) {
-      void recordDailyUsage(this.userId, 0, tokens);
+      // بانتظار الكتابة لا `void`: في بيئة الخادم تُقطع الكتابات غير المنتظرة عند
+      // إغلاق الردّ فتضيع بصمت. وفشلها لا يكسر الخصم (`recordDailyUsage` تسجّل
+      // الخطأ وترجع).
+      await recordDailyUsage(this.userId, 0, tokens);
     }
 
     return result;

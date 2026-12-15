@@ -51,7 +51,9 @@ export function addCallUsage(acc: UsageAccumulator, meta: CallUsageMeta | null |
   if (typeof meta.outputTokens === 'number' && Number.isFinite(meta.outputTokens)) {
     acc.outputTokens += meta.outputTokens;
   }
-  if (typeof meta.costUsd === 'number' && Number.isFinite(meta.costUsd)) {
+  // تكلفة سالبة أو غير منتهية ليست نداءً مسعّراً: كانت تُجمع كما هي فتنقص
+  // التكلفة المسجَّلة، وهو عكس اتجاه العدّاد.
+  if (typeof meta.costUsd === 'number' && Number.isFinite(meta.costUsd) && meta.costUsd >= 0) {
     acc.costUsd += meta.costUsd;
     acc.pricedCalls += 1;
   }
