@@ -316,7 +316,7 @@ export class CreditManager {
       transaction.update(walletRef, {
         dailyBalance: capDaily,
         monthlyBalance: capMonthly,
-        rolledOverCredits: walletRollover + charged.rollover,
+        rolledOverCredits: walletRollover + movedRollover,
         // The credits were not really consumed, so the lifetime figure stays
         // honest too rather than counting a refunded attempt as usage.
         //
