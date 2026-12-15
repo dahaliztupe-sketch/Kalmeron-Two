@@ -70,6 +70,10 @@ const MATRIX: Record<Role, Permission[]> = {
 };
 
 export function can(role: Role, perm: Permission): boolean {
+  // دور قادم من وثيقة قد تكون تالفة: `MATRIX['constructor']` ليست قائمة أدوار،
+  // بل دالة على الكائن، و`.includes` عليها يرمي. الفحص على المفاتيح المملوكة
+  // للمصفوفة يردّ false بدل أن يسقط الطلب بخطأ داخلي.
+  if (!Object.hasOwn(MATRIX, role as string)) return false;
   return MATRIX[role]?.includes(perm) ?? false;
 }
 

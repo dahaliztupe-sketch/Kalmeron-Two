@@ -68,3 +68,14 @@ describe('RBAC', () => {
     expect(isPlatformAdmin(null)).toBe(false);
   });
 });
+
+describe('can() with a role the matrix does not own', () => {
+  it('answers false instead of throwing on a prototype key', async () => {
+    const { can } = await import('@/src/lib/security/rbac');
+    // دور مكتوب في وثيقة عضوية بشكل خاطئ ('constructor'، 'toString') كان يجعل
+    // `MATRIX[role]` دالة على الكائن، فيرمي `.includes` خطأً داخلياً بدل رفض.
+    for (const bogus of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      expect(can(bogus as never, 'workspace:read')).toBe(false);
+    }
+  });
+});
