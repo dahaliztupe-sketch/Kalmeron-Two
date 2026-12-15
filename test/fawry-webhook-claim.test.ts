@@ -122,6 +122,20 @@ beforeEach(() => {
 });
 
 describe('fawry webhook claim', () => {
+  it('refuses a callback that reports a smaller amount paid', async () => {
+    const { POST } = await import('@/app/api/billing/fawry/webhook/route');
+    const underpaid = { ...body(), paymentAmount: 1 };
+    const req = new NextRequest('http://x/api/billing/fawry/webhook', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(underpaid),
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+    expect(db.grants).toBe(0);
+    expect(db.orders.MR1.status).toBe('amount_mismatch');
+  });
+
   it('grants the plan once when the same callback arrives twice', async () => {
     const { POST } = await import('@/app/api/billing/fawry/webhook/route');
     const first = await POST(req());
