@@ -20,6 +20,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { reconcileStaleWallets } from '@/src/lib/billing/reconcile-wallets';
 import { logger } from '@/src/lib/logger';
 import { timedRoute } from '@/src/lib/observability/route-timing';
+import { cronAuthorized } from '@/lib/security/cron-auth';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -34,7 +35,7 @@ async function handlePOST(req: NextRequest) {
     logger.warn({ msg: 'cron_wallet_migrate_no_secret' });
     return NextResponse.json({ error: 'CRON_SECRET not configured' }, { status: 503 });
   }
-  if (req.headers.get('Authorization') !== `Bearer ${cronSecret}`) {
+  if (!cronAuthorized(req, cronSecret)) {
     logger.warn({ msg: 'cron_wallet_migrate_unauthorized' });
     return unauthorized();
   }

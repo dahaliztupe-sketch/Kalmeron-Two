@@ -17,6 +17,7 @@ import { sweepStaleChatTurns, reconcileClosedTurns, sweepOrphanLedgerTurns } fro
 import { buildAdminReviewDigest } from '@/src/lib/billing/admin-review-digest';
 import { logger } from '@/src/lib/logger';
 import { timedRoute } from '@/src/lib/observability/route-timing';
+import { cronAuthorized } from '@/lib/security/cron-auth';
 
 export const runtime = 'nodejs';
 
@@ -27,8 +28,7 @@ async function handleGET(req: NextRequest) {
     return NextResponse.json({ error: 'CRON_SECRET not configured' }, { status: 503 });
   }
 
-  const authHeader = req.headers.get('Authorization');
-  if (!authHeader || authHeader !== `Bearer ${cronSecret}`) {
+  if (!cronAuthorized(req, cronSecret)) {
     logger.warn({ event: 'cron_reset_credits_unauthorized', ip: req.headers.get('x-forwarded-for') });
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }

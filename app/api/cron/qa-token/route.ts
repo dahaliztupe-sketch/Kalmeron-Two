@@ -30,6 +30,7 @@ import { randomUUID } from 'node:crypto';
 import { adminAuth } from '@/src/lib/firebase-admin';
 import { logger } from '@/src/lib/logger';
 import { timedRoute } from '@/src/lib/observability/route-timing';
+import { cronAuthorized } from '@/lib/security/cron-auth';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -51,7 +52,7 @@ async function handlePOST(req: NextRequest) {
     logger.warn({ msg: 'qa_token_no_secret' });
     return NextResponse.json({ error: 'CRON_SECRET not configured' }, { status: 503 });
   }
-  if (req.headers.get('Authorization') !== `Bearer ${cronSecret}`) {
+  if (!cronAuthorized(req, cronSecret)) {
     logger.warn({ msg: 'qa_token_unauthorized' });
     return unauthorized();
   }

@@ -13,6 +13,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { purgeTurnCosts } from '@/src/lib/llm/turn-cost-retention';
 import { logger } from '@/src/lib/logger';
 import { timedRoute } from '@/src/lib/observability/route-timing';
+import { cronAuthorized } from '@/lib/security/cron-auth';
 
 export const runtime = 'nodejs';
 
@@ -22,7 +23,7 @@ async function handleGET(req: NextRequest) {
     logger.warn({ msg: 'cron_purge_turn_costs_no_secret' });
     return NextResponse.json({ error: 'CRON_SECRET not configured' }, { status: 503 });
   }
-  if (req.headers.get('Authorization') !== `Bearer ${cronSecret}`) {
+  if (!cronAuthorized(req, cronSecret)) {
     logger.warn({ msg: 'cron_purge_turn_costs_unauthorized' });
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
