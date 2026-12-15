@@ -39,7 +39,7 @@ describe('/api/chat/stream charges like the chat route', () => {
   });
 
   it('gives the credit back when the model fails before the first token', () => {
-    expect(route).toContain("refundCredits(charge.charged, 'stream_failed')");
+    expect(route).toContain("refundCredits(charge.charged, 'stream_failed', turnId)");
   });
 
   it('is rate limited per user', () => {
