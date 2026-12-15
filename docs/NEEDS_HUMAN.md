@@ -935,3 +935,25 @@ customer more than it protects the business. The review queue is where a human d
 What is still open: nothing consumes `admin_review` yet — there is no admin screen and no
 alert, so an item sits there until someone looks. A review surface (or a daily digest of
 open items) is the next piece if the owner wants these acted on.
+
+## firebase-admin 14: held at 13.x until a preview deployment proves it
+
+Dependabot opened PR #672 (13.10.0 to 14.6.0) because this file's ignore list had
+two `ignore:` keys in the same block and the second replaced the first, dropping the
+firebase-admin hold. That is fixed: one key, six entries, and `test/dependabot-config.test.ts`
+fails if a second key appears again.
+
+The hold itself is the open question. In November a firebase-admin 14 bump passed every
+CI job and then returned 500 on every route that loads the SDK on Vercel
+(`ERR_REQUIRE_ESM` out of `jose`, which ships ESM only). Measured on 2026-12-15 against
+14.6.0: `jose` is still ESM only (6.3.1, no CJS export), and `require('firebase-admin/app')`
+plus `require('firebase-admin/firestore')` both load clean under Node 22.24, because
+`require(ESM)` is on by default from 22.12. So the blocker is the runtime the deployment
+runs, not the package.
+
+What would settle it, and what it needs from the owner: a preview deployment of the bump
+(`gh pr checkout 672 && gh pr create` on a fresh branch, or reopen #672 as a draft) and
+`node scripts/smoke.mjs <preview-url>` against it. `next.config.ts` does not list
+firebase-admin in `serverExternalPackages`, so Next bundles it, which is the surface the
+November failure came from; a preview is the only place that surface exists. Nothing is
+merged and nothing is deployed until that run passes.

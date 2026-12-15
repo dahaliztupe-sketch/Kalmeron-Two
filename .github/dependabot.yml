@@ -8,10 +8,6 @@ updates:
       time: "07:00"
       timezone: "Africa/Cairo"
     open-pull-requests-limit: 10
-    ignore:
-      # v14 fails on Vercel at runtime (ERR_REQUIRE_ESM from jose); revisit when fixed upstream.
-      - dependency-name: "firebase-admin"
-        update-types: ["version-update:semver-major"]
     versioning-strategy: "increase"
     groups:
       production-minor-and-patch:
@@ -21,6 +17,10 @@ updates:
         dependency-type: "development"
         update-types: ["minor", "patch"]
     ignore:
+      # One `ignore:` key per update block. A second key in the same mapping
+      # replaces the first instead of adding to it, which is how the
+      # firebase-admin entry below went missing and dependabot opened a major
+      # bump the file meant to hold back (PR #672).
       # Major framework upgrades require manual review.
       - dependency-name: "next"
         update-types: ["version-update:semver-major"]
@@ -31,6 +31,15 @@ updates:
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
       - dependency-name: "tailwindcss"
+        update-types: ["version-update:semver-major"]
+      # Held at 13.x. A firebase-admin 14 bump passed every CI job and then
+      # returned 500 on every route that loads the SDK on Vercel
+      # (ERR_REQUIRE_ESM out of jose, which ships ESM only). 14.6.0 does load
+      # under plain Node 22 now (require(ESM) is on from 22.12), so the blocker
+      # is the deployed runtime, not the package. Revisit only with a preview
+      # deployment of the bump and `node scripts/smoke.mjs <preview-url>`
+      # passing; see docs/NEEDS_HUMAN.md.
+      - dependency-name: "firebase-admin"
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
