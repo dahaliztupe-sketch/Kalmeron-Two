@@ -91,6 +91,21 @@ async function handleGET(req: NextRequest) {
     results.turnRecords = { ok: false, error: msg };
   }
 
+  // مطالبات رسائل واتساب الواردة: صفّ لكل رسالة، عمره يومان. بلا هذا السطر
+  // تنمو المجموعة مع كل رسالة إلى الأبد، وهي ليست بيانات مستخدم تحتفظ بها
+  // عمداً - تُحذف بمجرد أن يستحيل أن يصل تكرار لها.
+  try {
+    // Dynamic on purpose: this module pulls the admin SDK, and the daily job must
+    // not fail to load because of a dependency it only needs once a day.
+    const { purgeInboundClaims } = await import('@/src/lib/whatsapp/inbound-claims');
+    const claims = await purgeInboundClaims();
+    results.inboundClaims = { ok: true, ...claims };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : 'unknown';
+    logger.error({ event: 'cron_purge_inbound_claims_failed', error: msg });
+    results.inboundClaims = { ok: false, error: msg };
+  }
+
   // تسوية المحافظ القديمة على السلم: تقصّ ولا تمنح، وتكرارها لا يغيّر شيئاً.
   // محفظة أُنشئت قبل السلم تحمل 3,000؛ لا أحد دفع مقابلها فلا تُمنح.
   // لا كتابة على أرصدة الناس قبل قرار صاحبه (2026-12-07). القصّ كان يمحو

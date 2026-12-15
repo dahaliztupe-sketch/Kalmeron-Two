@@ -7,6 +7,8 @@ import { CEO_SYSTEM_PROMPT } from '@/src/ai/agents/ceo/prompt';
 import { CHRO_SYSTEM_PROMPT } from '@/src/ai/agents/chro/prompt';
 import { HIRING_ADVISOR_PROMPT } from '@/src/ai/agents/hiring-advisor/prompt';
 import { sanitizeLogValue } from '@/src/lib/security/sanitize-log';
+import { logger } from '@/src/lib/logger';
+import { claimInboundMessage } from '@/src/lib/whatsapp/inbound-claims';
 import { rateLimitAgentAsync } from '@/src/lib/security/rate-limit';
 import { meteredText } from '@/src/lib/llm/metered-route';
 import { emptyUsage, flushUsage } from '@/src/lib/billing/route-usage';
@@ -188,6 +190,17 @@ export async function POST(request: NextRequest) {
   const body = params.get('Body') ?? '';
   const messageSid = params.get('MessageSid') ?? '';
   const to = params.get('To') ?? '';
+
+  // One message, one answer. A retry that arrives while the first request is
+  // still waiting on the model must not become a second paid call and a second
+  // reply; the claim below is what makes that true across instances.
+  if (!(await claimInboundMessage(messageSid))) {
+    logger.info({ msg: 'whatsapp_inbound_duplicate', messageSid });
+    return new NextResponse('<?xml version="1.0" encoding="UTF-8"?>\n<Response></Response>', {
+      status: 200,
+      headers: { 'Content-Type': 'text/xml; charset=utf-8' },
+    });
+  }
 
   if (!body.trim()) {
     // lexicon-allow
