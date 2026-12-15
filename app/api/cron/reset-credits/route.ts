@@ -12,6 +12,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { resetMonthlyCredits } from '@/src/lib/billing/reset-scheduler';
 import { purgeTurnCosts } from '@/src/lib/llm/turn-cost-retention';
 import { purgeTurnRecords } from '@/src/lib/llm/turn-record-retention';
+import { purgeInboundClaims } from '@/src/lib/whatsapp/inbound-claims';
 import { reconcileStaleWallets } from '@/src/lib/billing/reconcile-wallets';
 import { sweepStaleChatTurns, reconcileClosedTurns, sweepOrphanLedgerTurns } from '@/src/lib/chat/turn-sweeper';
 import { logger } from '@/src/lib/logger';
@@ -89,6 +90,18 @@ async function handleGET(req: NextRequest) {
     const msg = e instanceof Error ? e.message : 'unknown';
     logger.error({ event: 'cron_purge_turn_records_failed', error: msg });
     results.turnRecords = { ok: false, error: msg };
+  }
+
+  // مطالبات رسائل واتساب الواردة: صفّ لكل رسالة، عمره يومان. بلا هذا السطر
+  // تنمو المجموعة مع كل رسالة إلى الأبد، وهي ليست بيانات مستخدم تحتفظ بها
+  // عمداً - تُحذف بمجرد أن يستحيل أن يصل تكرار لها.
+  try {
+    const claims = await purgeInboundClaims();
+    results.inboundClaims = { ok: true, ...claims };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : 'unknown';
+    logger.error({ event: 'cron_purge_inbound_claims_failed', error: msg });
+    results.inboundClaims = { ok: false, error: msg };
   }
 
   // تسوية المحافظ القديمة على السلم: تقصّ ولا تمنح، وتكرارها لا يغيّر شيئاً.
