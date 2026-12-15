@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { aggregateRollup } from '@/src/lib/observability/cost-ledger';
 import { logger } from '@/src/lib/logger';
 import { timedRoute } from '@/src/lib/observability/route-timing';
-import { cronAuthorized } from '@/lib/security/cron-auth';
+import { cronAuthorized } from '@/src/lib/security/cron-auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

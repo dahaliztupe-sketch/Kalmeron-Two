@@ -14,7 +14,7 @@ import { NextRequest } from 'next/server';
 import { adminDb } from '@/src/lib/firebase-admin';
 import { toErrorMessage } from '@/src/lib/errors/to-message';
 import { timedRoute } from '@/src/lib/observability/route-timing';
-import { cronAuthorized } from '@/lib/security/cron-auth';
+import { cronAuthorized } from '@/src/lib/security/cron-auth';
 
 export const runtime = 'nodejs';
 

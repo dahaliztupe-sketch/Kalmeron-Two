@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/src/lib/firebase-admin';
 import { runWeeklyPlanning } from '@/src/ai/orchestrator/weekly-planning';
 import { timedRoute } from '@/src/lib/observability/route-timing';
-import { cronAuthorized } from '@/lib/security/cron-auth';
+import { cronAuthorized } from '@/src/lib/security/cron-auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

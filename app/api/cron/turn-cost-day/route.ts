@@ -17,7 +17,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { readDayAudit, dayWindowUtc, todayUtc } from '@/src/lib/llm/turn-cost-audit';
 import { logger } from '@/src/lib/logger';
 import { timedRoute } from '@/src/lib/observability/route-timing';
-import { cronAuthorized } from '@/lib/security/cron-auth';
+import { cronAuthorized } from '@/src/lib/security/cron-auth';
 
 export const runtime = 'nodejs';
 

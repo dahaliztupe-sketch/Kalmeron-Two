@@ -14,7 +14,7 @@ import { logger } from '@/src/lib/logger';
 import { CHAT_TURNS_COLLECTION, type TurnRecord } from '@/src/lib/chat/turn-registry';
 import { stagesTotalMs } from '@/src/lib/chat/turn-stages';
 import { timedRoute } from '@/src/lib/observability/route-timing';
-import { cronAuthorized } from '@/lib/security/cron-auth';
+import { cronAuthorized } from '@/src/lib/security/cron-auth';
 
 export const runtime = 'nodejs';
 

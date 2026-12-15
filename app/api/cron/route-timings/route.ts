@@ -24,7 +24,7 @@ import {
 } from '@/src/lib/observability/route-timing';
 import { todayUtc } from '@/src/lib/llm/turn-cost-audit';
 import { timedRoute } from '@/src/lib/observability/route-timing';
-import { cronAuthorized } from '@/lib/security/cron-auth';
+import { cronAuthorized } from '@/src/lib/security/cron-auth';
 
 export const runtime = 'nodejs';
 

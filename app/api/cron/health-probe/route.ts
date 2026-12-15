@@ -19,7 +19,7 @@ import {
 } from '@/src/lib/workers/availability-log';
 import { timedRoute } from '@/src/lib/observability/route-timing';
 import { SITE_URL } from '@/src/lib/site';
-import { cronAuthorized } from '@/lib/security/cron-auth';
+import { cronAuthorized } from '@/src/lib/security/cron-auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

@@ -20,7 +20,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { reconcileStaleWallets } from '@/src/lib/billing/reconcile-wallets';
 import { logger } from '@/src/lib/logger';
 import { timedRoute } from '@/src/lib/observability/route-timing';
-import { cronAuthorized } from '@/lib/security/cron-auth';
+import { cronAuthorized } from '@/src/lib/security/cron-auth';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
