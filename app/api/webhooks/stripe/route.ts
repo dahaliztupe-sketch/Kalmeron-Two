@@ -12,7 +12,7 @@
 import { NextRequest } from 'next/server';
 import Stripe from 'stripe';
 import { adminDb } from '@/src/lib/firebase-admin';
-import { getPlan, planFromStripePriceId, type PlanId } from '@/src/lib/billing/plans';
+import { getPlan, hasStripePriceMap, planFromStripePriceId, type PlanId } from '@/src/lib/billing/plans';
 import { applyPlanToUser } from '@/src/lib/billing/apply-plan';
 import { rewardReferrerOnUpgrade } from '@/src/lib/referrals/manager';
 import { toErrorMessage } from '@/src/lib/errors/to-message';
@@ -106,8 +106,45 @@ export async function POST(req: NextRequest) {
       case 'checkout.session.async_payment_succeeded': {
         const s = event.data.object as Stripe.Checkout.Session;
         const uid = s.metadata?.firebaseUid as string | undefined;
-        const planId = (s.metadata?.planId as PlanId) || 'pro';
-        const cycle = (s.metadata?.cycle as 'monthly' | 'annual') || 'monthly';
+
+        // الخطة من سعر Stripe نفسه لا من المتاديتا: المتاديتا يكتبها من ينشئ
+        // الجلسة، فلا تصلح مرجعاً لسعر. السعر يُقرأ من عناصر الجلسة، وإن لم
+        // تكن في الحدث تُقرأ من Stripe مباشرة.
+        const lineItemPrice = (s.line_items?.data?.[0] as { price?: { id?: string } } | undefined)?.price?.id;
+        let resolved = lineItemPrice ? planFromStripePriceId(lineItemPrice) : null;
+        if (!resolved && stripe) {
+          try {
+            const full = await stripe.checkout.sessions.retrieve(s.id, {
+              expand: ['line_items.data.price'],
+            });
+            const priceId = (full.line_items?.data?.[0] as { price?: { id?: string } } | undefined)?.price?.id;
+            resolved = priceId ? planFromStripePriceId(priceId) : null;
+          } catch (e) {
+            logger.error({ event: 'stripe_session_retrieve_failed', id: event.id, error: toErrorMessage(e) });
+          }
+        }
+
+        let planId: PlanId;
+        let cycle: 'monthly' | 'annual';
+        if (resolved) {
+          planId = resolved.planId;
+          cycle = resolved.cycle;
+        } else if (!hasStripePriceMap()) {
+          // نشر بلا خريطة أسعار: لا مرجع على الخادم أصلاً، فالمتاديتا آخر إشارة
+          // متاحة - ويُسجَّل التحذير حتى لا يمرّ صامتاً.
+          planId = (s.metadata?.planId as PlanId) || 'pro';
+          cycle = (s.metadata?.cycle as 'monthly' | 'annual') || 'monthly';
+          logger.warn({ event: 'stripe_price_map_missing', id: event.id, planId });
+        } else {
+          // خريطة موجودة والسعر غير معروف: لا منح. خطأ إعداد لا يُترجم إلى خطة.
+          logger.error({
+            event: 'stripe_plan_unresolved',
+            id: event.id,
+            uid: uid ?? null,
+            priceId: lineItemPrice ?? null,
+          });
+          break;
+        }
         // `completed` يعني أن الجلسة انتهت، لا أن المال وصل: بطاقات وطرق دفع
         // مؤجّلة (تحويل بنكي، محافظ) تُكمل الجلسة و`payment_status` ما زال
         // `unpaid`، والمال يوصل بعدها أو لا يوصل. المنح ينتظر الدفع، والحدث
