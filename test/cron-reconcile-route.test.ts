@@ -50,6 +50,21 @@ vi.mock('@/src/lib/logger', () => ({
   logger: { info: () => {}, warn: () => {}, error: () => {} },
 }));
 
+// الملخص اليومي يقرأ Firestore. الاختبار هنا يخصّ أرقام التسوية، فالمستند
+// يُستبدل بردّ ثابت: بلا هذا الاستبدال كان الاختبار ينتظر اتصالاً حقيقياً
+// وينتهي بمهلة 5 ثوانٍ (رُئي على #728)، والملخص له ملف اختبار خاص به.
+vi.mock('@/src/lib/billing/admin-review-digest', () => ({
+  buildAdminReviewDigest: async () => ({
+    day: '2026-12-15',
+    generatedAt: '2026-12-15T00:00:00.000Z',
+    openCount: 0,
+    byKind: {},
+    oldestCreatedAt: null,
+    items: [],
+    omitted: 0,
+  }),
+}));
+
 function request(auth?: string) {
   return { headers: new Headers(auth ? { Authorization: auth } : {}) } as never;
 }

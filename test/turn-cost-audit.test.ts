@@ -171,7 +171,7 @@ describe('the cron route stays behind the cron secret and leaks nothing', () => 
 
   it('requires the cron secret and offers no browser-reachable auth', () => {
     expect(route).toContain('process.env.CRON_SECRET');
-    expect(route).toContain('Bearer ${cronSecret}');
+    expect(route).toContain('cronAuthorized(req, cronSecret)');
     expect(route).not.toContain('requirePlatformAdmin');
     expect(route).not.toContain('getIdToken');
   });
