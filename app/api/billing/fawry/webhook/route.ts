@@ -115,7 +115,10 @@ export async function POST(req: NextRequest) {
       return { kind: 'not_paid', status: payload.orderStatus };
     }
 
-    if (Math.abs((order.amountEgp as number) - payload.orderAmount) > 0.01) {
+    // المقارنة بالمبلغ المدفوع فعلاً (`paymentAmount`)، لا بالمبلغ المعلن في
+    // الطلب (`orderAmount`): الأول هو ما وصل، والثاني رقم يرسله الطرف الآخر عن
+    // نفسه. طلب يقول 199 ودفع 1 كان يمرّ لأن الرقمين المعلنين متساويان.
+    if (Math.abs((order.amountEgp as number) - payload.paymentAmount) > 0.01) {
       tx.update(orderRef, {
         status: 'amount_mismatch',
         mismatchPayload: payload as unknown as Record<string, unknown>,
