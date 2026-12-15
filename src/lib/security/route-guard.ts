@@ -107,8 +107,14 @@ export function guardedRoute<T extends ZodType>(
       return NextResponse.json({ error: 'unauthorized', message: 'غير مصرح' }, { status: 401 });
     }
     if (opts.requirePlatformAdmin) {
-      if (!isPlatformAdmin(auth.userId)) {
-        return NextResponse.json({ error: 'forbidden', message: 'ممنوع — صلاحية مسؤول المنصة مطلوبة' }, { status: 403 });
+      // مسؤول المنصة يدخل بجلسة تفاعلية، لا بمفتاح API. المفتاح يورّث هوية
+      // مالكه، فمفتاح ورشة يملكه مسؤول كان يفتح مسارات /api/admin كلها، والمفتاح
+      // يُنسخ ويُشارك ولا يمرّ بخطوة دخول.
+      if (auth.actorType === 'api_key' || !isPlatformAdmin(auth.userId)) {
+        return NextResponse.json(
+          { error: 'forbidden', message: 'ممنوع — صلاحية مسؤول المنصة مطلوبة', reason: 'interactive_admin_required' },
+          { status: 403 }
+        );
       }
     }
 
