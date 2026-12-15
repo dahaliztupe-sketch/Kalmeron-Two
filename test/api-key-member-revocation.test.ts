@@ -75,7 +75,11 @@ vi.mock('@/src/lib/firebase-admin', () => {
       collection,
       batch: () => ({
         delete: (ref: any) => db.batchOps.push(`delete:${ref?.id ?? 'doc'}`),
-        update: (ref: any) => db.batchOps.push(`update:${ref?.id ?? 'doc'}`),
+        update: (ref: any, patch: any) => {
+          db.batchOps.push(`update:${ref?.id ?? 'doc'}`);
+          const rec = db.keys.find((k) => k.id === ref?.id);
+          if (rec) Object.assign(rec, patch);
+        },
         commit: async () => {
           db.committed += 1;
         },
