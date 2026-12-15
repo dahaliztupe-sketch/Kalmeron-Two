@@ -34,7 +34,40 @@ export interface AdminReviewDigest {
 
 const MAX_ITEMS = 25;
 
-export async function buildAdminReviewDigest(now = new Date()): Promise<AdminReviewDigest> {
+/**
+ * A Firestore call that never settles would stall the whole daily job, which
+ * now carries this digest: the route awaits it before anything else it does, and
+ * the job has no ceiling of its own. Bounding each call turns a stalled network
+ * into a summary that says it could not be read, which is what the caller's
+ * try/catch already handles.
+ */
+const DEFAULT_CALL_TIMEOUT_MS = 5_000;
+
+function withTimeout<T>(work: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error(`${label} after ${ms}ms`)),
+      ms,
+    ) as ReturnType<typeof setTimeout> & { unref?: () => void };
+    // Do not keep the process alive for a summary.
+    timer.unref?.();
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
+export async function buildAdminReviewDigest(
+  now = new Date(),
+  callTimeoutMs = DEFAULT_CALL_TIMEOUT_MS,
+): Promise<AdminReviewDigest> {
   const day = now.toISOString().slice(0, 10);
   const empty: AdminReviewDigest = {
     day,
@@ -50,7 +83,11 @@ export async function buildAdminReviewDigest(now = new Date()): Promise<AdminRev
 
   let docs: Array<{ data: () => Record<string, unknown> | undefined }> = [];
   try {
-    const snap = await adminDb.collection('admin_review').where('status', '==', 'open').get();
+    const snap = await withTimeout(
+      adminDb.collection('admin_review').where('status', '==', 'open').get(),
+      callTimeoutMs,
+      'admin_review_digest_read_timed_out',
+    );
     docs = snap.docs;
   } catch (e) {
     // ملخص لا يُقرأ لا يُفشل المهمة اليومية: يُسجَّل ويُعاد صفر معلن.
@@ -94,7 +131,11 @@ export async function buildAdminReviewDigest(now = new Date()): Promise<AdminRev
   };
 
   try {
-    await adminDb.collection('admin_review_digest').doc(day).set(digest, { merge: true });
+    await withTimeout(
+      adminDb.collection('admin_review_digest').doc(day).set(digest, { merge: true }),
+      callTimeoutMs,
+      'admin_review_digest_write_timed_out',
+    );
   } catch (e) {
     logger.error({
       event: 'admin_review_digest_write_failed',

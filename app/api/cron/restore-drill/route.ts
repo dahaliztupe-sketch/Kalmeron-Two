@@ -14,6 +14,7 @@ import { NextRequest } from 'next/server';
 import { adminDb } from '@/src/lib/firebase-admin';
 import { toErrorMessage } from '@/src/lib/errors/to-message';
 import { timedRoute } from '@/src/lib/observability/route-timing';
+import { cronAuthorized } from '@/src/lib/security/cron-auth';
 
 export const runtime = 'nodejs';
 
@@ -27,8 +28,7 @@ async function handleGET(req: NextRequest) {
   if (!secret) {
     return Response.json({ ok: false, error: 'cron_disabled_no_secret' }, { status: 503 });
   }
-  const auth = req.headers.get('authorization');
-  if (auth !== `Bearer ${secret}` && req.headers.get('x-cron-secret') !== secret) {
+  if (!cronAuthorized(req, secret)) {
     return Response.json({ ok: false, error: 'unauthorized' }, { status: 401 });
   }
 

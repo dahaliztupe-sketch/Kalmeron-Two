@@ -8,23 +8,18 @@ import { adminDb } from '@/src/lib/firebase-admin';
 import { generateWeeklyGoals } from '@/src/ai/agents/okr/agent';
 import { toErrorMessage } from '@/src/lib/errors/to-message';
 import { timedRoute } from '@/src/lib/observability/route-timing';
+import { cronAuthorized } from '@/src/lib/security/cron-auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
-
-function authorized(req: NextRequest, secret: string): boolean {
-  if (req.headers.get('Authorization') === `Bearer ${secret}`) return true;
-  if (req.headers.get('x-cron-secret') === secret) return true;
-  return false;
-}
 
 async function handlePOST(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret) {
     return NextResponse.json({ error: 'cron_disabled_no_secret' }, { status: 503 });
   }
-  if (!authorized(req, secret)) {
+  if (!cronAuthorized(req, secret)) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
 
