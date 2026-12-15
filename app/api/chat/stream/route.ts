@@ -262,7 +262,7 @@ async function handleStream(req: NextRequest) {
     // فشل قبل أن يصل حرف واحد: يُرجع ما خُصم، فلا يُحسب جواب لم يوجد.
     if (charge.charged) {
       try {
-        const refundResult = await creditManager.refundCredits(charge.charged, 'stream_failed');
+        const refundResult = await creditManager.refundCredits(charge.charged, 'stream_failed', turnId);
         const refund = refundLogFields(charge.charged, refundResult);
         if (refund.anomaly) {
           refundAnomaly = refund.anomaly;
