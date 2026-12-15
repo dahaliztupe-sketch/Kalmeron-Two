@@ -30,6 +30,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth } from '@/src/lib/firebase-admin';
 import { isPlatformAdmin } from '@/src/lib/security/rbac';
+import { getTraceOwner } from '@/src/lib/delegation/trace-owner';
 import { delegationBus, type DelegationEvent } from '@/src/ai/organization/delegation/engine';
 
 export const runtime = 'nodejs';
@@ -93,6 +94,15 @@ export async function GET(req: NextRequest) {
       { error: 'forbidden', message: 'traceId=all requires platform admin' },
       { status: 403 },
     );
+  }
+
+  // 3) معرّف التتبّع ليس تصريحاً: صاحبه المسجَّل هو من يقرأ بثّه. معرّف غير
+  // مسجَّل على هذه النسخة يُترك كما كان (ناقل الأحداث في الذاكرة أصلاً).
+  if (traceId !== 'all') {
+    const owner = getTraceOwner(traceId);
+    if (owner && owner !== userId) {
+      return NextResponse.json({ error: 'forbidden', message: 'trace belongs to another user' }, { status: 403 });
+    }
   }
 
   // إنشاء ReadableStream لإرسال SSE
