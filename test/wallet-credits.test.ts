@@ -36,6 +36,16 @@ describe('creditView', () => {
     expect(view.usedMonth).toBe(600);
   });
 
+  it('counts rollover credits as spendable, not as missing', () => {
+    // محفظة استهلكت الشهري كله وترحّل لها 250 من شهر سابق: الرصيد الحقيقي 250،
+    // وكانت الشاشة تقول «0 من 100» و«100 مستخدم».
+    const view = creditView({ ...FREE_WALLET, monthlyBalance: 0, rolledOverCredits: 250 });
+    expect(view.remainingMonth).toBe(0);
+    expect(view.rolloverMonth).toBe(250);
+    expect(view.spendableMonth).toBe(250);
+    expect(view.usedMonth).toBe(3000);
+  });
+
   it('never lets a missing wallet produce a fake number', () => {
     const view = creditView(null);
     expect(view.usedToday).toBe(0);

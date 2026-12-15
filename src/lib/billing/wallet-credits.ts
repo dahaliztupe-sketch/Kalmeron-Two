@@ -26,6 +26,10 @@ export interface CreditView {
   limitToday: number;
   usedToday: number;
   remainingMonth: number;
+  /** الرصيد المُرحَّل من أشهر سابقة: قابل للإنفاق، وليس جزءاً من حدّ الخطة. */
+  rolloverMonth: number;
+  /** ما يمكن إنفاقه فعلاً هذا الشهر: الشهري + المُرحَّل. */
+  spendableMonth: number;
   limitMonth: number;
   usedMonth: number;
   /** نسبة المستهلك من حد اليوم، 0-100. */
@@ -50,6 +54,11 @@ export function creditView(wallet: WalletLike | null | undefined): CreditView {
   const remainingToday = num(wallet?.dailyBalance);
   const limitMonth = num(wallet?.monthlyLimit);
   const remainingMonth = num(wallet?.monthlyBalance);
+  // الترحيل قابل للإنفاق (wallet-rules: يُستهلك بعد الشهري)، فإسقاطه من
+  // المعروض يجعل رصيداً حقيقياً يقرأ صفراً: محفظة بـ0 شهري و250 مُرحّلة كانت
+  // تُعرض «0 من 100» و«100 مستخدم».
+  const rolloverMonth = Math.max(0, num(wallet?.rolledOverCredits));
+  const spendableMonth = remainingMonth + rolloverMonth;
   const usedToday = Math.max(0, limitToday - remainingToday);
   const usedMonth = Math.max(0, limitMonth - remainingMonth);
 
@@ -59,6 +68,8 @@ export function creditView(wallet: WalletLike | null | undefined): CreditView {
     limitToday,
     usedToday,
     remainingMonth,
+    rolloverMonth,
+    spendableMonth,
     limitMonth,
     usedMonth,
     usedTodayPct: pct(usedToday, limitToday),
