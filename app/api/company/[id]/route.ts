@@ -24,14 +24,21 @@ async function authorizeCompany(userId: string, companyId: string) {
   return company;
 }
 
+/**
+ * كل حقل هنا يُكتب في وثيقة الشركة، وحدّ الوثيقة في Firestore ميجابايت واحد.
+ * `logo` كان `z.string()` بلا سقف: صورة كـdata URL بحجم ميغابايت تُقبل في
+ * التحقق ثم تفشل عند الكتابة بخطأ لا يقول سببه — أو تُكتب فتقترب الوثيقة من
+ * حدّها وتمنع أي حقل آخر بعدها. والقوائم كانت بلا سقف عدد ولا سقف طول.
+ */
 const UpdateSchema = z.object({
   name: z.string().min(2).max(100).optional(),
   description: z.string().max(500).optional(),
-  stage: z.string().optional(),
-  values: z.array(z.string()).optional(),
-  currentOkrs: z.array(z.string()).optional(),
-  brandColor: z.string().optional(),
-  logo: z.string().optional(),
+  stage: z.string().max(40).optional(),
+  values: z.array(z.string().max(200)).max(20).optional(),
+  currentOkrs: z.array(z.string().max(300)).max(20).optional(),
+  brandColor: z.string().max(32).optional(),
+  // نحو 150 كيلوبايت من الصورة قبل الترميز.
+  logo: z.string().max(200_000).optional(),
 });
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
