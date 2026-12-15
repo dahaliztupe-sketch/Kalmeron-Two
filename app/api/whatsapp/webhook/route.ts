@@ -143,30 +143,79 @@ async function lookupUserIdByPhone(twilioFrom: string): Promise<string | null> {
 }
 
 /** Try to verify a pending OTP.  Returns userId if matched, null otherwise. */
-async function tryVerifyOtp(twilioFrom: string, code: string): Promise<string | null> {
+/** How many wrong codes one registration accepts before the code is thrown away. */
+export const MAX_OTP_ATTEMPTS = 5;
+
+export type OtpOutcome =
+  | { kind: 'verified'; userId: string }
+  /** A registration exists for this phone and the code did not match. */
+  | { kind: 'rejected'; attemptsLeft: number }
+  /** No unverified registration for this phone: the message is ordinary text. */
+  | { kind: 'none' };
+
+/** Constant-time compare for two strings of the same length. */
+function codesMatch(a: string, b: string): boolean {
+  const left = Buffer.from(a, 'utf8');
+  const right = Buffer.from(b, 'utf8');
+  if (left.length !== right.length) return false;
+  return crypto.timingSafeEqual(left, right);
+}
+
+/**
+ * Verifies a six-digit code against the registration for this phone.
+ *
+ * What was wrong: a wrong code fell through to normal handling, so the guess was
+ * answered by the model - and nothing counted the guesses, so the code could be
+ * tried until it expired. The counter now lives on the registration document and
+ * is incremented in a transaction, so parallel guesses cannot slip past it; at
+ * the cap the code is thrown away and the sender has to ask for a new one.
+ */
+async function tryVerifyOtp(twilioFrom: string, code: string): Promise<OtpOutcome> {
+  const normalized = twilioFrom.replace('whatsapp:', '');
   try {
-    const normalized = twilioFrom.replace('whatsapp:', '');
     const snap = await adminDb
       .collection('whatsapp_registrations')
       .where('normalizedPhone', '==', normalized)
       .where('verified', '==', false)
       .limit(1)
       .get();
-    if (snap.empty) return null;
+    if (snap.empty) return { kind: 'none' };
 
     const doc = snap.docs[0];
     const data = doc.data();
-    if (
-      data.otpCode === code.trim() &&
-      typeof data.otpExpiresAt === 'number' &&
-      Date.now() < data.otpExpiresAt
-    ) {
-      await doc.ref.update({ verified: true, verifiedAt: Date.now(), otpCode: null });
-      return data.userId as string;
+    const stored = typeof data.otpCode === 'string' ? data.otpCode : '';
+    const expiresAt = typeof data.otpExpiresAt === 'number' ? data.otpExpiresAt : 0;
+    const live = stored.length > 0 && Date.now() < expiresAt;
+
+    if (live && codesMatch(stored, code.trim())) {
+      await doc.ref.update({ verified: true, verifiedAt: Date.now(), otpCode: null, otpAttempts: 0 });
+      return { kind: 'verified', userId: data.userId as string };
     }
-    return null;
-  } catch {
-    return null;
+
+    // Count the attempt even when the code has already expired: a stale code is
+    // still a guess, and the counter is what stops the guessing.
+    const attempts = await adminDb.runTransaction(async (tx) => {
+      const fresh = await tx.get(doc.ref);
+      const current = Number((fresh.data() as { otpAttempts?: unknown } | undefined)?.otpAttempts ?? 0);
+      const next = (Number.isFinite(current) ? current : 0) + 1;
+      const spent = next >= MAX_OTP_ATTEMPTS;
+      tx.set(
+        doc.ref,
+        spent
+          ? { otpAttempts: next, otpCode: null, otpExpiresAt: 0 }
+          : { otpAttempts: next },
+        { merge: true },
+      );
+      return next;
+    });
+
+    return { kind: 'rejected', attemptsLeft: Math.max(0, MAX_OTP_ATTEMPTS - attempts) };
+  } catch (e) {
+    logger.warn({
+      msg: 'whatsapp_otp_check_failed',
+      error: e instanceof Error ? e.message : 'unknown',
+    });
+    return { kind: 'none' };
   }
 }
 
@@ -240,12 +289,24 @@ export async function POST(request: NextRequest) {
   // Check if this message is an OTP verification attempt (6 digits only)
   const otpMatch = body.trim().match(/^\d{6}$/);
   if (otpMatch) {
-    const verifiedUserId = await tryVerifyOtp(from, otpMatch[0]);
-    if (verifiedUserId) {
+    const outcome = await tryVerifyOtp(from, otpMatch[0]);
+    if (outcome.kind === 'verified') {
       // lexicon-allow
       return twimlReply('✅ تم التحقق من رقمك بنجاح! يمكنك الآن استخدام وكلاء كلميرون عبر WhatsApp. اكتب سؤالك أو @CEO • @CHRO • @Hiring لمخاطبة وكيل محدد.');
     }
-    // If 6 digits but not a valid OTP, fall through to normal handling
+    if (outcome.kind === 'rejected') {
+      // A wrong code used to fall through and be answered by the model: the
+      // guess cost a paid call and the sender could keep guessing until the code
+      // expired. It now gets its own answer, and nothing reaches the provider.
+      // lexicon-allow
+      return twimlReply(
+        outcome.attemptsLeft > 0
+          ? `الرمز غير صحيح. بقيت لك ${outcome.attemptsLeft} ${outcome.attemptsLeft === 1 ? 'محاولة' : 'محاولات'}. اطلب رمزاً جديداً من المنصة إن لم يصل الرمز.`
+          : 'تجاوزت عدد المحاولات المسموح، وأُلغي هذا الرمز. اطلب رمزاً جديداً من المنصة ثم أرسله هنا.',
+      );
+    }
+    // No unverified registration for this phone: a verified user typing six
+    // digits is ordinary text, and it is handled below like any other message.
   }
 
   const userId = await lookupUserIdByPhone(from);

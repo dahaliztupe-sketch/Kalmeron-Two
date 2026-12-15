@@ -11,7 +11,16 @@
  * time are stored - no body, no phone number - so the row carries nothing
  * personal; it exists only to be aged out by `purgeInboundClaims`.
  */
-import { adminDb } from '@/src/lib/firebase-admin';
+/**
+ * The admin SDK is loaded when a claim is actually written or purged, not when
+ * this module is imported: the daily cron imports the purge, and a module that
+ * initialises Firebase at import time makes that job - and every test that
+ * imports the route - wait on credentials it does not need.
+ */
+async function db() {
+  const { adminDb } = await import('@/src/lib/firebase-admin');
+  return adminDb;
+}
 
 export const WHATSAPP_INBOUND_COLLECTION = 'whatsapp_inbound_claims';
 
@@ -27,6 +36,7 @@ export const INBOUND_CLAIM_RETENTION_DAYS = 2;
 export async function claimInboundMessage(messageSid: string): Promise<boolean> {
   if (!messageSid) return true;
   try {
+    const adminDb = await db();
     await adminDb.collection(WHATSAPP_INBOUND_COLLECTION).doc(messageSid).create({
       createdAt: Date.now(),
     });
@@ -51,6 +61,7 @@ export async function purgeInboundClaims(
   const nowMs = opts.nowMs ?? Date.now();
   const limit = opts.limit ?? 500;
   const cutoffMs = nowMs - INBOUND_CLAIM_RETENTION_DAYS * 86_400_000;
+  const adminDb = await db();
   const snap = await adminDb
     .collection(WHATSAPP_INBOUND_COLLECTION)
     .where('createdAt', '<', cutoffMs)
