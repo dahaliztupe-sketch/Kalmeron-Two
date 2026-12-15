@@ -275,8 +275,11 @@ export function guardedRoute<T extends ZodType>(
       if (isHTTPError(err)) {
         return err.toResponse(requestId, req.nextUrl.pathname);
       }
+      // رسالة الخطأ الداخلية تبقى في السجل والتدقيق، لا في جسم الردّ: قد تحمل
+      // مسار مستند أو معرّفاً أو تفصيلاً عن البنية، والقارئ لا يحتاج أكثر من
+      // معرّف الطلب ليربط شكوته بسطر السجل.
       return NextResponse.json(
-        { error: 'internal_error', message: errMessage || 'خطأ غير متوقع' },
+        { error: 'internal_error', message: 'خطأ غير متوقع', requestId },
         { status: 500, headers: { 'X-Request-ID': requestId } }
       );
     }
