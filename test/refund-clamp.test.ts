@@ -135,6 +135,29 @@ describe('refundCredits', () => {
     expect(state.tx.length).toBe(0);
   });
 
+  it('rolls over a refund that crossed the monthly reset instead of dropping it', async () => {
+    // خصم من فترة سابقة، والتصفير الشهري وقع قبل الردّ: الفترة الجديدة رصيدها
+    // كامل، فالسقف كان يمنع الردّ ويضيع الكريدت. الآن يُرحَّل: نفس الكريدت،
+    // ولا يتجاوز الشهري حدّه.
+    const chargedAt = new Date('2026-11-05T00:00:00Z').getTime();
+    state.wallet = {
+      ...baseWallet,
+      monthlyBalance: 100,
+      rolledOverCredits: 0,
+      // الشهر الجديد بدأ بعد الخصم.
+      monthlyResetAt: { toMillis: () => new Date('2026-12-05T00:00:00Z').getTime() },
+    };
+    const { CreditManager } = await import('@/src/lib/billing/credit-manager');
+    const result = await new CreditManager('u1').refundCredits(
+      { daily: 0, monthly: 5, rollover: 0, unlimited: false, periodResetAt: chargedAt } as never,
+      'test',
+    );
+    expect(state.wallet.monthlyBalance).toBe(100);
+    expect(state.wallet.rolledOverCredits).toBe(5);
+    expect(result.moved.amount).toBe(5);
+    expect(state.tx[0].rolloverRefunded).toBe(5);
+  });
+
   it('leaves rollover uncapped, because rollover is meant to accumulate', async () => {
     state.wallet = { ...baseWallet, rolledOverCredits: 500 };
     const { CreditManager } = await import('@/src/lib/billing/credit-manager');

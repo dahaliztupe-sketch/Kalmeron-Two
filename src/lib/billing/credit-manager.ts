@@ -90,6 +90,12 @@ export interface ChargedBreakdown {
   monthly: number;
   rollover: number;
   unlimited: boolean;
+  /**
+   * آخر لحظة تجديد للمحفظة حين وقع الخصم (`monthlyResetAt`). الردّ يستعملها
+   * ليعرف أنه عبر التصفير الشهري: خصم من فترة سابقة لا يجوز أن يسقط عند سقف
+   * الفترة الجديدة، بل يُرحَّل.
+   */
+  periodResetAt?: number;
 }
 
 /**
@@ -295,7 +301,16 @@ export class CreditManager {
       // ما دخل المحفظة فعلاً بعد سقف الخطة، لا ما طُلب: هذا رقم محاسب.
       const movedDaily = capDaily - walletDaily;
       const movedMonthly = capMonthly - walletMonthly;
-      const movedRollover = charged.rollover;
+      // عبر الردّ تصفيراً شهرياً؟ خصم من فترة سابقة يُردّ الآن في فترة جديدة
+      // رصيدها كامل، فيقصّه السقف ويضيع. الجزء الذي منعه السقف يُرحَّل بدل أن
+      // يُحرق: نفس الكريدت، دلو آخر، ولا يتجاوز الشهري حدّه.
+      const walletPeriod = wallet.monthlyResetAt?.toMillis?.();
+      const crossedReset =
+        typeof charged.periodResetAt === 'number' &&
+        typeof walletPeriod === 'number' &&
+        walletPeriod > charged.periodResetAt;
+      const refusedMonthly = crossedReset ? Math.max(0, charged.monthly - movedMonthly) : 0;
+      const movedRollover = charged.rollover + refusedMonthly;
       const movedAmount = movedDaily + movedMonthly + movedRollover;
 
       transaction.update(walletRef, {
@@ -468,6 +483,9 @@ export class CreditManager {
         lifetimeConsumed: finite(workingWallet.lifetimeConsumed),
       };
 
+      // لحظة تجديد الشهر كما قرأها الخصم: الردّ يقارنها بما في المحفظة حين يردّ.
+      const resetMsAtCharge = workingWallet.monthlyResetAt?.toMillis?.();
+
       if (workingWallet.unlimited) {
         const updatedFields = {
           plan: workingWallet.plan,
@@ -494,7 +512,13 @@ export class CreditManager {
         return {
           success: true,
           message: 'تم خصم الأرصدة بنجاح (خطة غير محدودة)',
-          charged: { daily: 0, monthly: 0, rollover: 0, unlimited: true },
+          charged: {
+            daily: 0,
+            monthly: 0,
+            rollover: 0,
+            unlimited: true,
+            ...(resetMsAtCharge !== undefined ? { periodResetAt: resetMsAtCharge } : {}),
+          },
         };
       }
 
@@ -582,6 +606,7 @@ export class CreditManager {
           monthly: monthlyConsumed,
           rollover: rolloverConsumed,
           unlimited: false,
+          ...(resetMsAtCharge !== undefined ? { periodResetAt: resetMsAtCharge } : {}),
         },
         wallet: {
           beforeMonthly: wallet ? wallet.monthlyBalance : null,
