@@ -142,6 +142,15 @@ export function guardedRoute<T extends ZodType>(
       }
       // API keys must carry the corresponding scope
       if (auth.actorType === 'api_key') {
+        // المفتاح يعمل في ورشته وحدها. `workspaceId` يُقرأ من الجسم أو الاستعلام
+        // قبل المفتاح، فمفتاح ورشة يملك `workspace:write` كان يكتب في أي ورشة
+        // يسمّيها في الطلب: تصعيد صلاحيات بين الورش بمفتاح مشروع.
+        if (!auth.workspaceIdFromKey || workspaceId !== auth.workspaceIdFromKey) {
+          return NextResponse.json(
+            { error: 'forbidden', message: 'مفتاح API لا يعمل خارج ورشته', reason: 'api_key_workspace_mismatch' },
+            { status: 403 }
+          );
+        }
         if (!(auth.apiKeyScopes || []).includes(opts.requirePermission)) {
           return NextResponse.json(
             { error: 'forbidden', message: 'مفتاح API لا يملك الصلاحية المطلوبة' },
