@@ -14,6 +14,7 @@ import { logger } from '@/src/lib/logger';
 import { CHAT_TURNS_COLLECTION, type TurnRecord } from '@/src/lib/chat/turn-registry';
 import { stagesTotalMs } from '@/src/lib/chat/turn-stages';
 import { timedRoute } from '@/src/lib/observability/route-timing';
+import { cronAuthorized } from '@/src/lib/security/cron-auth';
 
 export const runtime = 'nodejs';
 
@@ -23,7 +24,7 @@ async function handleGET(req: NextRequest) {
     logger.warn({ msg: 'cron_turn_timing_no_secret' });
     return NextResponse.json({ error: 'CRON_SECRET not configured' }, { status: 503 });
   }
-  if (req.headers.get('Authorization') !== `Bearer ${cronSecret}`) {
+  if (!cronAuthorized(req, cronSecret)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

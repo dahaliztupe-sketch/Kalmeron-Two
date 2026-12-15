@@ -12,6 +12,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { sweepStaleChatTurns, reconcileClosedTurns, sweepOrphanLedgerTurns } from '@/src/lib/chat/turn-sweeper';
 import { logger } from '@/src/lib/logger';
 import { timedRoute } from '@/src/lib/observability/route-timing';
+import { cronAuthorized } from '@/src/lib/security/cron-auth';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -22,7 +23,7 @@ async function handlePOST(req: NextRequest) {
     logger.warn({ msg: 'chat_turn_sweep_no_secret' });
     return NextResponse.json({ error: 'CRON_SECRET not configured' }, { status: 503 });
   }
-  if (req.headers.get('Authorization') !== `Bearer ${cronSecret}`) {
+  if (!cronAuthorized(req, cronSecret)) {
     logger.warn({ msg: 'chat_turn_sweep_unauthorized' });
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
