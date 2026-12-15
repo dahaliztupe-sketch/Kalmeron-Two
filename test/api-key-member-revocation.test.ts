@@ -57,7 +57,13 @@ vi.mock('@/src/lib/firebase-admin', () => {
           }
           return { exists: false, data: () => undefined };
         },
-        collection: () => ({ doc: () => ({ delete: async () => {} }) }),
+        collection: () => ({
+          doc: () => ({
+            get: async () => ({ exists: true, data: () => ({ role: 'owner' }) }),
+            delete: async () => {},
+            set: async () => {},
+          }),
+        }),
         delete: async () => {},
         update: async () => {},
         set: async () => {},

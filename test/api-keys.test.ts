@@ -7,7 +7,7 @@ process.env.API_KEY_HASH_PEPPER = 'test-pepper-not-a-real-secret';
 const store: Record<string, any> = {};
 vi.mock('@/src/lib/firebase-admin', () => ({
   adminDb: {
-    collection: () => ({
+    collection: (col: string) => ({
       add: async (data: any) => {
         const id = 'key_' + Math.random().toString(36).slice(2, 8);
         store[id] = { id, ...data, _ref: null };
@@ -17,7 +17,11 @@ vi.mock('@/src/lib/firebase-admin', () => ({
         return { id };
       },
       doc: (id: string) => ({
-        get: async () => ({ exists: !!store[id], data: () => store[id], ref: store[id]?._ref }),
+        get: async () => {
+          // فحص العضوية: صاحب المفتاح عضو نشط في ورشته داخل هذا النموذج.
+          if (col === 'workspace_members') return { exists: true, data: () => ({ role: 'owner' }) };
+          return { exists: !!store[id], data: () => store[id], ref: store[id]?._ref };
+        },
         update: async (patch: any) => { if (store[id]) Object.assign(store[id], patch); },
       }),
       where: (_f: string, _op: string, value: any) => ({
