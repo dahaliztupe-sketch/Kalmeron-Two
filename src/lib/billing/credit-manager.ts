@@ -617,6 +617,11 @@ export class CreditManager {
           createdNew,
         },
       };
+    }).catch((e: unknown): never => {
+      // خطة أو محفظة لا تُقرأ، أو معاملة فشلت: الخصم لم يقع، والجواب الصحيح
+      // 503 «تعذّر التحقق من رصيدك» لا 500 ولا خصم بصفر.
+      if (isBillingServiceUnavailable(e)) throw e;
+      throw new BillingServiceUnavailableError('billing_charge_failed', { cause: e });
     });
 
     // Record the charge outside the transaction (fire-and-forget, non-critical).
