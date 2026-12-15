@@ -89,8 +89,17 @@ export async function getMemberRole(workspaceId: string, uid: string): Promise<W
  */
 const LIST_MEMBERS_HARD_CAP = 500;
 
-export async function listMembers(workspaceId: string): Promise<WorkspaceMember[]> {
+/**
+ * أعضاء مساحة معيّنة، بشرط أن يكون الطالب عضواً فيها.
+ *
+ * كان المعرّف وحده كافياً: أي حساب مسجَّل يقرأ أعضاء أي مساحة يملك معرّفها،
+ * لأن الدالة ما كانت تسأل من يقرأ. معرّف المساحة يظهر في الروابط وسجلات
+ * التدقيق، فالوصول إليه ليس عضوية.
+ */
+export async function listMembers(workspaceId: string, byUid: string): Promise<WorkspaceMember[]> {
   if (!adminDb?.collection) return [];
+  const callerRole = await getMemberRole(workspaceId, byUid);
+  if (!callerRole) throw new Error('forbidden');
   const snap = await adminDb
     .collection('workspaces')
     .doc(workspaceId)

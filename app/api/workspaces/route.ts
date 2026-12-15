@@ -42,7 +42,11 @@ export async function GET(req: NextRequest) {
       workspaces = [w];
     }
     const wid = new URL(req.url).searchParams.get('workspaceId');
-    const members = wid ? await listMembers(wid) : [];
+    // الأعضاء لا يُقرؤون بمعرّف المساحة وحده: العضوية هي ما يسمح، لا المعرّف.
+    if (wid && !workspaces.some((w) => w.id === wid)) {
+      return NextResponse.json({ error: 'not_a_member' }, { status: 403 });
+    }
+    const members = wid ? await listMembers(wid, uid) : [];
     return NextResponse.json({ workspaces, members });
   } catch (e: unknown) {
     return NextResponse.json({ error: errMsg(e) }, { status: 500 });
