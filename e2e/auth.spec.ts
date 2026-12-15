@@ -22,8 +22,18 @@ test.describe('Auth flows', () => {
     expect(/\/(auth|onboarding)/.test(new URL(page.url()).pathname)).toBeTruthy();
   });
 
-  test('logout endpoint clears session cookie', async ({ request }) => {
-    const res = await request.post('/api/auth/logout');
+  test('logout endpoint clears session cookie for a same-origin post', async ({ request, baseURL }) => {
+    // تسجيل الخروج صار طلب كتابة من نفس الأصل: بلا `origin` مطابق يردّ 403.
+    const res = await request.post('/api/auth/logout', {
+      headers: { origin: new URL(baseURL ?? 'http://localhost:3000').origin },
+    });
     expect([200, 204, 405]).toContain(res.status());
+  });
+
+  test('logout endpoint refuses a cross-origin post', async ({ request }) => {
+    const res = await request.post('/api/auth/logout', {
+      headers: { origin: 'https://evil.example' },
+    });
+    expect(res.status()).toBe(403);
   });
 });
