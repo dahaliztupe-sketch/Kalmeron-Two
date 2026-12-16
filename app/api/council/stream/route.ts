@@ -24,6 +24,25 @@ import { emptyUsage, flushUsage, GUEST_USAGE_BUCKET } from '@/src/lib/billing/ro
 export const runtime = 'nodejs';
 
 /**
+ * البثّ يحمل رمزاً ومرجعاً، لا رسالة المزوّد.
+ *
+ * المستخدم الذي يفتح البثّ هو صاحب الطلب، لكن رسالة الخطأ الخام ليست عنه: خطأ
+ * Firestore يحمل تدرّج المجموعات وأسماء الفهارس ومعرّف المشروع، وخطأ المزوّد
+ * يحمل أسماء داخلية وأحياناً نص طلب. المرجع يربط ما رآه المستخدم بما في السجل.
+ */
+function failureRef(event: string, err: unknown, context: Record<string, unknown>): string {
+  const ref = globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, 8);
+  logger.error({
+    event,
+    ref,
+    error: err instanceof Error ? err.message : typeof err === 'string' ? err : 'unknown',
+    ...context,
+  });
+  return ref;
+}
+
+
+/**
  * The council grants itself 45 seconds of model time (one 25-second attempt and
  * a second on the lighter model), so the function needs a ceiling above that.
  * Without this line the route ran on the platform default, which is shorter
@@ -362,11 +381,14 @@ export async function POST(req: NextRequest) {
               // the flag comes from what `send` reports, not from what the model
               // returned. A reader who left before this event gets the credits
               // back instead of paying for text nobody saw.
+              const errorRef = error
+                ? failureRef('council_agent_failed', error, { agentId: agent.id, userId })
+                : undefined;
               const delivered = send('agent_done', {
                 agentId: agent.id,
                 labelAr: agent.labelAr,
                 markdown,
-                error,
+                ...(error ? { error: 'agent_failed', errorRef } : {}),
               });
               if (delivered && !error && markdown.trim().length > 0) {
                 deliveredMeaningful = true;
@@ -380,12 +402,13 @@ export async function POST(req: NextRequest) {
                 }
               }
             } catch (err) {
-              const msg = (err as Error)?.message || 'unknown';
+              const errorRef = failureRef('council_agent_threw', err, { agentId: agent.id, userId });
               send('agent_done', {
                 agentId: agent.id,
                 labelAr: agent.labelAr,
                 markdown: `تعذّر الحصول على رأي هذا الوكيل.`,
-                error: msg,
+                error: 'agent_failed',
+                errorRef,
               });
             }
           }),

@@ -202,3 +202,20 @@ describe('charge and refund', () => {
     expect(body.retryable).toBe(true);
   });
 });
+
+describe('error text in the stream', () => {
+  it('sends a code and a reference, never the raw provider message', async () => {
+    // خطأ المزوّد أو Firestore يحمل مسارات وأسماء داخلية. البثّ يحمل رمزاً ومرجعاً،
+    // والسجل يحمل النص.
+    state.council = [
+      { markdown: '', error: 'projects/kalmeron-prod/databases: permission denied for collection admin_review' },
+    ];
+    const res = await post({ question: 'سؤال', agentIds: ['ceo-agent'] }, { token: 'good' });
+    expect(res.status).toBe(200);
+    const body = await res.text();
+    expect(body).toContain('agent_failed');
+    expect(body).toContain('errorRef');
+    expect(body).not.toContain('permission denied');
+    expect(body).not.toContain('admin_review');
+  });
+});
