@@ -83,6 +83,9 @@ function classifyIngestError(e: unknown): { status: number; error: string; fallb
   return { status: 500, error: 'ingest_failed' };
 }
 
+/** سقف النص المقبول للفهرسة، أقل من سقف القطع في user-rag بهامش. */
+const MAX_INGEST_CHARS = 400_000;
+
 export async function POST(req: NextRequest) {
   const userId = await authedUserId(req);
   if (!userId) return NextResponse.json({ error: 'auth_required' }, { status: 401 });
@@ -121,6 +124,14 @@ export async function POST(req: NextRequest) {
   try {
     const { text, source } = await extractText(file);
     if (!text.trim()) return NextResponse.json({ error: 'empty_document' }, { status: 422 });
+    // سقف النص قبل أي تضمين: القطع تُكلَّف نداءات مزوّد، والملف الكبير كان
+    // يُنتج آلاف القطع في رفع واحد (انظر MAX_CHUNKS_PER_DOCUMENT).
+    if (text.length > MAX_INGEST_CHARS) {
+      return NextResponse.json(
+        { error: 'document_too_large_to_embed', maxChars: MAX_INGEST_CHARS },
+        { status: 413 },
+      );
+    }
 
     const documentId = `${Date.now().toString(36)}-${(typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID().replace(/-/g, '') : Math.random().toString(36).slice(2)).slice(0, 6)}`;
     const r = await ingestDocument({
