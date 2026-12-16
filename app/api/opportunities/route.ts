@@ -10,6 +10,7 @@ import { withMeteredAIGuard, meteredText } from '@/src/lib/llm/metered-route';
 import { adminAuth, adminDb } from '@/src/lib/firebase-admin';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import type { DocumentSnapshot } from 'firebase-admin/firestore';
+import { queryInt } from '@/src/lib/http/query-number';
 
 export const runtime = 'nodejs';
 
@@ -39,7 +40,7 @@ export async function GET(req: NextRequest) {
   const industry = url.searchParams.get('industry') ?? '';
   const stage = url.searchParams.get('stage') ?? '';
   const type = url.searchParams.get('type') ?? '';
-  const limit = Math.min(Number(url.searchParams.get('limit') ?? '20'), 50);
+  const limit = queryInt(url.searchParams.get('limit'), { min: 1, max: 50, fallback: 20 });
 
   let opportunities: Array<{
     id: string;

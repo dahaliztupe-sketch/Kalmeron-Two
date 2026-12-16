@@ -14,6 +14,7 @@ import { adminAuth, adminDb } from '@/src/lib/firebase-admin';
 import { metaIntegrationStatus, integrationsStatus } from '@/src/ai/actions/registry';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import type { DocumentSnapshot } from 'firebase-admin/firestore';
+import { queryInt } from '@/src/lib/http/query-number';
 
 export const runtime = 'nodejs';
 
@@ -50,7 +51,7 @@ export async function GET(req: NextRequest) {
   if (!userId) return NextResponse.json({ error: 'auth_required' }, { status: 401 });
 
   const url = new URL(req.url);
-  const limit = Math.min(Number(url.searchParams.get('limit') || '60'), 200);
+  const limit = queryInt(url.searchParams.get('limit'), { min: 1, max: 200, fallback: 60 });
 
   const integrations = { meta: metaIntegrationStatus(), all: integrationsStatus() };
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { buildFleetDriftReport, recordDriftSample } from '@/src/lib/observability/drift-detector';
 import { requirePlatformAdmin } from '@/src/lib/security/require-admin';
+import { queryInt } from '@/src/lib/http/query-number';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -10,7 +11,7 @@ export async function GET(req: NextRequest) {
   if (guard instanceof Response) return guard;
 
   const url = new URL(req.url);
-  const windowDays = Math.max(1, Math.min(30, Number(url.searchParams.get('days') || 7)));
+  const windowDays = queryInt(url.searchParams.get('days'), { min: 1, max: 30, fallback: 7 });
   const reports = await buildFleetDriftReport(windowDays);
 
   return NextResponse.json({
