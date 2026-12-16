@@ -18,8 +18,18 @@ async function authedUserId(req: NextRequest): Promise<string | null> {
   }
 }
 
-function errMsg(e: unknown): string {
-  return e instanceof Error ? e.message : 'unknown_error';
+/**
+ * رسالة الخطأ لا تُعاد للعميل: `decideAction` ترمي `forbidden` و`action_not_found`
+ * و`already_<status>`، وأي خطأ Firestore يرمي مساراً وأسماء مجموعات. الرمز
+ * للعميل، والسبب للسجل.
+ */
+function failureCode(e: unknown): string {
+  const message = e instanceof Error ? e.message : '';
+  if (message === 'action_not_found') return 'action_not_found';
+  if (message === 'forbidden') return 'forbidden';
+  if (message.startsWith('already_')) return message;
+  if (message === 'firestore_unavailable') return 'service_unavailable';
+  return 'request_failed';
 }
 
 export async function GET(req: NextRequest) {
