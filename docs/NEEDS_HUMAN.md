@@ -957,3 +957,20 @@ What would settle it, and what it needs from the owner: a preview deployment of 
 firebase-admin in `serverExternalPackages`, so Next bundles it, which is the surface the
 November failure came from; a preview is the only place that surface exists. Nothing is
 merged and nothing is deployed until that run passes.
+
+## The `lite` and `flash` tiers name the same model
+
+`src/lib/model-ids.ts` gives both tiers the id `gemini-3.5-flash-lite`. The comment there
+says the old `gemini-2.5-flash` and `gemini-2.5-pro` now route to `gemini-3.5-flash-lite` and
+`gemini-3.8-flash`, so this may be deliberate. Two things follow from it either way:
+
+- The price table had one row per tier, keyed by model id, so the `flash` row (0.3 / 2.5 per
+  million) and the `lite` row (0.25 / 1.5) collided and the later one won: every call on
+  either tier was costed at the `lite` rate. Fixed in the table itself (one row per id, with
+  a test that fails if two tiers ever collide again), but the collision in the model ids is
+  still there.
+- If `flash` is meant to be a stronger, dearer model, its id needs its own value and its own
+  price row; if it is meant to be the same model, the two tiers are one tier and the plan
+  copy that sells them apart is the thing to look at.
+
+The owner decides which; nothing in the code can tell which was intended.
