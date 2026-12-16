@@ -235,6 +235,40 @@ node scripts/check-audit.mjs audit-report.json  # npm audit gate
 
 ---
 
+## 🔌 API structure and error codes
+
+Every endpoint is one route file at `app/api/<feature>/route.ts` — 160 of them, one folder per feature (`billing`, `chat`, `council`, `workspaces`, `actions`, `admin`, `cron`, …). There is no single API layer: each route owns its auth, validation and error shape, and four shared helpers do most of the work.
+
+| Helper | Where | What it does |
+|---|---|---|
+| `guardedRoute` | `src/lib/security/route-guard.ts` | Bearer Firebase ID token or API key → `AuthedRequest`, zod body validation, rate limit, plan guard; turns a thrown `HTTPError` into Problem+JSON |
+| `cronAuthorized` | `src/lib/security/cron-auth.ts` | `CRON_SECRET` check for the `cron/*` routes |
+| `requirePlatformAdmin` | `src/lib/security/require-admin.ts` | platform-admin gate for `admin/*` |
+| `internalError` / `failureRef` | `src/lib/http/internal-error.ts` | the 500: `{ error: 'internal_error', ref }`, with the real reason in the log under the same `ref` |
+
+Two envelopes coexist, and a client has to handle both: **Problem+JSON** (`{ type, title, status, code, detail? }`, RFC 9457, spec in `docs/openapi.yaml`) from routes wrapped by `guardedRoute`, and `{ error: '<code>', message? }` from routes that answer directly.
+
+Codes standardized in this pass, each with a test:
+
+| Code | Status | Meaning |
+|---|---|---|
+| `internal_error` + `ref` | 500 | Something failed on our side. `ref` is the log line; the reason is never in the response. |
+| `request_failed` | 400 | The request was refused before anything ran. |
+| `forbidden` | 403 | Authenticated, not allowed. |
+| `not_a_member` | 403 | Not a member of the workspace. |
+| `service_unavailable` | 503 | Firestore or a provider is down. |
+| `input_too_large` | 413 | Body over the per-route cap; carries `maxBytes`. |
+| `invalid_plan` | 400 | Plan id is not one of the published plans. |
+| `action_not_found` | 400 | Action id does not exist for this user. |
+| `already_<status>` | 400 | The action is already in that state (`already_done`, …). |
+| `agent_failed` + `errorRef` | stream event | One agent in a council stream failed; the rest of the stream continues. |
+
+The rule behind the table: **a response never carries a Firestore or provider message.** Those messages name collections, indexes, projects, keys, and sometimes parts of the request — useless to the user, useful to anyone mapping what sits underneath. The user gets a code; the operator gets the `ref` and the log line.
+
+Older routes still answer their own strings (`unauthorized`, `invalid_json`, `auth_required`, …). This table is what was standardized, not a registry of every code in the codebase. When reporting a failure to a user, quote the `ref`, never the `error` string.
+
+---
+
 ## 🔐 Security
 
 Security is a first-class concern. If you discover a vulnerability, please follow our [Security Policy](SECURITY.md) and report it **privately** — do not open a public issue.
