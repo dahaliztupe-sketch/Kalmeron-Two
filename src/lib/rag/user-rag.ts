@@ -37,6 +37,12 @@ export interface RagCitation {
 }
 
 const CHUNK_SIZE = 800;     // characters per chunk (~200 tokens)
+/**
+ * سقف عدد القطع في المستند الواحد. بلا سقف، مستند 10MB يُنتج نحو 15 ألف قطعة،
+ * أي 157 نداء تضمين من مزوّد واحد في رفع واحد — والحصة اليومية للمشروع كلها
+ * نحو 500 نداء. الرفع كان يستطيع أن يستهلك حصة اليوم بملف واحد.
+ */
+const MAX_CHUNKS_PER_DOCUMENT = 700;
 const CHUNK_OVERLAP = 120;  // sliding-window overlap to preserve context
 
 export function chunkText(text: string): string[] {
@@ -63,6 +69,9 @@ export async function ingestDocument(opts: {
 
   const pieces = chunkText(opts.text);
   if (pieces.length === 0) return { chunks: 0, documentId: opts.documentId };
+  if (pieces.length > MAX_CHUNKS_PER_DOCUMENT) {
+    throw new Error('document_too_large_to_embed');
+  }
 
   // Batch embed (Gemini supports up to 100 inputs / call).
   const batches: string[][] = [];
