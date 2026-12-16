@@ -17,7 +17,7 @@ vi.mock('@/src/ai/actions/registry', () => ({
   },
 }));
 
-vi.mock('@/src/lib/audit/log', () => ({ recordAudit: async () => {} }));
+vi.mock('@/src/lib/workspaces/workspaces', () => ({ recordAudit: async () => {} }));
 
 vi.mock('@/src/lib/logger', () => {
   const stub: any = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
