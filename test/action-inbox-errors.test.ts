@@ -25,8 +25,10 @@ vi.mock('@/src/lib/logger', () => {
   return { logger: stub };
 });
 
-function post(body: unknown) {
-  return new Request('http://localhost/api/actions/inbox', {
+async function post(body: unknown) {
+  // المسار يقرأ `req.nextUrl` داخل rateLimit، وطلب `Request` عادي لا يحملها.
+  const { NextRequest } = await import('next/server');
+  return new NextRequest('http://localhost/api/actions/inbox', {
     method: 'POST',
     headers: { Authorization: 'Bearer token', 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -42,7 +44,7 @@ beforeEach(() => {
 describe('POST /api/actions/inbox', () => {
   it('approves a pending action', async () => {
     const { POST } = await import('@/app/api/actions/inbox/route');
-    const res = await POST(post({ actionDocId: 'act_1', decision: 'approve' }));
+    const res = await POST((await post({ actionDocId: 'act_1', decision: 'approve' })) as never);
     expect(res.status).toBe(200);
     expect(state.decisions[0]).toMatchObject({ actionDocId: 'act_1', decision: 'approve' });
   });
@@ -50,7 +52,7 @@ describe('POST /api/actions/inbox', () => {
   it('answers forbidden as 403 without the internal message', async () => {
     state.fail = new Error('forbidden');
     const { POST } = await import('@/app/api/actions/inbox/route');
-    const res = await POST(post({ actionDocId: 'act_1', decision: 'approve' }));
+    const res = await POST((await post({ actionDocId: 'act_1', decision: 'approve' })) as never);
     expect(res.status).toBe(403);
     expect(((await res.json()) as { error: string }).error).toBe('forbidden');
   });
@@ -58,7 +60,7 @@ describe('POST /api/actions/inbox', () => {
   it('keeps already_<status> as its own code', async () => {
     state.fail = new Error('already_approved');
     const { POST } = await import('@/app/api/actions/inbox/route');
-    const res = await POST(post({ actionDocId: 'act_1', decision: 'approve' }));
+    const res = await POST((await post({ actionDocId: 'act_1', decision: 'approve' })) as never);
     expect(res.status).toBe(400);
     expect(((await res.json()) as { error: string }).error).toBe('already_approved');
   });
@@ -66,14 +68,14 @@ describe('POST /api/actions/inbox', () => {
   it('answers service_unavailable when the store is down', async () => {
     state.fail = new Error('firestore_unavailable');
     const { POST } = await import('@/app/api/actions/inbox/route');
-    const res = await POST(post({ actionDocId: 'act_1', decision: 'approve' }));
+    const res = await POST((await post({ actionDocId: 'act_1', decision: 'approve' })) as never);
     expect(res.status).toBe(503);
   });
 
   it('does not echo a Firestore path for any other failure', async () => {
     state.fail = new Error('actions/act_1: permission denied for project kalmeron');
     const { POST } = await import('@/app/api/actions/inbox/route');
-    const res = await POST(post({ actionDocId: 'act_1', decision: 'approve' }));
+    const res = await POST((await post({ actionDocId: 'act_1', decision: 'approve' })) as never);
     const body = (await res.json()) as { error: string };
     expect(body.error).toBe('request_failed');
     expect(JSON.stringify(body)).not.toContain('permission denied');
