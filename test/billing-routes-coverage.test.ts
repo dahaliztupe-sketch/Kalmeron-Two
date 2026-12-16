@@ -323,24 +323,29 @@ describe('POST /api/billing/fawry/checkout', () => {
   });
 
   it('charges the server price for the cycle, not a price from the body', async () => {
+    const { PLANS } = await import('@/src/lib/billing/plans');
+    const expected = PLANS.pro.priceMonthlyEgp;
     const { POST } = await import('@/app/api/billing/fawry/checkout/route');
     const res = await POST(post({ ...valid, amount: 1 }, 'good'));
     expect(res.status).toBe(200);
     const body = (await res.json()) as any;
     expect(body.ok).toBe(true);
-    expect(body.amount).toBe(199);
-    expect(state.chargeArgs[0]).toMatchObject({ amount: 199, customerMobile: '01012345678' });
+    // السعر من خريطة الخادم، لا من الجسم ولا من رقم مكتوب في الاختبار.
+    expect(expected).toBeGreaterThan(1);
+    expect(body.amount).toBe(expected);
+    expect(state.chargeArgs[0]).toMatchObject({ amount: expected, customerMobile: '01012345678' });
     expect(body.instructionsAr).toContain('931000123');
   });
 
   it('records the order as pending before asking Fawry, so the webhook can verify intent', async () => {
+    const { PLANS } = await import('@/src/lib/billing/plans');
     const { POST } = await import('@/app/api/billing/fawry/checkout/route');
     await POST(post(valid, 'good'));
     expect(state.sets).toHaveLength(1);
     expect(state.sets[0]).toMatchObject({
       userId: 'user-1',
       planId: 'pro',
-      amountEgp: 199,
+      amountEgp: PLANS.pro.priceMonthlyEgp,
       status: 'pending',
     });
     expect(state.updates[0]).toMatchObject({ fawryReferenceNumber: '931000123' });
