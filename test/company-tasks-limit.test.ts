@@ -22,8 +22,10 @@ vi.mock('@/src/lib/company-builder/engine', () => ({
 
 vi.mock('@/src/ai/organization/cross-dept/router', () => ({ routeCrossDeptTask: async () => ({}) }));
 
-function get(query: string) {
-  return new Request(`http://localhost/api/company/c1/tasks${query}`, {
+async function get(query: string) {
+  // المسار يقرأ `req.nextUrl.searchParams`، وطلب `Request` عادي لا يحملها.
+  const { NextRequest } = await import('next/server');
+  return new NextRequest(`http://localhost/api/company/c1/tasks${query}`, {
     headers: { Authorization: 'Bearer token' },
   });
 }
@@ -36,27 +38,27 @@ beforeEach(() => {
 describe('GET /api/company/[id]/tasks', () => {
   it('defaults to 20 when no limit is sent', async () => {
     const { GET } = await import('@/app/api/company/[id]/tasks/route');
-    await GET(get('') as never, { params: Promise.resolve({ id: 'c1' }) });
+    await GET((await get('')) as never, { params: Promise.resolve({ id: 'c1' }) });
     expect(state.limit).toBe(20);
   });
 
   it('caps a huge limit', async () => {
     const { GET } = await import('@/app/api/company/[id]/tasks/route');
-    await GET(get('?limit=999999') as never, { params: Promise.resolve({ id: 'c1' }) });
+    await GET((await get('?limit=999999')) as never, { params: Promise.resolve({ id: 'c1' }) });
     expect(state.limit).toBe(100);
   });
 
   it('falls back when the limit is not a number', async () => {
     const { GET } = await import('@/app/api/company/[id]/tasks/route');
-    await GET(get('?limit=abc') as never, { params: Promise.resolve({ id: 'c1' }) });
+    await GET((await get('?limit=abc')) as never, { params: Promise.resolve({ id: 'c1' }) });
     expect(state.limit).toBe(20);
   });
 
   it('keeps a sane limit as sent, and never goes below one', async () => {
     const { GET } = await import('@/app/api/company/[id]/tasks/route');
-    await GET(get('?limit=5') as never, { params: Promise.resolve({ id: 'c1' }) });
+    await GET((await get('?limit=5')) as never, { params: Promise.resolve({ id: 'c1' }) });
     expect(state.limit).toBe(5);
-    await GET(get('?limit=0') as never, { params: Promise.resolve({ id: 'c1' }) });
+    await GET((await get('?limit=0')) as never, { params: Promise.resolve({ id: 'c1' }) });
     expect(state.limit).toBe(1);
   });
 });
