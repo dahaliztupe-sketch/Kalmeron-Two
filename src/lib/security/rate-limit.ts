@@ -59,11 +59,33 @@ function anonymousKeyFor(anonymousKey?: string | null): string {
   return `anon:${anonymousKey && anonymousKey.length > 0 ? anonymousKey : 'unknown'}`;
 }
 
+/**
+ * عنوان العميل كما يراه الحافة، لا كما يدّعيه هو.
+ *
+ * `x-forwarded-for` يُبنى بالإضافة: الوسيط يضيف عنوان من اتصل به على يمين
+ * القائمة. أخذ أول عنصر (أقصى اليسار) يعني أخذ القيمة التي كتبها العميل بنفسه:
+ * `X-Forwarded-For: 1.2.3.4` من عند المهاجم تصبح `1.2.3.4, <حقيقي>`، وكل طلب
+ * برقم مخترع جديد يحصل على دلو جديد — أي أن الحدّ لا يحدّ شيئاً.
+ *
+ * الترتيب: `x-real-ip` (تضعه المنصة)، ثم آخر عنصر في `x-forwarded-for` (آخر
+ * وسيط أضاف)، ثم `unknown`.
+ */
+function clientAddress(req: NextRequest): string {
+  const real = req.headers.get('x-real-ip')?.trim();
+  if (real) return real;
+  const forwarded = req.headers.get('x-forwarded-for');
+  if (forwarded) {
+    const hops = forwarded
+      .split(',')
+      .map((h) => h.trim())
+      .filter((h) => h.length > 0);
+    if (hops.length > 0) return hops[hops.length - 1]!;
+  }
+  return 'unknown';
+}
+
 function buildKey(req: NextRequest, options: RateLimitOptions): string {
-  const ip =
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    req.headers.get('x-real-ip') ||
-    'unknown';
+  const ip = clientAddress(req);
   // A guest id is not a principal: key those requests by address instead.
   const principal = options.userId && !isAnonymousPrincipal(options.userId) ? options.userId : ip;
   const scope = options.scope ? `:${options.scope}` : '';
