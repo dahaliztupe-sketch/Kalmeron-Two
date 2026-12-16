@@ -19,6 +19,17 @@ export interface ModelPrice {
   note?: string;
 }
 
+/**
+ * الجدول مفتاحه معرّف النموذج، لا الطبقة.
+ *
+ * كان مكتوباً بثلاث طبقات، و`lite` و`flash` كلتاهما تشيران إلى
+ * `gemini-3.5-flash-lite` (model-ids.ts)، فالمفتاحان متطابقان: الصف الثاني
+ * يمحو الأول بصمت، وسعر `flash` (0.3 / 2.5) لم يُطبَّق على نداء واحد. كل نداء
+ * على الطبقتين سُجّل بسعر `lite` (0.25 / 1.5)، أي أن السجل قلّل التكلفة.
+ *
+ * الآن صف واحد لكل معرّف، و`test/model-pricing.test.ts` يفشل إذا عاد معرّفان
+ * إلى الالتقاء بسعرين مختلفين.
+ */
 export const MODEL_PRICES: Record<string, ModelPrice[]> = {
   // المعرّفات تأتي من مكان واحد؛ لا معرّف نموذج مكتوب هنا بالحرف.
   [DEFAULT_MODEL_IDS.pro]: [
@@ -30,9 +41,7 @@ export const MODEL_PRICES: Record<string, ModelPrice[]> = {
     },
     { effectiveFrom: '2027-01-01', inputPerMTok: 1.5, outputPerMTok: 7.5 },
   ],
-  [DEFAULT_MODEL_IDS.flash]: [
-    { effectiveFrom: '2026-01-01', inputPerMTok: 0.3, outputPerMTok: 2.5 },
-  ],
+  // `lite` و`flash` يشيران إلى نفس المعرّف، فلهما سعر واحد هو سعر هذا المعرّف.
   [DEFAULT_MODEL_IDS.lite]: [
     { effectiveFrom: '2026-01-01', inputPerMTok: 0.25, outputPerMTok: 1.5 },
   ],
