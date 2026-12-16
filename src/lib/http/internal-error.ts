@@ -16,10 +16,14 @@ export function internalError(
   error: unknown,
   context: Record<string, unknown> = {},
 ): NextResponse {
+  // مرجع قصير يربط ما رآه المستخدم بما في السجل. بدونه يصل التقرير "حدث خطأ"
+  // ولا طريقة لمعرفة أي سطر يخصه بين عشرات الخطوات اليومية.
+  const ref = globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, 8);
   logger.error({
     event,
+    ref,
     error: error instanceof Error ? error.message : 'unknown_error',
     ...context,
   });
-  return NextResponse.json({ error: 'internal_error' }, { status: 500 });
+  return NextResponse.json({ error: 'internal_error', ref }, { status: 500 });
 }
