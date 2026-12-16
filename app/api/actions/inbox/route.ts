@@ -3,6 +3,7 @@ import { adminAuth } from '@/src/lib/firebase-admin';
 import { listInbox, decideAction, listActions } from '@/src/ai/actions/registry';
 import { recordAudit } from '@/src/lib/workspaces/workspaces';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
+import { logger } from '@/src/lib/logger';
 
 export const runtime = 'nodejs';
 
@@ -81,6 +82,15 @@ export async function POST(req: NextRequest) {
     });
     return NextResponse.json({ ok: true, ...r });
   } catch (e: unknown) {
-    return NextResponse.json({ error: errMsg(e) }, { status: 400 });
+    const code = failureCode(e);
+    logger.warn({
+      event: 'action_decision_failed',
+      code,
+      actionDocId,
+      userId,
+      error: e instanceof Error ? e.message : 'unknown_error',
+    });
+    const status = code === 'forbidden' ? 403 : code === 'service_unavailable' ? 503 : 400;
+    return NextResponse.json({ error: code }, { status });
   }
 }
