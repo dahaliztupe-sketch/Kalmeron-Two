@@ -207,7 +207,7 @@ describe('POST /api/delegate charges like the council', () => {
     expect(state.refunds).toHaveLength(1);
     expect(state.refunds[0]).toMatchObject({ reason: 'delegation_failed' });
     expect(state.turns.filter((t) => t.kind === 'settle').map((t) => t.value)).toEqual(['refunded']);
-    // الرصيد عاد كما كان.
-    expect(state.creditsAvailable).toBe(4);
+    // الرصيد عاد كما كان قبل الطلب (5): الخصم خرج ثم رجع.
+    expect(state.creditsAvailable).toBe(5);
   });
 });
