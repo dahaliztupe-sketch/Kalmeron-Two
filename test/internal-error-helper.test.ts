@@ -15,9 +15,20 @@ describe('internalError', () => {
   it('answers a fixed code and the status', async () => {
     const res = internalError('thing_failed', new Error('projects/x/databases: permission denied'));
     expect(res.status).toBe(500);
-    const body = (await res.json()) as { error: string };
+    const body = (await res.json()) as { error: string; ref: string };
     expect(body.error).toBe('internal_error');
     expect(JSON.stringify(body)).not.toContain('permission denied');
+  });
+
+  it('answers a reference that the log line carries too', async () => {
+    const { logger } = await import('@/src/lib/logger');
+    const res = internalError('thing_failed', new Error('boom'));
+    const body = (await res.json()) as { ref: string };
+    expect(body.ref).toMatch(/^[0-9a-f]{8}$/);
+    const last = (logger.error as unknown as { mock: { calls: unknown[][] } }).mock.calls.at(-1)?.[0] as {
+      ref?: string;
+    };
+    expect(last.ref).toBe(body.ref);
   });
 
   it('logs the real reason with the event name', async () => {
