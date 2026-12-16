@@ -3,6 +3,7 @@ import { adminAuth } from '@/src/lib/firebase-admin';
 import { listInbox, decideAction, listActions } from '@/src/ai/actions/registry';
 import { recordAudit } from '@/src/lib/workspaces/workspaces';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
+import { logger } from '@/src/lib/logger';
 
 export const runtime = 'nodejs';
 
@@ -17,8 +18,18 @@ async function authedUserId(req: NextRequest): Promise<string | null> {
   }
 }
 
-function errMsg(e: unknown): string {
-  return e instanceof Error ? e.message : 'unknown_error';
+/**
+ * رسالة الخطأ لا تُعاد للعميل: `decideAction` ترمي `forbidden` و`action_not_found`
+ * و`already_<status>`، وأي خطأ Firestore يرمي مساراً وأسماء مجموعات. الرمز
+ * للعميل، والسبب للسجل.
+ */
+function failureCode(e: unknown): string {
+  const message = e instanceof Error ? e.message : '';
+  if (message === 'action_not_found') return 'action_not_found';
+  if (message === 'forbidden') return 'forbidden';
+  if (message.startsWith('already_')) return message;
+  if (message === 'firestore_unavailable') return 'service_unavailable';
+  return 'request_failed';
 }
 
 export async function GET(req: NextRequest) {
@@ -81,6 +92,15 @@ export async function POST(req: NextRequest) {
     });
     return NextResponse.json({ ok: true, ...r });
   } catch (e: unknown) {
-    return NextResponse.json({ error: errMsg(e) }, { status: 400 });
+    const code = failureCode(e);
+    logger.warn({
+      event: 'action_decision_failed',
+      code,
+      actionDocId,
+      userId,
+      error: e instanceof Error ? e.message : 'unknown_error',
+    });
+    const status = code === 'forbidden' ? 403 : code === 'service_unavailable' ? 503 : 400;
+    return NextResponse.json({ error: code }, { status });
   }
 }
