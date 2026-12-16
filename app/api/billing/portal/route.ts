@@ -11,6 +11,7 @@ import Stripe from 'stripe';
 import { adminAuth, adminDb } from '@/src/lib/firebase-admin';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import { SITE_URL } from '@/src/lib/site';
+import { internalError } from '@/src/lib/http/internal-error';
 
 export const runtime = 'nodejs';
 
@@ -47,11 +48,16 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const baseUrl = SITE_URL;
-  const session = await stripe.billingPortal.sessions.create({
-    customer: customerId,
-    return_url: `${baseUrl}/account/billing`,
-  });
-
-  return Response.json({ url: session.url });
+  // بلا try/catch كان فشل Stripe يطلع كـ500 افتراضي من Next بلا سطر في السجل:
+  // المستخدم يرى صفحة خطأ ولا أحد يعرف أي حساب ولا أي سبب.
+  try {
+    const baseUrl = SITE_URL;
+    const session = await stripe.billingPortal.sessions.create({
+      customer: customerId,
+      return_url: `${baseUrl}/account/billing`,
+    });
+    return Response.json({ url: session.url });
+  } catch (e) {
+    return internalError('billing_portal_failed', e, { userId });
+  }
 }
