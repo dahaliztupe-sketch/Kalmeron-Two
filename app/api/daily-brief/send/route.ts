@@ -8,6 +8,7 @@ import { adminAuth, adminDb } from '@/src/lib/firebase-admin';
 import { generateDailyBrief, formatBriefForChannel } from '@/src/lib/daily-brief/generator';
 import { sendMessage as sendOmnichannelMessage } from '@/src/lib/integrations/omnichannel';
 import { rateLimit, rateLimitAgent, rateLimitResponse } from '@/src/lib/security/rate-limit';
+import { failureRef } from '@/src/lib/http/internal-error';
 
 export const runtime = 'nodejs';
 
@@ -43,7 +44,10 @@ export async function POST(req: NextRequest) {
   const prefs = prefSnap?.data() || {};
 
   const brief = await generateDailyBrief(uid);
-  const results: Record<string, { ok?: boolean; dryRun?: boolean; preview?: string; error?: string }> = {};
+  const results: Record<
+    string,
+    { ok?: boolean; dryRun?: boolean; preview?: string; error?: string; ref?: string }
+  > = {};
   const targets: Array<{ channel: 'whatsapp' | 'email'; recipient: string }> = [];
 
   if (requestedChannels.includes('whatsapp') && (prefs.whatsapp ?? false) && prefs.phoneE164) {
@@ -84,7 +88,12 @@ export async function POST(req: NextRequest) {
       t.channel,
       { subject: 'إيجاز كلميرون اليومي', text },
       t.recipient,
-    ).catch((e: unknown) => ({ ok: false, error: (e as Error)?.message || String(e) }));
+    ).catch((e: unknown) => ({
+      ok: false,
+      // رسالة المزوّد تبقى في السجل: قد تحمل اسم المفتاح أو نص الطلب.
+      error: 'send_failed',
+      ref: failureRef('daily_brief_channel_failed', e, { userId: uid, channel: t.channel }),
+    }));
     results[t.channel] = r;
   }
 
