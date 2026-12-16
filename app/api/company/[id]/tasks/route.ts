@@ -16,6 +16,10 @@ async function authenticate(req: NextRequest): Promise<string> {
   return decoded.uid;
 }
 
+/** سقف الصفحة الواحدة من مهام الشركة، والافتراضي حين لا يُرسل `limit`. */
+const DEFAULT_TASK_PAGE = 20;
+const MAX_TASK_PAGE = 100;
+
 const CreateTaskSchema = z.object({
   title: z.string().min(3).max(200),
   description: z.string().min(5).max(2000),
@@ -81,8 +85,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (company.ownerUid !== userId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
   const rawStatus = req.nextUrl.searchParams.get('status');
+  // `limit` من العميل: بلا سقف كان `limit=999999` يقرأ كل مهام الشركة في طلب
+  // واحد، و`limit=abc` يوصل NaN إلى Firestore فيرمي. الحد الأعلى 100.
+  const rawLimit = req.nextUrl.searchParams.get('limit');
+  const parsedLimit = rawLimit === null ? NaN : Number.parseInt(rawLimit, 10);
+  const limit = Number.isFinite(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), MAX_TASK_PAGE) : DEFAULT_TASK_PAGE;
   const status = (rawStatus ?? undefined) as (Parameters<typeof listTasks>[1] extends { status?: infer S } ? S : undefined);
-  const limit = parseInt(req.nextUrl.searchParams.get('limit') ?? '20');
 
   const tasks = await listTasks(id, { status, limit });
   return NextResponse.json({ tasks });
