@@ -1022,7 +1022,7 @@ export async function safeGenerateTextSmart<TOOLS extends ToolSet = ToolSet>(
       // التكلفة المسجّلة في الميزانية من رقم المزوّد حين يوجد. حين لا يوجد
       // نكتب سطراً صريحاً بدل تقدير صامت بالحروف.
       if (typeof out.meta.costUsd === 'number') {
-        recordSpend(chosen.id, out.meta.costUsd);
+        recordSpend(chosen.id, out.meta.costUsd, chosen.provider);
       } else {
         logger.warn({ msg: 'llm_cost_unavailable', agent: ctx.agent, model: chosen.id, path: 'text' });
       }
@@ -1069,7 +1069,7 @@ export async function safeGenerateObjectSmart<SCHEMA extends z.ZodType>(
       const model = await getModelInstance(chosen.provider, chosen.id);
       const out = await safeGenerateObject<SCHEMA>({ ...args, model } as SafeGenerateObjectArgs<SCHEMA>, ctx);
       if (typeof out.meta.costUsd === 'number') {
-        recordSpend(chosen.id, out.meta.costUsd);
+        recordSpend(chosen.id, out.meta.costUsd, chosen.provider);
       } else {
         logger.warn({ msg: 'llm_cost_unavailable', agent: ctx.agent, model: chosen.id, path: 'object' });
       }

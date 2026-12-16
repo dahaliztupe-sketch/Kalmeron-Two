@@ -25,6 +25,13 @@ const MONTH_MS = 30 * 24 * 60 * 60_000;
 interface SpendEntry {
   monthStartedAt: number;
   spent: number;
+  /**
+   * المزوّد الذي جاء منه السقف إن كان السقف مسجّلاً باسم المزوّد لا باسم
+   * النموذج. بدونه كانت `getBudgetSnapshot` تبحث عن سقف النموذج وحده، فتقرأ
+   * السقف `Infinity` لسقف مضبوط باسم المزوّد — أي أن الصفحة كانت تقول "بلا
+   * سقف" بينما الحدّ مفعول.
+   */
+  provider?: string;
 }
 
 const SPEND: Map<string, SpendEntry> = new Map();
@@ -84,16 +91,17 @@ export function enforceBudget(modelId: string, provider: string, estCostUsd: num
 }
 
 /** Record actual spend after a successful call. */
-export function recordSpend(modelId: string, costUsd: number): void {
+export function recordSpend(modelId: string, costUsd: number, provider?: string): void {
   const e = getEntry(modelId);
   e.spent += costUsd;
+  if (provider) e.provider = provider;
 }
 
 export function getBudgetSnapshot(): Array<{ model: string; spentUsd: number; capUsd: number; pct: number }> {
   const out: Array<{ model: string; spentUsd: number; capUsd: number; pct: number }> = [];
   for (const [model, entry] of SPEND.entries()) {
     rolloverIfNeeded(entry);
-    const cap = lookupCap(model, '') ?? Infinity;
+    const cap = lookupCap(model, entry.provider ?? '') ?? Infinity;
     const pct = Number.isFinite(cap) && cap > 0 ? (entry.spent / cap) * 100 : 0;
     out.push({ model, spentUsd: entry.spent, capUsd: cap, pct });
   }
