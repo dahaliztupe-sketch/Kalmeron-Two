@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/src/lib/firebase-admin';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import type { DocumentSnapshot } from 'firebase-admin/firestore';
+import { queryInt } from '@/src/lib/http/query-number';
 
 export const runtime = 'nodejs';
 
@@ -39,7 +40,7 @@ export async function GET(req: NextRequest) {
   if (!uid) return NextResponse.json({ error: 'auth_required' }, { status: 401 });
 
   const url = new URL(req.url);
-  const days = Math.min(Math.max(Number(url.searchParams.get('days') ?? '7'), 1), 30);
+  const days = queryInt(url.searchParams.get('days'), { min: 1, max: 30, fallback: 7 });
   const locale = url.searchParams.get('locale') ?? 'ar';
 
   // Build list of date strings for last N days

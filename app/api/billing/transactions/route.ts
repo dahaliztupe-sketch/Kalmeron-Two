@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/src/lib/firebase-admin';
+import { queryInt } from '@/src/lib/http/query-number';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -18,7 +19,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
   }
 
-  const limit = Math.min(50, parseInt(req.nextUrl.searchParams.get('limit') ?? '10', 10));
+  const limit = queryInt(req.nextUrl.searchParams.get('limit'), { min: 1, max: 50, fallback: 10 });
 
   try {
     const snap = await adminDb

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminAuth, adminDb } from "@/src/lib/firebase-admin";
+import { queryInt } from '@/src/lib/http/query-number';
 
 export const runtime = "nodejs";
 
@@ -16,7 +17,7 @@ export async function GET(req: NextRequest) {
   }
 
   const url = new URL(req.url);
-  const limit = Math.min(50, Math.max(1, Number(url.searchParams.get("limit") || "20")));
+  const limit = queryInt(url.searchParams.get('limit'), { min: 1, max: 50, fallback: 20 });
   const cursor = url.searchParams.get("cursor");
 
   let query = adminDb

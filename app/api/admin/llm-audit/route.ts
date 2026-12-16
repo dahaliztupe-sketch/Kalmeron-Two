@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getRecentAudit, getCostSnapshot, getCostByModel } from '@/src/lib/llm/gateway';
 import { readTurnCostRollup } from '@/src/lib/llm/turn-cost-rollup';
 import { requirePlatformAdmin } from '@/src/lib/security/require-admin';
+import { queryInt } from '@/src/lib/http/query-number';
 
 export const runtime = 'nodejs';
 
@@ -17,7 +18,7 @@ export const runtime = 'nodejs';
 export async function GET(req: NextRequest) {
   const admin = await requirePlatformAdmin(req);
   if (admin instanceof Response) return admin;
-  const limit = Math.min(Number(req.nextUrl.searchParams.get('limit') || 100), 500);
+  const limit = queryInt(req.nextUrl.searchParams.get('limit'), { min: 1, max: 500, fallback: 100 });
   const summary = req.nextUrl.searchParams.get('summary');
   // المجاميع من السجل الحقيقي (`turn_costs`)، لا من ذاكرة النسخة. الذاكرة
   // تبدأ فارغة عند كل بداية باردة وتختلف بين النسخ، فلا تصلح لرقم "تكلفة اليوم".
