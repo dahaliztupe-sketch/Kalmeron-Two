@@ -14,7 +14,7 @@
 import { NextRequest } from 'next/server';
 import Stripe from 'stripe';
 import { adminAuth, adminDb } from '@/src/lib/firebase-admin';
-import { getPlan, getStripePriceIds, type PlanId, type BillingCycle } from '@/src/lib/billing/plans';
+import { PLANS, getPlan, getStripePriceIds, type PlanId, type BillingCycle } from '@/src/lib/billing/plans';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import { logger } from '@/src/lib/logger';
 import { SITE_URL } from '@/src/lib/site';
@@ -62,6 +62,11 @@ export async function POST(req: NextRequest) {
 
   if (!planId || planId === 'free') {
     return Response.json({ error: 'Invalid plan' }, { status: 400 });
+  }
+  // أي نص يُقبل كان يمرّ إلى خريطة الأسعار، ولا يجد سعراً فيُجاب بـ`sales_contact`
+  // كأن الخطة موجودة بلا سعر. الخطة غير المعروفة خطأ في الطلب، لا خطة بلا سعر.
+  if (!(planId in PLANS)) {
+    return Response.json({ error: 'invalid_plan' }, { status: 400 });
   }
   if (planId === 'enterprise') {
     return Response.json(
