@@ -8,7 +8,6 @@ import { adminAuth } from '@/src/lib/firebase-admin';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import React from 'react';
 import {
-import { internalError } from '@/src/lib/http/internal-error';
   renderToBuffer,
   Document,
   Page,
@@ -17,6 +16,7 @@ import { internalError } from '@/src/lib/http/internal-error';
   StyleSheet,
   Font,
 } from '@react-pdf/renderer';
+import { internalError } from '@/src/lib/http/internal-error';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
