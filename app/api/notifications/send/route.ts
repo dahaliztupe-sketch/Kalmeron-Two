@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminAuth } from "@/src/lib/firebase-admin";
 import { sendPushToUser } from "@/src/lib/notifications/push";
-import { toErrorMessage } from "@/src/lib/errors/to-message";
 import { rateLimit, rateLimitResponse } from "@/src/lib/security/rate-limit";
+import { internalError } from '@/src/lib/http/internal-error';
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -61,8 +61,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ ok: true, sent: result.sent, failed: result.failed, stale: result.stale });
   } catch (e: unknown) {
-    const { logger } = await import('@/src/lib/logger');
-    logger.error({ event: 'fcm_send_failed', error: e instanceof Error ? e.message : String(e) });
-    return NextResponse.json({ error: toErrorMessage(e) }, { status: 500 });
+    // الرد يحمل رمزاً ومرجعاً، والسبب في السجل (نفس نمط #747/#750).
+    return internalError('fcm_send_failed', e);
   }
 }

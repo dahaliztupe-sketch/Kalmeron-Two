@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/src/lib/firebase-admin';
 import { deleteUserData } from '@/src/lib/account/delete-account';
 import { requirePlatformAdmin } from '@/src/lib/security/require-admin';
-import { toErrorMessage } from '@/src/lib/errors/to-message';
+import { internalError } from '@/src/lib/http/internal-error';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
     });
     return NextResponse.json({ users });
   } catch (e: unknown) {
-    return NextResponse.json({ error: toErrorMessage(e, 'Failed to load users') }, { status: 500 });
+    return internalError('admin_users_list_failed', e);
   }
 }
 
@@ -55,6 +55,6 @@ export async function DELETE(req: NextRequest) {
     await adminAuth.deleteUser(uid).catch(() => null);
     return NextResponse.json({ ok: true });
   } catch (e: unknown) {
-    return NextResponse.json({ error: toErrorMessage(e, 'Delete failed') }, { status: 500 });
+    return internalError('admin_user_delete_failed', e, { uid });
   }
 }

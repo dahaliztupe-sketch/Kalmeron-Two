@@ -16,7 +16,7 @@ import { findWorkflow } from "@/src/lib/workflows/library";
 import { redactPii } from "@/src/lib/security/pii-redactor";
 import { adminAuth } from "@/src/lib/firebase-admin";
 import { rateLimit, rateLimitAgent, rateLimitResponse } from "@/src/lib/security/rate-limit";
-import { toErrorMessage } from "@/src/lib/errors/to-message";
+import { failureRef } from "@/src/lib/http/internal-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -80,8 +80,9 @@ export async function POST(req: NextRequest) {
     const result = await runWorkflow(wf, cleaned);
     return NextResponse.json(result);
   } catch (e: unknown) {
+    // رمز ومرجع، لا رسالة المزوّد: نصّ الخطأ يحمل أسماء النماذج والمفاتيح.
     return NextResponse.json(
-      { error: "runner_failed", message: toErrorMessage(e) },
+      { error: "runner_failed", ref: failureRef('workflow_run_failed', e, { userId, workflowId }) },
       { status: 500 },
     );
   }

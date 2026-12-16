@@ -16,14 +16,29 @@ export function internalError(
   error: unknown,
   context: Record<string, unknown> = {},
 ): NextResponse {
+  return NextResponse.json({ error: 'internal_error', ref: failureRef(event, error, context) }, {
+    status: 500,
+  });
+}
+
+/**
+ * المرجع نفسه عندما لا يكون الرد `NextResponse`: مصفوفة نتائج فيها قناة فشلت،
+ * أو حدث داخل بثّ. الشكل واحد والسجل واحد، فيبقى المرجع مفهوماً في كل مكان
+ * ويستطيع من يقرأ الشكوى أن يجد السطر الذي يخصها.
+ */
+export function failureRef(
+  event: string,
+  error: unknown,
+  context: Record<string, unknown> = {},
+): string {
   // مرجع قصير يربط ما رآه المستخدم بما في السجل. بدونه يصل التقرير "حدث خطأ"
   // ولا طريقة لمعرفة أي سطر يخصه بين عشرات الخطوات اليومية.
   const ref = globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, 8);
   logger.error({
     event,
     ref,
-    error: error instanceof Error ? error.message : 'unknown_error',
+    error: error instanceof Error ? error.message : typeof error === 'string' ? error : 'unknown_error',
     ...context,
   });
-  return NextResponse.json({ error: 'internal_error', ref }, { status: 500 });
+  return ref;
 }
