@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/src/lib/firebase-admin';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import { requireUserId } from "@/src/lib/security/require-user";
+import { internalError } from '@/src/lib/http/internal-error';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,7 +30,6 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ conversations });
   } catch (e) {
-    const msg = e instanceof Error ? e.message : 'unknown error';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return internalError('whatsapp_failed', e);
   }
 }

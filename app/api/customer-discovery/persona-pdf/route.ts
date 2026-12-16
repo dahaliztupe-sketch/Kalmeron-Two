@@ -8,6 +8,7 @@ import { adminAuth } from '@/src/lib/firebase-admin';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import React from 'react';
 import {
+import { internalError } from '@/src/lib/http/internal-error';
   renderToBuffer,
   Document,
   Page,
@@ -226,7 +227,6 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'pdf_generation_failed';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return internalError('customer_discovery_failed', err);
   }
 }

@@ -3,6 +3,7 @@ import { customerDiscoveryAction, generateInterviewScriptAction } from '@/src/ai
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import { adminAuth } from '@/src/lib/firebase-admin';
 import xss from 'xss';
+import { internalError } from '@/src/lib/http/internal-error';
 
 async function softAuth(req: NextRequest): Promise<{ userId: string; isGuest: boolean }> {
   const auth = req.headers.get('Authorization');
@@ -43,7 +44,6 @@ export async function POST(request: NextRequest) {
     const { analysisText, persona } = await customerDiscoveryAction({ businessIdea, targetSegment, hypotheses, interviewAnswers });
     return NextResponse.json({ result: analysisText, persona });
   } catch (e) {
-    const msg = e instanceof Error ? e.message : 'unknown error';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return internalError('customer_discovery_failed', e);
   }
 }

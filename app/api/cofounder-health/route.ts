@@ -2,6 +2,7 @@ import { geminiModel } from '@/src/lib/model-ids';
 import { NextRequest, NextResponse } from 'next/server';
 import { withMeteredAIGuard, meteredText } from '@/src/lib/llm/metered-route';
 import { cofounderHealthCheckAction } from '@/src/ai/agents/cofounder-coach/agent';
+import { internalError } from '@/src/lib/http/internal-error';
 
 /** سقف الدالة: نافذة البوابة أطول من سقف المنصّة (انظر metered-route.ts). */
 export const maxDuration = 60;
@@ -53,7 +54,6 @@ ${foundersText}
     const result = await cofounderHealthCheckAction({ founders, companyStage, specificChallenges });
     return NextResponse.json({ result });
   } catch (e) {
-    const msg = e instanceof Error ? e.message : 'unknown error';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return internalError('cofounder_health_failed', e);
   }
 });

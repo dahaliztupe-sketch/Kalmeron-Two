@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { withMeteredAIGuard, meteredText } from '@/src/lib/llm/metered-route';
 import { google } from '@/src/lib/gemini';
 import { buildKey, hashInputs, withCache, TTL } from '@/src/lib/cache/firestore-cache';
+import { internalError } from '@/src/lib/http/internal-error';
 
 export const runtime = 'nodejs';
 
@@ -142,7 +143,6 @@ export const POST = withMeteredAIGuard(
     );
     return NextResponse.json({ result, cached: hit });
   } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : 'فشل التحليل';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return internalError('competitor_watch_failed', e);
   }
 });

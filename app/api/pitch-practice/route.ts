@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withMeteredAIGuard, meteredText } from '@/src/lib/llm/metered-route';
 import { MODELS } from '@/src/lib/gemini';
+import { internalError } from '@/src/lib/http/internal-error';
 
 /** سقف الدالة: نافذة البوابة أطول من سقف المنصّة (انظر metered-route.ts). */
 export const maxDuration = 60;
@@ -80,7 +81,6 @@ ${pitch}
 
     return NextResponse.json({ error: 'invalid mode' }, { status: 400 });
   } catch (e) {
-    const msg = e instanceof Error ? e.message : 'unknown error';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return internalError('pitch_practice_failed', e);
   }
 });
