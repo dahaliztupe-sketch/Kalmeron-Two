@@ -6,6 +6,7 @@ import { geminiModel } from '@/src/lib/model-ids';
 import { NextRequest, NextResponse } from 'next/server';
 import { withMeteredAIGuard, meteredText } from '@/src/lib/llm/metered-route';
 import { google } from '@/src/lib/gemini';
+import { internalError } from '@/src/lib/http/internal-error';
 
 export const runtime = 'nodejs';
 
@@ -195,7 +196,6 @@ export const POST = withMeteredAIGuard(
 
     return NextResponse.json({ result: text, mode });
   } catch (e) {
-    const msg = e instanceof Error ? e.message : 'unknown error';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return internalError('sales_coach_failed', e);
   }
 });

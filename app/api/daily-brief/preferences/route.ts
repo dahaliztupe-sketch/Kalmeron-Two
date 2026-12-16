@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/src/lib/firebase-admin';
 import { channelReadiness } from '@/src/lib/integrations/omnichannel';
+import { internalError } from '@/src/lib/http/internal-error';
 
 export const runtime = 'nodejs';
 
@@ -93,7 +94,6 @@ export async function PUT(req: NextRequest) {
       .get();
     return NextResponse.json({ ok: true, preferences: { ...DEFAULTS, ...(snap.data() ?? {}) } });
   } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : 'save_failed';
-    return NextResponse.json({ ok: false, error: msg }, { status: 500 });
+    return internalError('daily_brief_prefs_failed', e);
   }
 }

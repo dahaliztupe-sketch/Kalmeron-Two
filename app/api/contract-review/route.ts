@@ -3,6 +3,7 @@ import { contractReviewerAction } from '@/src/ai/agents/contract-reviewer/agent'
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import { adminAuth } from '@/src/lib/firebase-admin';
 import xss from 'xss';
+import { internalError } from '@/src/lib/http/internal-error';
 
 async function softAuth(req: NextRequest): Promise<{ userId: string; isGuest: boolean }> {
   const auth = req.headers.get('Authorization');
@@ -34,7 +35,6 @@ export async function POST(request: NextRequest) {
     const result = await contractReviewerAction({ contractText, contractType, partyRole: partyRole as never, specificConcerns });
     return NextResponse.json({ result });
   } catch (e) {
-    const msg = e instanceof Error ? e.message : 'unknown error';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return internalError('contract_review_failed', e);
   }
 }

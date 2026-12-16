@@ -16,6 +16,7 @@ import {
   StyleSheet,
   Font,
 } from '@react-pdf/renderer';
+import { internalError } from '@/src/lib/http/internal-error';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -226,7 +227,6 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'pdf_generation_failed';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return internalError('customer_discovery_failed', err);
   }
 }

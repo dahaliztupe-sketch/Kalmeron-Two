@@ -7,6 +7,7 @@ import { adminDb } from '@/src/lib/firebase-admin';
 import { rateLimit, rateLimitResponse } from '@/src/lib/security/rate-limit';
 import xss from 'xss';
 import { requireUserId } from "@/src/lib/security/require-user";
+import { internalError } from '@/src/lib/http/internal-error';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -32,8 +33,7 @@ export async function GET(request: NextRequest) {
     const doc = snap.docs[0];
     return NextResponse.json({ capTable: { id: doc.id, ...doc.data() } });
   } catch (e) {
-    const msg = e instanceof Error ? e.message : 'unknown error';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return internalError('cap_table_failed', e);
   }
 }
 
@@ -85,7 +85,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ ok: true, id: docId });
   } catch (e) {
-    const msg = e instanceof Error ? e.message : 'unknown error';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return internalError('cap_table_failed', e);
   }
 }
