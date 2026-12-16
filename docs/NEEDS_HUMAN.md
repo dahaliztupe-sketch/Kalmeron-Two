@@ -371,6 +371,11 @@ over. The privacy page now says that instead of implying a clean wipe.
 
 ---
 
+Checked at: `e570d60` (2026-12-17). Still true: the retention jobs in the tree are `purge-turn-costs` and
+`turn-cost-retention` / `turn-record-retention` (cost and turn records), and `sweep-chat-turns` closes stale turn
+records - it deletes no conversation. `chat_history` is read by the daily-brief generator and by the account
+export/delete map; nothing removes it on a schedule.
+
 ## 22. Free-tier model providers may train on the prompts
 
 The DPIA said chat history is "not used to train the underlying Gemini model",
@@ -454,6 +459,9 @@ once and a visitor got a fresh per-identity allowance for the rest of that day.
 The shared daily ceilings were untouched, so total guest spend did not move.
 Reverting means removing the variable in Vercel and redeploying: deploying an
 older build alone does not revert an environment change.
+
+Checked at: `e570d60` (2026-12-17). The fallback is still in the tree: `src/lib/plan/guest-cap.ts:69` reads
+`process.env.GUEST_IDENTITY_SALT || "kalmeron-guest-identity"`.
 
 ## 25. The referral programme is built, dormant, and must stay dormant until he says otherwise
 
@@ -683,6 +691,11 @@ is the right shape, but it has to be earned one item at a time - writing thirty-
 put dates on items nobody checked, which is the failure this item exists to prevent. Each cycle that
 verifies an item can add its own line.
 
+As of 2026-12-17 six items carry a `Checked at` line - 21, 24, 31's own neighbour 34, the CodeQL item, the
+rate-limit ordering item and the firebase-admin item - and each was verified in the ticket that wrote it, by
+reading the code or the run it names rather than by trusting the sentence above it. The rest still carry no date,
+deliberately: a date on an item nobody checked is the failure this item exists to prevent.
+
 ## 32. The daily bucket is gone (decided by main on his behalf, 2026-12-07) and a question is left open
 
 What production showed: one completed chat turn on a 100-a-month plan, and `/settings/usage` still read
@@ -728,7 +741,7 @@ What is left is not a decision but a count: the log line exists and nothing read
 This question is closed. If the refusal turns out to cost more than it saves, that is a new question with
 numbers in front of it, not a reopening of this one.
 
-## 34. A failing test in CI hides its own name (read-only finding, 2026-12-08)
+## 34. A failing test in CI hides its own name (resolved by #572; re-verified 2026-12-17)
 
 When a Vitest assertion fails, the run also crashes inside the reporter: `TypeError: Map.groupBy is not a
 function or its return value is not iterable`, thrown from `vitest/dist/chunks/cli-api.js` while it prints the
@@ -747,6 +760,10 @@ Fixed the same night by #572 (the Vitest job runs on Node 22). Proof, not assump
 carried one deliberately failing test, the Vitest job failed, and its log named the file, the test, the
 assertion (`expected 1 to be 2`) and the totals (`1 failed | 1125 passed`). The probe PR was closed unmerged and
 its branch deleted.
+
+Checked at: `e570d60` (2026-12-17). The Vitest job runs on Node 22 (`.github/workflows/ci.yml`, `node-version: "22"`
+in that job, with the comment saying why), which is the fix #572 shipped. Nothing since has reported the reporter
+crash: every failure I hit this week (#754, #757) printed the file, the test and the assertion.
 
 ## 35. Four schedules in the dashboard that nothing in this repo creates (named unknown, 2026-12-08)
 
@@ -866,7 +883,7 @@ that route runs the fixed multi-expert panel rather than pricing the one agent i
 constants live in `src/lib/billing/council-cost.ts`. `KALMERON_COUNCIL_TURN_COST` is still not read by
 either route; the per-turn knob stays inert, which the ruling accepted.
 
-## CodeQL configuration that names a workflow file the repository does not have
+## RESOLVED (verified 2026-12-17): the CodeQL configuration that named a workflow file the repository did not have
 
 Every pull request carries one CodeQL check that fails in about five seconds with
 `1 configuration not found — Actions workflow (security.yml) → security.yml:codeql`.
@@ -886,6 +903,14 @@ that has it, or from the GitHub UI. Until then the check stays red on every pull
 If the check still fails after this file lands, the configuration is not workflow-backed after all and
 the fix is in the repository settings: Settings → Code security → Code scanning → delete the
 configuration that references `security.yml`. That screen needs the owner's account.
+
+**Resolved by #699** (`8eb3b29`): `.github/workflows/security.yml` is in the tree, carrying the job id the stored
+configuration names and uploading under its own category so it does not overwrite `codeql.yml`.
+
+Checked at: `e570d60` (2026-12-17). On #758 the CodeQL check answers `pass` in 1m57s and the second entry is a
+`skipping` duplicate; the five-second `1 configuration not found` failure that used to sit on every pull request
+is gone. What is not proven: the settings screen was never read, so this says the check is green, not that the
+stored configuration was deleted.
 
 ## Rate limiting runs before authentication and keys on the address, not the caller
 
@@ -915,6 +940,10 @@ before it is made:
 With those, the choice is between authenticating first, keeping the address limit as a
 coarse outer bound with a per-principal limit inside it, or keying the existing limit on a
 signed cookie set after sign-in. Left as-is on the owner's instruction on 2026-12-15.
+
+Checked at: `e570d60` (2026-12-17). The order is still the one described: in `src/lib/security/route-guard.ts`,
+`rateLimit` is called before `verifyAuth`, so the bucket is the address, not the caller. Nothing here measures
+the consequences; the numbers a decision needs are in #713.
 
 ## Refunds and disputes: recorded and flagged, never an automatic downgrade
 
@@ -957,6 +986,10 @@ What would settle it, and what it needs from the owner: a preview deployment of 
 firebase-admin in `serverExternalPackages`, so Next bundles it, which is the surface the
 November failure came from; a preview is the only place that surface exists. Nothing is
 merged and nothing is deployed until that run passes.
+
+Checked at: `e570d60` (2026-12-17). Still held: `package.json` has `"firebase-admin": "^13.10.0"` and
+`.github/dependabot.yml` still ignores major updates for it, with the `jose`/`ERR_REQUIRE_ESM` reason recorded
+there.
 
 ## The `lite` and `flash` tiers name the same model
 
