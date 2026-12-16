@@ -1,0 +1,38 @@
+name: ai-recall-bench
+
+# Reviews the pre-fix state of real fix pull requests: the lines the fix removed
+# are presented as if a pull request had just added them. Nothing is posted.
+on:
+  workflow_dispatch:
+    inputs:
+      prs:
+        description: Comma-separated pull request numbers to benchmark
+        required: true
+        type: string
+
+concurrency:
+  group: ai-recall-bench
+  cancel-in-progress: false
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout reviewer
+        uses: actions/checkout@v4
+        with:
+          repository: dahaliztupe-sketch/code-review-bot
+          path: .reviewer
+      - name: Benchmark
+        continue-on-error: true
+        run: node .reviewer/review.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          BENCH_PRS: ${{ inputs.prs }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODELS: ${{ vars.GEMINI_MODELS || 'gemini-4-hydrogen,gemini-flash-lite-latest,gemini-3.5-flash' }}
