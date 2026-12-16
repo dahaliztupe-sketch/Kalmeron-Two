@@ -47,6 +47,17 @@ import {
 } from '@/src/ai/organization/delegation/engine';
 import { ENTERPRISE_EXECUTIVES } from '@/src/ai/organization/enterprise/hierarchy';
 import type { ExecutiveRole } from '@/src/ai/organization/enterprise/hierarchy';
+import { councilCredits } from '@/src/lib/billing/council-cost';
+import { CreditManager } from '@/src/lib/billing/credit-manager';
+import { creditRefusalBody } from '@/src/lib/billing/refusal';
+import { refundLogFields } from '@/src/lib/chat/refund-log';
+import { geminiModel } from '@/src/lib/model-ids';
+import {
+  noteChargeFailed,
+  noteTurnCharge,
+  openTurn,
+  settleTurnRecord,
+} from '@/src/lib/chat/turn-registry';
 import xss from 'xss';
 
 export const runtime = 'nodejs';
@@ -143,8 +154,62 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // 7. تنفيذ سلسلة التفويض
-  log.info({ delegatorRole, targetAgentId, userId, allowSubDelegation }, 'delegation_started');
+  // 7. الخصم — قبل أول نداء نموذج.
+  //
+  // التفويض كان المجاني الوحيد بين مسارات الوكلاء: يتحقق من الهوية، ثم يشغّل
+  // اختيار وكيل وتنفيذاً كاملاً بلا خصم، بينما `/api/council` و
+  // `/api/council/stream` يخصمان. السعر هنا هو سعر الوكيل نفسه المستخدم في
+  // المجلس الديناميكي: كريدت لكل وكيل/قفزة يسمح بها الطلب — التفويض المباشر
+  // وكيل واحد، والسماح بإعادة التفويض يفتح قفزة ثانية.
+  //
+  // والخصم يُكتب في سجل الدوران قبل أن يُؤخذ، كما في المجلس: استدعاء يُقتل
+  // بمهلة المنصة كان يترك خصماً بلا سجل، فلا يعرف المُكنِس أن يردّه.
+  const reservedAgents = allowSubDelegation ? 2 : 1;
+  const credits = councilCredits(reservedAgents);
+  const turnId = `delegate-${crypto.randomUUID()}`;
+  await openTurn(turnId, userId, undefined, { chargePending: true });
+  const creditManager = new CreditManager(userId);
+  let charge: Awaited<ReturnType<CreditManager['consumeCredits']>>;
+  try {
+    charge = await creditManager.consumeCredits(
+      credits,
+      'Delegation',
+      geminiModel('flash'),
+      0,
+      undefined,
+      turnId,
+    );
+  } catch (e) {
+    // المحفظة قد تكون غير مقروءة لا فارغة: 503 وليس 402، ولا عمل بلا خصم.
+    log.error({ err: e, userId }, 'delegation_charge_failed');
+    await noteChargeFailed(turnId, 'billing_unavailable');
+    return NextResponse.json(
+      {
+        error: 'billing_unavailable',
+        code: 'billing_unavailable',
+        message:
+          'تعذّر التحقق من رصيدك الآن، فلم يبدأ التفويض. أعد المحاولة بعد قليل، ولن يُخصم منك شيء.',
+        retryable: true,
+      },
+      { status: 503, headers: { 'Retry-After': '30' } },
+    );
+  }
+  log.info(
+    { userId, credits, allowed: charge.success, resetsAt: charge.resetsAt },
+    'delegate_credits',
+  );
+  if (!charge.success) {
+    await noteChargeFailed(turnId, 'credits_exhausted');
+    // جسم واحد للرفض في كل المسارات. انظر src/lib/billing/refusal.ts.
+    return NextResponse.json(creditRefusalBody(charge), { status: 402 });
+  }
+  const charged = charge.charged;
+  // الخصم يصل إلى السجل قبل أي نداء نموذج، فما يُقتل لاحقاً يُغلق بالمبلغ
+  // الذي خرج فعلاً من المحفظة.
+  if (charged) await noteTurnCharge(turnId, charged);
+
+  // 8. تنفيذ سلسلة التفويض
+  log.info({ delegatorRole, targetAgentId, userId, allowSubDelegation, credits }, 'delegation_started');
 
   try {
     const result = await delegateTask({
@@ -165,6 +230,8 @@ export async function POST(req: NextRequest) {
       },
       'delegation_completed',
     );
+    // السلسلة أنتجت جواباً: الخصم يبقى.
+    await settleTurnRecord(turnId, 'kept');
 
     return NextResponse.json(
       {
@@ -184,6 +251,26 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'خطأ غير متوقع';
     log.error({ err: error, userId, delegatorRole }, 'delegation_failed');
+
+    // سلسلة فشلت بلا جواب: يُرجع ما خُصم، فلا يُحسب على المستخدم تفويض لم يقع.
+    if (charged) {
+      try {
+        const refundResult = await creditManager.refundCredits(charged, 'delegation_failed', turnId);
+        const refund = refundLogFields(charged, refundResult);
+        if (refund.anomaly) {
+          log.error({ userId, ...refund }, 'delegate_credits_refund_wallet_missing');
+        } else {
+          log.info({ userId, credits, ...refund }, 'delegate_credits_refunded');
+        }
+        await settleTurnRecord(turnId, 'refunded');
+      } catch (refundError) {
+        // ردّ فشل يترك السجل مفتوحاً للمُكنِس بدل أن يدّعي ردّاً لم يقع.
+        log.error({ err: refundError, userId, credits }, 'delegate_credits_refund_failed');
+      }
+    } else {
+      // لا breakdown (خطة بلا حدود): لا شيء خُصم، والسجل يُغلق بلا ادّعاء ردّ.
+      await settleTurnRecord(turnId, 'kept');
+    }
 
     // إذا كان الخطأ بسبب صلاحية التفويض نُعيد 403
     if (msg.includes('ليس مرؤوساً مباشراً')) {
