@@ -19,6 +19,11 @@ on:
         required: false
         default: 'gemini-flash-lite-latest'
         type: string
+      full_context:
+        description: '1 = also send the caller files'
+        required: false
+        default: '0'
+        type: string
 
 concurrency:
   group: ai-recall-bench
@@ -49,4 +54,5 @@ jobs:
           MAX_MODEL_CALLS: ${{ vars.BENCH_MAX_MODEL_CALLS || '40' }}
           MAX_CALLS_PER_PR: '6'
           TWO_PASS: ${{ inputs.two_pass }}
+          FULL_CONTEXT: ${{ inputs.full_context }}
           GEMINI_MODELS: ${{ inputs.models }}
