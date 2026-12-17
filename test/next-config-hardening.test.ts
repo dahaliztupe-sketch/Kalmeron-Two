@@ -25,10 +25,28 @@ describe('security headers', () => {
 });
 
 describe('build type safety', () => {
-  it('lets next build fail on a type error', () => {
-    expect(config).toMatch(/^\s*ignoreBuildErrors: false/m);
-    // A comment may name the old value; the setting must not be it.
+  it('lets next build fail on a type error wherever no earlier check ran', () => {
+    // This used to assert an unconditional `false`. The Vercel build now runs the
+    // project's own tsc (with --stack-size) before it builds, and only that build
+    // sets the flag; CI, a laptop and a plain `npm run build` still fail on a type
+    // error, because the variable is not there.
+    expect(config).toMatch(/^\s*ignoreBuildErrors: process\.env\.KALMERON_TYPE_CHECK_DONE === '1',/m);
+    // A comment may name the old value; the setting must never be it.
     expect(config).not.toMatch(/^\s*ignoreBuildErrors: true/m);
+    expect(config).not.toMatch(/^\s*ignoreBuildErrors: false/m);
+  });
+
+  it('only skips the build check where the build already ran one', () => {
+    const vercel = JSON.parse(readFileSync('vercel.json', 'utf8')) as {
+      buildCommand?: string;
+      build?: { env?: Record<string, string> };
+    };
+    expect(vercel.buildCommand).toContain('npm run typecheck');
+    expect(vercel.buildCommand).toContain('npm run build');
+    expect(vercel.build?.env?.KALMERON_TYPE_CHECK_DONE).toBe('1');
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
+    // The stack is the whole point: the default one is what crashed on Vercel.
+    expect(pkg.scripts.typecheck).toContain('--stack-size=32768');
   });
 });
 
