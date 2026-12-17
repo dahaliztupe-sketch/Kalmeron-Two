@@ -7,6 +7,7 @@ import { motion } from "motion/react";
 import { CreditExhaustedBanner } from "@/components/billing/CreditExhaustedBanner";
 import { CouncilResponse } from "@/src/lib/chat/page-types";
 import { COUNCIL_AGENTS, SLASH_COMMANDS, chipColorClasses } from "@/src/lib/chat/page-data";
+import { COUNCIL_CLIENT_TIMEOUT_MS } from "@/src/lib/council/deadline";
 
 export function CouncilPanel({
   question,
@@ -68,7 +69,7 @@ export function CouncilPanel({
           <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-xs text-amber-300">
               <Clock className="w-3.5 h-3.5 shrink-0" />
-              <span>انتهت مهلة الاستجابة (30 ثانية)</span>
+              <span>انتهت مهلة الاستجابة ({Math.round(COUNCIL_CLIENT_TIMEOUT_MS / 1000)} ثانية)</span>
             </div>
             {onRetry && (
               <button

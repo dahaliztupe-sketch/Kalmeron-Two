@@ -10,6 +10,7 @@ import {
 
 const route = readFileSync('app/api/council/stream/route.ts', 'utf8');
 const page = readFileSync('app/(dashboard)/chat/page.tsx', 'utf8');
+const panel = readFileSync('components/chat/CouncilPanel.tsx', 'utf8');
 
 /**
  * The council's four ceilings used to disagree: the browser gave up at 30
@@ -36,6 +37,14 @@ describe('council deadlines agree with each other', () => {
     expect(page).toContain('}, COUNCIL_CLIENT_TIMEOUT_MS);');
     expect(page).not.toContain('}, 30000);');
     expect(page).not.toContain('انتهت مهلة الاستجابة (30 ثانية)');
+  });
+
+  it('the panel that reports the timeout says the number the browser waits on', () => {
+    // The chat page was moved onto the shared constant and this panel kept
+    // telling the visitor 30 seconds, over a browser that waits 55. A second
+    // copy of the number is how the first one drifted; the panel now reads it.
+    expect(panel).toContain('COUNCIL_CLIENT_TIMEOUT_MS');
+    expect(panel).not.toContain('(30 ثانية)');
   });
 });
 
