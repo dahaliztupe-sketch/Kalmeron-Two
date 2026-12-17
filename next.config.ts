@@ -207,9 +207,18 @@ const nextConfig: NextConfig = {
     // stack size exceeded داخل عملية tsc الابنة، ولا يمكن تمرير --stack-size
     // إليها لأن NODE_OPTIONS يرفضه. الحل هو تثبيت نسخة Node 20 في package.json
     // (engines) و.nvmrc حتى يبني Vercel على نفس النسخة التي يبني عليها CI.
-    // لا تُعِد ignoreBuildErrors إلى true: مهمة typecheck في CI هي البوابة، لكن
-    // فحص البناء هو خط الدفاع الأخير لو توقفت تلك المهمة يوماً.
-    ignoreBuildErrors: false,
+    // لا تُعِد ignoreBuildErrors إلى true بلا شرط: مهمة typecheck في CI هي البوابة،
+    // وفحص البناء هو خط الدفاع الأخير لو توقفت تلك المهمة يوماً.
+    //
+    // 2026-12-17: بناء Vercel لـ 7a73cd34 سقط تاني بنفس الـ RangeError، لكن هذه
+    // المرة داخل نسخة tsc التي يشغّلها المُشغّل (/vercel/build/node_modules/
+    // typescript) وبـ stack افتراضي، بينما نفس الكوميت يعدّي مهمة TypeScript في
+    // CI لأنها تشغّل tsc المشروع بـ --stack-size=32768. تثبيت Node 22 (#668) لم
+    // يعد كافياً لأن الـ stack الافتراضي للعملية الابنة لا يتغيّر بـ NODE_OPTIONS.
+    // الحل هنا: vercel.json يشغّل `npm run typecheck` أولاً بنفس الـ stack الكبير،
+    // وهذا العلم يخبر Next أن الفحص تم بالفعل في نفس البناء فيتخطى نسخته.
+    // محلياً وفي CI (حيث المتغيّر غير موجود) الفحص داخل next build يبقى شغّالاً.
+    ignoreBuildErrors: process.env.KALMERON_TYPE_CHECK_DONE === '1',
   },
   async rewrites() {
     // Firebase auth handler served from our own origin.
