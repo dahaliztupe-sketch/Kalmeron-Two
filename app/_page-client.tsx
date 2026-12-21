@@ -270,11 +270,11 @@ function Hero() {
           {SUGGESTION_KEYS.map((key) => {
             const text = tSugg(key);
             return (
-              <button key={key} type="button" onClick={() => router.push(`/validate?idea=${encodeURIComponent(text)}`)}
+              <a key={key} href={`/validate?idea=${encodeURIComponent(text)}`}
                 className="min-h-[44px] text-sm border border-white/15 text-white/75 px-4 py-2.5 rounded-full hover:text-white hover:border-white/30 hover:bg-white/[0.05] focus-visible:ring-2 focus-visible:ring-indigo-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#04060B] transition-all"
               >
                 {text}
-              </button>
+              </a>
             );
           })}
         </motion.div>
