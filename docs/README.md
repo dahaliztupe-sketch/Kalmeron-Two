@@ -30,6 +30,8 @@ updated when the code changes. Read them as history, not as the tree.
 Each of these is checked against the tree when it changes; if one drifts, that is
 a bug, not an accepted state.
 
+- `quality-evaluation.md` — output-quality gate: 10-idea sample, scoring, results.
+
 ## Reference: generated or per-agent
 
 - `agents/` — one file per agent (71), from `_TEMPLATE.md`. Regenerate rather than
