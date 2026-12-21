@@ -5,7 +5,7 @@ import { ArrowLeft, GitCommit } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 
 export const metadata = {
-  title: "سجل التحديثات — كلميرون",
+  title: "سجل التحديثات",
   description: "كل تحديث، كل إصلاح، كل ميزة جديدة. شفافية كاملة.",
 };
 

@@ -113,10 +113,8 @@ function TopNav() {
   }, []);
 
   const links = [
-    { href: "#departments", label: t("links.departments") },
-    { href: "#compare", label: t("links.compare") },
+    { href: "/validate", label: t("links.validate") },
     { href: "/demo", label: t("links.demo") },
-    { href: "/pricing", label: t("links.pricing") },
   ];
 
   return (
@@ -203,7 +201,7 @@ function Hero() {
   return (
     <motion.section
       style={{ opacity: heroOpacity }}
-      className="relative min-h-screen flex flex-col pt-16"
+      className="relative min-h-[92svh] sm:min-h-screen flex flex-col pt-16"
       aria-label={t("eyebrow")}
     >
       {/* Background — luminous, restrained */}
@@ -273,8 +271,8 @@ function Hero() {
           {SUGGESTION_KEYS.map((key) => {
             const text = tSugg(key);
             return (
-              <button key={key} type="button" onClick={() => router.push(`/chat?q=${encodeURIComponent(text)}`)}
-                className="text-xs md:text-sm border border-white/15 text-white/75 px-3.5 py-2 rounded-full hover:text-white hover:border-white/30 hover:bg-white/[0.05] focus-visible:ring-2 focus-visible:ring-indigo-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#04060B] transition-all"
+              <button key={key} type="button" onClick={() => router.push(`/validate?idea=${encodeURIComponent(text)}`)}
+                className="min-h-[44px] text-sm border border-white/15 text-white/75 px-4 py-2.5 rounded-full hover:text-white hover:border-white/30 hover:bg-white/[0.05] focus-visible:ring-2 focus-visible:ring-indigo-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#04060B] transition-all"
               >
                 {text}
               </button>

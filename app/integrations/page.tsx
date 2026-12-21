@@ -10,7 +10,7 @@ import {
 import { getExpertForAgentSlug } from "@/src/lib/seo/experts";
 
 export const metadata: Metadata = {
-  title: "التكاملات: ما يعمل الآن وما هو قيد التجهيز | كلميرون",
+  title: "التكاملات: ما يعمل الآن وما هو قيد التجهيز",
   description:
     "قائمة صريحة بتكاملات كلميرون: الستة الموصولة فعليًا في المنتج، وسبعة خوادم MCP مدروسة: واحد منها يعمل في الإنتاج الآن والباقي خطة. لا شيء هنا يُدّعى قبل أن يعمل.",
   alternates: { canonical: "/integrations" },

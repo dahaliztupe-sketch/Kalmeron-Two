@@ -5,7 +5,7 @@ import { PublicShell } from "@/components/layout/PublicShell";
 import { FeedbackForm } from "@/components/marketing/FeedbackForm";
 
 export const metadata: Metadata = {
-  title: "شاركنا ملاحظاتك — كلميرون",
+  title: "شاركنا ملاحظاتك",
   description:
     "قناة ملاحظات فقط: أخبرنا ما الذي يعمل وما الذي لا يعمل. نقرأ كل الرسائل لكن لا نعد برد.",
   alternates: { canonical: "/feedback" },

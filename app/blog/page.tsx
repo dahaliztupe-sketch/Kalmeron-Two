@@ -5,7 +5,7 @@ import { SeoLandingShell } from "@/components/seo/SeoLandingShell";
 import { Clock, Calendar } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "مدونة كلميرون | استراتيجيات ريادة الأعمال العربية",
+  title: "مدونة استراتيجيات ريادة الأعمال العربية",
   description: "مقالات عملية، أدلة شاملة، وقصص نجاح لرواد الأعمال في كل مكان. نشر أسبوعي في التسويق، التمويل، بناء الفرق، وتطوير المنتج بالعربية.",
   alternates: { canonical: "/blog" },
 };

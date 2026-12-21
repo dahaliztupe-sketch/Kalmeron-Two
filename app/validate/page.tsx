@@ -3,7 +3,7 @@ import { PublicShell } from "@/components/layout/PublicShell";
 import ValidateClient from "./_validate-client";
 
 export const metadata: Metadata = {
-  title: "تحقق من فكرتك | كلميرون",
+  title: "تحقق من فكرتك",
   description:
     "اكتب فكرة مشروعك واحصل على تحليل نقدي منظّم: حكم، نقاط قوة وضعف، عميل مستهدف، منافسون، مخاطر، وخطوات عملية بتكلفتها ومدتها.",
   alternates: { canonical: "/validate" },

@@ -3,7 +3,7 @@ import { PublicShell } from "@/components/layout/PublicShell";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "شروط الاستخدام | كلميرون",
+  title: "شروط الاستخدام",
   description: "شروط وأحكام استخدام منصة Kalmeron AI: حقوق المستخدم، الاشتراكات، سياسة الاسترداد، الملكية الفكرية، والتزامات مزود الخدمة. محدّثة ومتوافقة مع القانون المصري.",
 };
 

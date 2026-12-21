@@ -7,11 +7,11 @@ import {
 } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "من نحن | كلميرون AI Studio",
+  title: "من نحن",
   description:
     "كلميرون مشروع تجريبي بُني بمساعدة الذكاء الاصطناعي، يقدّم مساعدين لأدوار الشركة للمؤسس العربي. حالته الآن: نسخة تجريبية متاحة للتجربة، بلا مدفوعات.",
   openGraph: {
-    title: "من نحن | كلميرون AI Studio",
+    title: "من نحن",
     description: "مشروع تجريبي: مساعدون بالذكاء الاصطناعي لأدوار الشركة. المخرجات مسودات غير مراجعة بشرياً.",
     locale: "ar_EG",
     type: "website",

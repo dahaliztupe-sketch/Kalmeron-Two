@@ -4,7 +4,7 @@ import { SAMPLE_PLAN } from "@/src/lib/seo/sample-plan";
 import { SeoLandingShell } from "@/components/seo/SeoLandingShell";
 
 export const metadata: Metadata = {
-  title: "عيّنة حقيقية من تحليل الفكرة | كلميرون",
+  title: "عيّنة حقيقية من تحليل الفكرة",
   description: `مخرج حقيقي غير معدّل من النموذج الحالي، أُنتج في ${SAMPLE_PLAN.generatedOn}. هذا ما تحصل عليه مجاناً قبل تسجيل الدخول — الحكم والمخاطر ونقاط التحقق والخطوات التالية.`,
   alternates: { canonical: "/sample" },
 };

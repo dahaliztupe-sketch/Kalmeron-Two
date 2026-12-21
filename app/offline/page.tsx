@@ -3,7 +3,7 @@ import Link from "next/link";
 import { CloudOff, RefreshCw } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "بدون اتصال | كلميرون",
+  title: "بدون اتصال",
   description: "أنت غير متصل بالإنترنت. سنعود فور رجوع الشبكة.",
   robots: { index: false, follow: false },
 };

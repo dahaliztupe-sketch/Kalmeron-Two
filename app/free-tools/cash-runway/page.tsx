@@ -4,13 +4,13 @@ import { sanitizeJsonLd } from "@/src/lib/security/safe-json-ld";
 import { freeToolSchema, freeToolsBreadcrumbs } from "@/src/lib/seo/free-tools-schema";
 
 export const metadata: Metadata = {
-  title: "حاسبة Runway مجانية للشركات الناشئة المصرية | كلميرون",
+  title: "حاسبة Runway مجانية للشركات الناشئة المصرية",
   description:
     "احسب خلال ثوانٍ كم شهراً يبقى فيها رصيدك قبل النفاد، واحصل على ٣ توصيات عملية فوراً. أداة مجانية بدون تسجيل من كلميرون — للمؤسّسين المصريّين.",
   alternates: { canonical: "/free-tools/cash-runway" },
   openGraph: {
     // lexicon-allow
-    title: "حاسبة Cash Runway مجانية — كلميرون",
+    title: "حاسبة Cash Runway مجانية",
     description:
       "اعرف كم شهراً يكفي رصيدك واحصل على توصيات فورية لإطالة المدّة.",
     locale: "ar_EG",

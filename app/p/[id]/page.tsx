@@ -8,7 +8,7 @@ import { getPlan } from "@/src/lib/plan/store";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "خطة مُتحقق منها | كلميرون",
+  title: "خطة مُتحقق منها",
   robots: { index: false, follow: false },
 };
 
