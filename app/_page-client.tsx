@@ -14,7 +14,6 @@ import { BrandLogo } from "@/components/brand/BrandLogo";
 import { useAuth } from "@/contexts/AuthContext";
 
 const HomeBelowFold = dynamic(() => import("@/components/landing/HomeBelowFold"), {
-  ssr: false,
   loading: () => <div className="h-32" aria-hidden />,
 });
 

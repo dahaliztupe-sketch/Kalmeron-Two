@@ -87,10 +87,10 @@ const IDENTITY_CAPS: Record<GuestKind, number> = {
 
 /** What a guest is told when the shared daily allowance for that surface is gone. */
 export const GUEST_CAP_MESSAGES: Record<GuestKind, string> = {
-  plans: "Daily free limit reached. Sign in to continue.",
-  roles: "Daily free limit reached. Sign in to continue.",
-  chats: "بلغت المحادثات المجانية حدّها اليومي. سجّل الدخول لمتابعة المحادثة.",
-  councils: "بلغ المجلس المجاني حدّه اليومي. سجّل الدخول لمتابعة الجلسة.",
+  plans: "بلغت الخطط المجانية حدّها اليومي المشترك. سجّل الدخول للمتابعة الآن، أو عد بعد منتصف الليل بتوقيت القاهرة.",
+  roles: "بلغت جلسات الأدوار المجانية حدّها اليومي المشترك. سجّل الدخول للمتابعة الآن، أو عد بعد منتصف الليل بتوقيت القاهرة.",
+  chats: "بلغت المحادثات المجانية حدّها اليومي المشترك. سجّل الدخول لمتابعة المحادثة الآن، أو عد بعد منتصف الليل بتوقيت القاهرة.",
+  councils: "بلغ المجلس المجاني حدّه اليومي المشترك. سجّل الدخول لمتابعة الجلسة الآن، أو عد بعد منتصف الليل بتوقيت القاهرة.",
 };
 
 export function guestCapFor(kind: GuestKind): number {

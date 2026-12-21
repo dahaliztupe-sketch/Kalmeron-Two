@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
     if (!GUEST_ROLES.includes(parsed.data.role)) return NextResponse.json({ error: "auth_required" }, { status: 401 });
     // Cap before the model call: spend is bounded even if the counter store is down (fails closed).
     if (!(await consumeGuestQuota(new Date(), "roles", guestIdentity(req)))) {
-      return NextResponse.json({ error: "guest_cap", message: "Daily free limit reached. Sign in to continue." }, { status: 429 });
+      return NextResponse.json({ error: "guest_cap", message: "بلغت جلسات الأدوار المجانية حدّها اليومي المشترك. سجّل الدخول للمتابعة الآن، أو عد بعد منتصف الليل بتوقيت القاهرة." }, { status: 429 });
     }
   }
 

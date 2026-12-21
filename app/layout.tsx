@@ -42,7 +42,7 @@ export const viewport: Viewport = {
   maximumScale: 5,
   // P0 quick win: declare both color schemes so browser UI (forms, scrollbars)
   // matches our dark-first design without flicker on system-light setups.
-  colorScheme: "dark light",
+  colorScheme: "dark",
 };
 
 const siteUrl = SITE_URL;

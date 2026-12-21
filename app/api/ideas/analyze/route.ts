@@ -117,7 +117,7 @@ export async function POST(request: NextRequest) {
 
   // Guests: bounded daily spend and the cheaper model. Signed-in users keep the pro model.
   if (isGuest && !(await consumeGuestQuota(new Date(), "plans", guestIdentity(request)))) {
-    return NextResponse.json({ error: 'guest_cap', message: 'Daily free limit reached. Sign in to continue.' }, { status: 429 });
+    return NextResponse.json({ error: 'guest_cap', message: 'بلغ تحليل الأفكار المجاني حدّه اليومي المشترك. سجّل الدخول للمتابعة الآن، أو عد بعد منتصف الليل بتوقيت القاهرة.' }, { status: 429 });
   }
   const model = founderModel(isGuest);
 
