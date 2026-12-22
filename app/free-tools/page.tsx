@@ -7,7 +7,7 @@ import { sanitizeJsonLd } from "@/src/lib/security/safe-json-ld";
 import { freeToolSchema, freeToolsBreadcrumbs } from "@/src/lib/seo/free-tools-schema";
 
 export const metadata: Metadata = {
-  title: "أدوات مجانية للمؤسسين — بدون تسجيل | كلميرون",
+  title: "أدوات مجانية للمؤسسين — بدون تسجيل",
   description:
     "حاسبتان تعملان في متصفحك بلا حساب ولا بريد: كم شهرًا يبقى رصيدك، وكم سهمًا تفقد في الجولة القادمة. من كلميرون للمؤسسين المصريين.",
   alternates: { canonical: "/free-tools" },

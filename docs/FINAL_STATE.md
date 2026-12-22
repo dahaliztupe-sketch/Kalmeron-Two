@@ -1,6 +1,6 @@
-# Final state, 2026-12-09
+# Final state, updated 2026-12-22
 
-Development on Kalmeron-Two stopped on 2026-12-09 on the owner's instruction.
+Development resumed 2026-12-22 on the owner's instruction after the 2026-12-09 stop. Improvement wave 1 (single /validate journey, simplified nav, title de-duplication, touch targets, personal email removed from pricing) is in draft PR #766, unmerged and unpublished; waves 2-4 continue on the same branch. Everything below the 2026-12-09 snapshot remains the production record until that PR merges and deploys.
 This file is the one place that says what the project is right now: what runs,
 what does not, how to run it, what was decided, and what is left open. Read it
 before anything else. `NEEDS_HUMAN.md` remains the list of open decisions, and

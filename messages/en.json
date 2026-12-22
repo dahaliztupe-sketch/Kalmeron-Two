@@ -52,7 +52,8 @@
     "successMuseum": "Success Stories",
     "mistakeShield": "Risk Shield",
     "marketplace": "Marketplace",
-    "pricing": "Plans & Pricing",
+    "validate": "Test your idea",
+        "pricing": "Plans & Pricing",
     "profile": "My Account"
   },
   "CTA": {
@@ -81,6 +82,7 @@
       "signupFree": "Get started",
       "loginCta": "Sign in",
       "links": {
+        "validate": "Validate your idea",
         "departments": "Departments",
         "demo": "Live demo",
         "compare": "Why Kalmeron?",

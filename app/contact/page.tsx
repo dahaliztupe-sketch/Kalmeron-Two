@@ -5,7 +5,7 @@ import { Mail, MessageCircle, Phone, Building2, ArrowLeft, Sparkles } from "luci
 import { PublicShell } from "@/components/layout/PublicShell";
 
 export const metadata: Metadata = {
-  title: "تواصل معنا — كلميرون",
+  title: "تواصل معنا",
   description:
     "قنوات التواصل مع كلميرون قيد التجهيز.",
   alternates: { canonical: "/contact" },

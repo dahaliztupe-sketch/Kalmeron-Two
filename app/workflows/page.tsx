@@ -20,7 +20,7 @@ const PATHS = WORKFLOW_LIBRARY.map((w) => ({
 }));
 
 export const metadata: Metadata = {
-  title: "مسارات العمل | كلميرون",
+  title: "مسارات العمل",
   description: `مسارات العمل: ${WORKFLOW_LIBRARY.length} مساراً جاهزاً، كل مسار خطوتان أو ثلاث ينسّقها مساعدون متخصّصون. من الفكرة إلى النموذج الأوّلي، التمويل، الإطلاق، الامتثال.`,
   alternates: { canonical: "/workflows" },
 };

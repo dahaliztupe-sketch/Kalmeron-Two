@@ -33,8 +33,8 @@ const PLAN_PROMPT = (idea: string, industry: string, stage: string, grounded = f
 Idea: "${idea}"
 Industry: ${industry || 'unspecified'}. Stage: ${stage || 'unspecified'}.
 Return ONLY one JSON object, no prose, with exactly these keys:
-{"idea":string,"verdict":"proceed"|"refine"|"stop","verdictReason":string,"swot":{"strengths":[{"text":string,"basis":"assumption"|"user_fact"|"needs_check"}],"weaknesses":[...],"opportunities":[...],"threats":[...]},"targetCustomer":string,"competitors":[{"name":string,"note":string,"basis":"needs_check"}],"risks":[{"text":string,"basis":...}],"toVerify":[string],"nextSteps":[{"action":string,"costEgp":number|null,"days":integer}]}
-Rules: all text in Arabic. Use basis "user_fact" only for things stated in the idea text, otherwise "assumption" or "needs_check". Do not invent statistics, market sizes, prices or competitor revenue. ${ACCESS_RULE(grounded)} toVerify lists 2 to 5 concrete facts the founder must check themselves before spending money (for example a license, a price, a competitor's current offer). 1 to 7 next steps, each doable in under 30 days.${sources}`;
+{"idea":string,"verdict":"proceed"|"refine"|"stop","verdictReason":string,"swot":{"strengths":[{"text":string,"basis":"assumption"|"user_fact"|"needs_check"}],"weaknesses":[...],"opportunities":[...],"threats":[...]},"targetCustomer":string,"competitors":[{"name":string,"note":string,"basis":"needs_check"}],"risks":[{"text":string,"basis":...}],"toVerify":[string],"scores":{"demand":number,"feasibility":number,"differentiation":number,"economics":number,"riskControl":number},"estimates":[{"label":string,"lowEgp":number,"highEgp":number,"note":string}],"nextSteps":[{"action":string,"costEgp":number|null,"days":integer}]}
+Rules: all text in Arabic. Use basis "user_fact" only for things stated in the idea text, otherwise "assumption" or "needs_check". Do not invent statistics, market sizes, prices or competitor revenue. ${ACCESS_RULE(grounded)} toVerify lists 2 to 5 concrete facts the founder must check themselves before spending money (for example a license, a price, a competitor's current offer). 1 to 7 next steps, each doable in under 30 days, each with an estimated costEgp range midpoint or null. Score each criterion 0-100 independently and honestly (demand, feasibility for a solo founder, differentiation, economics, riskControl): a weak idea must score low somewhere, a strong one high; do not cluster every score near 50. The verdict label is derived from your scores by fixed thresholds, so score what you actually judge. Also give 2-3 Egyptian estimate ranges in EGP (first test cost, plausible selling price, monthly running cost) as low/high ranges labelled estimates to verify against the market, never as documented prices. Write simple correct Arabic (فصحى مبسطة), no Persian letters.${sources}`;
 
 /**
  * Guests get the same honesty rules in a smaller shape: five short fields instead
@@ -46,8 +46,8 @@ const COMPACT_PLAN_PROMPT = (idea: string, industry: string, stage: string, grou
 Idea: "${idea}"
 Industry: ${industry || 'unspecified'}. Stage: ${stage || 'unspecified'}.
 Return ONLY one JSON object with exactly these keys:
-{"verdict":"proceed"|"refine"|"stop","verdictReason":string,"risks":[{"text":string,"basis":"assumption"|"user_fact"|"needs_check"}],"toVerify":[string],"nextSteps":[{"action":string,"days":integer}]}
-Rules: all text in Arabic. 1 to 3 risks, 1 to 3 toVerify items (concrete facts the founder must check before spending money), 1 to 3 next steps, each doable in under 30 days. Use basis "user_fact" only for things stated in the idea, and never copy the founder's own sentence as a risk: a risk is something that could go wrong. The verdictReason must name the one or two concrete reasons (budget, legal, competition, execution) in plain, correctly spelled Arabic. Re-read your Arabic for spelling mistakes before answering. Do not invent statistics, market sizes, prices or competitor revenue. ${ACCESS_RULE(grounded)} No text outside the JSON object.${sources}`;
+{"verdict":"proceed"|"refine"|"stop","verdictReason":string,"risks":[{"text":string,"basis":"assumption"|"user_fact"|"needs_check"}],"toVerify":[string],"scores":{"demand":number,"feasibility":number,"differentiation":number,"economics":number,"riskControl":number},"estimates":[{"label":string,"lowEgp":number,"highEgp":number,"note":string}],"nextSteps":[{"action":string,"costEgp":number|null,"days":integer}]}
+Rules: all text in Arabic. 1 to 3 risks, 1 to 3 toVerify items (concrete facts the founder must check before spending money), 1 to 3 next steps, each doable in under 30 days. Use basis "user_fact" only for things stated in the idea, and never copy the founder's own sentence as a risk: a risk is something that could go wrong. The verdictReason must name the one or two concrete reasons (budget, legal, competition, execution) in plain, correctly spelled Arabic. Re-read your Arabic for spelling mistakes before answering. Do not invent statistics, market sizes or competitor revenue as facts. Score each criterion 0-100 independently and honestly (demand, feasibility for a solo founder, differentiation, economics, riskControl): a weak idea must score low somewhere, a strong one high; do not cluster every score near 50. The verdict label is derived from your scores by fixed thresholds, so score what you actually judge. Also give 2-3 Egyptian estimate ranges in EGP (first test cost, plausible selling price, monthly running cost) as low/high ranges labelled estimates to verify against the market, never as documented prices. Write simple correct Arabic (فصحى مبسطة), no Persian letters. ${ACCESS_RULE(grounded)} No text outside the JSON object.${sources}`;
 
 /**
  * The compact shape as a JSON Schema, handed to Gemini as structured output.
@@ -73,16 +73,36 @@ const COMPACT_JSON_SCHEMA = {
       },
     },
     toVerify: { type: 'array', items: { type: 'string' } },
+    scores: {
+      type: 'object',
+      properties: {
+        demand: { type: 'number' }, feasibility: { type: 'number' },
+        differentiation: { type: 'number' }, economics: { type: 'number' },
+        riskControl: { type: 'number' },
+      },
+      required: ['demand', 'feasibility', 'differentiation', 'economics', 'riskControl'],
+    },
+    estimates: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          label: { type: 'string' }, lowEgp: { type: 'number' },
+          highEgp: { type: 'number' }, note: { type: 'string' },
+        },
+        required: ['label', 'lowEgp', 'highEgp', 'note'],
+      },
+    },
     nextSteps: {
       type: 'array',
       items: {
         type: 'object',
-        properties: { action: { type: 'string' }, days: { type: 'integer' } },
-        required: ['action', 'days'],
+        properties: { action: { type: 'string' }, costEgp: { type: ['number', 'null'] }, days: { type: 'integer' } },
+        required: ['action', 'costEgp', 'days'],
       },
     },
   },
-  required: ['verdict', 'verdictReason', 'risks', 'toVerify', 'nextSteps'],
+  required: ['verdict', 'verdictReason', 'risks', 'toVerify', 'scores', 'estimates', 'nextSteps'],
 };
 
 /**
@@ -117,7 +137,7 @@ export async function POST(request: NextRequest) {
 
   // Guests: bounded daily spend and the cheaper model. Signed-in users keep the pro model.
   if (isGuest && !(await consumeGuestQuota(new Date(), "plans", guestIdentity(request)))) {
-    return NextResponse.json({ error: 'guest_cap', message: 'Daily free limit reached. Sign in to continue.' }, { status: 429 });
+    return NextResponse.json({ error: 'guest_cap', message: 'بلغ تحليل الأفكار المجاني حدّه اليومي المشترك. سجّل الدخول للمتابعة الآن، أو عد بعد منتصف الليل بتوقيت القاهرة.' }, { status: 429 });
   }
   const model = founderModel(isGuest);
 

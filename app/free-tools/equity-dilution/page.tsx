@@ -4,13 +4,13 @@ import { sanitizeJsonLd } from "@/src/lib/security/safe-json-ld";
 import { freeToolSchema, freeToolsBreadcrumbs } from "@/src/lib/seo/free-tools-schema";
 
 export const metadata: Metadata = {
-  title: "حاسبة تخفيف الملكية للشركات الناشئة | كلميرون",
+  title: "حاسبة تخفيف الملكية للشركات الناشئة",
   description:
     "اعرف قبل الجولة كم سهمًا ستفقد: أدخل أسهمك وإجمالي الأسهم وقيمة الجولة، واعرف سعر السهم والأسهم الجديدة ونسبتك بعد الجولة. أداة مجانية بدون تسجيل.",
   alternates: { canonical: "/free-tools/equity-dilution" },
   openGraph: {
     // lexicon-allow
-    title: "حاسبة تخفيف الملكية — كلميرون",
+    title: "حاسبة تخفيف الملكية",
     description: "كم ستخسر من شركتك في الجولة القادمة؟ احسبها قبل أن توقّع.",
     locale: "ar_EG",
     type: "website",

@@ -6,7 +6,7 @@ import { SeoLandingShell } from "@/components/seo/SeoLandingShell";
 import { FileText, Clock, Award, Download } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "مكتبة قوالب لرواد الأعمال | كلميرون",
+  title: "مكتبة قوالب لرواد الأعمال",
   description:
     "25 قالبًا احترافيًا: خطط عمل، نماذج مالية، عقود قانونية، pitch decks، خطط تسويق، وأكثر. كلها جاهزة للتنزيل والتعديل الآن.",
   alternates: { canonical: "/templates" },

@@ -42,7 +42,7 @@ export const viewport: Viewport = {
   maximumScale: 5,
   // P0 quick win: declare both color schemes so browser UI (forms, scrollbars)
   // matches our dark-first design without flicker on system-light setups.
-  colorScheme: "dark light",
+  colorScheme: "dark",
 };
 
 const siteUrl = SITE_URL;
@@ -177,44 +177,6 @@ const jsonLd = {
         "target": { "@type": "EntryPoint", "urlTemplate": `${siteUrl}/chat?q={search_term_string}` },
         "query-input": "required name=search_term_string",
       },
-    },
-    {
-      "@type": "FAQPage",
-      "@id": `${siteUrl}/#faq`,
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": `ما هو ${BRAND.nameAr}؟`,
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": `${BRAND.nameAr} أداة تجريبية بالعربية تساعد صاحب الفكرة على فحصها وإعداد مسودات أولية. المخرجات من نموذج ذكاء اصطناعي وتحتاج مراجعة بشرية.`,
-          },
-        },
-        {
-          "@type": "Question",
-          "name": `هل ${BRAND.nameAr} مجاني؟`,
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": `${BRAND.nameAr} تجريبي حالياً ولا توجد بوابة دفع مفعّلة. لم تُحدَّد الأسعار بعد، ولن يُطلب منك أي مبلغ قبل الإعلان عنها.`,
-          },
-        },
-        {
-          "@type": "Question",
-          "name": `هل ${BRAND.nameAr} يدعم اللغة العربية؟`,
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": `${BRAND.nameAr} مبني بالعربية أولاً. قد تحتوي الردود على أخطاء في الأرقام أو السياق المحلي، فتحقق منها قبل الاعتماد عليها.`,
-          },
-        },
-        {
-          "@type": "Question",
-          "name": `كيف يختلف ${BRAND.nameAr} عن ChatGPT؟`,
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": `${BRAND.nameAr} موجّه لصاحب الفكرة بخطوات منظمة وأدوار متخصصة، لكنه يعتمد على نموذج ذكاء اصطناعي مثل غيره، ولا يغني عن مراجعة خبير.`,
-          },
-        },
-      ],
     },
   ],
 };

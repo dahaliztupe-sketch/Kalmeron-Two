@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand/BrandLogo";
-import { CONTACT_EMAIL } from "@/src/lib/site";
 
 export type BillingCycle = "monthly" | "annual";
 
@@ -35,7 +34,7 @@ export default function PricingPage() {
           مخرجات المساعدين مسودات غير مراجعة بشرياً وليست استشارة مهنية.
         </p>
         <p className="text-text-secondary leading-relaxed mb-8">
-          للاستفسار أو لتخبرنا بما تتوقعه من الخدمة: <a className="underline" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+          للاستفسار أو لتخبرنا بما تتوقعه من الخدمة: <a className="underline" href="/contact">صفحة التواصل</a>
         </p>
         <Link
           href="/validate"

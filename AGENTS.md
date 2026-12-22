@@ -8,9 +8,9 @@
 ## 0. نظرة عامة على المشروع
 
 - **الاسم:** Kalmeron AI (`ai-studio-applet`).
-- **المنتج:** مقرّ عمليّات ذكي للشركات الناشئة العربية — 16 وكيلاً متخصّصاً (CFO، Legal، Marketing، Sales، HR، Operations، Product، Investor، Customer Voice، Idea Validator، Plan Builder، Mistake Shield، Success Museum، Opportunity Radar، Real Estate، General Chat).
+- **المنتج:** مقرّ عمليّات ذكي للشركات الناشئة العربية — 62 تعريف وكيل متخصص في السجل (55 منها بمجلد prompt خاص) — العدد ما يحتويه الكود، وجودة كل وكيل غير مقيّمة مستقلًا بعد.
 - **الجمهور:** مؤسّسو شركات في مصر والسعودية والإمارات (واجهة عربية، RTL، IBM Plex Sans Arabic + Plus Jakarta Sans).
-- **الحالة:** Production-ready (54/54 اختبار يمرّ، lint/typecheck نظيفان).
+- **الحالة:** تجريبي حي على kalmeron-two.vercel.app بلا عملاء موثقين؛ الدردشة ودخول جوجل والمحفظة تعمل، والدفع والبريد وواتساب غير مفعّلة (503 بلا مفاتيح). ~1,430 اختبار Vitest موثقة في المستودع. لا تقدّمه كمنتج مكتمل أو مدفوع.
 
 ## 1. التقنيات المُعتمدة (لا تستبدلها بدون ADR)
 

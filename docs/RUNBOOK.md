@@ -264,3 +264,19 @@ npm audit --omit=dev          # production tree; 7 findings as of 2026-12-05
 npm audit                     # whole tree; 14 moderate
 npm ls tar                    # should show 8.1.2 through the override
 ```
+
+## Production Readiness Review — 2026-12-22 (Agentman PRR framework)
+
+| Dimension | State | Evidence / gap |
+|---|---|---|
+| Observability | Partial | Sentry/Langfuse/pino present; `x-request-id` now propagated into request headers for log joins |
+| Alerting | Partial | `/api/health` returns **503** when a critical dependency is down (was always 200, so status-keyed monitors never fired); no paging route configured — owner decision |
+| Runbooks | Present | This file; rollback = Vercel previous deployment (untested) |
+| Capacity | Unknown | No load test; guest cap is shared daily limit |
+| Resilience | Partial | Timeouts on health probes (3s); LLM fallback documented above |
+| On-call | Solo | عبدالرحمن only; no rotation/escalation |
+| Dependencies | Documented | Firestore, Gemini, optional sidecars report `not_deployed` honestly |
+| Security | Partial | No 2FA; payment/email/WhatsApp unconfigured (503) |
+| Documentation | Improving | AGENTS.md/FINAL_STATE corrected 2026-12-22 |
+
+Golden signals not yet exposed as metrics (latency/traffic/errors/saturation) — next step before any paid launch.
