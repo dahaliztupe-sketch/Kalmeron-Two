@@ -52,7 +52,7 @@
     }
   ],
   "git": {
-    "deploymentEnabled": false
+    "deploymentEnabled": { "main": true }
   },
   "buildCommand": "npm run typecheck && npm run build"
 }
