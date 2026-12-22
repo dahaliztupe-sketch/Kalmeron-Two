@@ -149,7 +149,7 @@ describe("/api/ideas/analyze format=plan (guest, compact shape)", () => {
     const cfg = generate.mock.calls[0][0].config as Record<string, unknown>;
     expect(cfg.responseMimeType).toBe("application/json");
     const schema = cfg.responseJsonSchema as { required: string[] };
-    expect(schema.required).toEqual(["verdict", "verdictReason", "risks", "toVerify", "nextSteps"]);
+    expect(schema.required).toEqual(["verdict", "verdictReason", "risks", "toVerify", "scores", "estimates", "nextSteps"]);
   });
 
   it("drops the schema and retries when the schema-constrained call fails", async () => {
