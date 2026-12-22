@@ -210,9 +210,14 @@ export async function proxy(request: NextRequest) {
     request.headers.get('cf-ipcountry') ||
     'Unknown';
 
-  const response = NextResponse.next();
+  // Correlation ID: honour an incoming one, else mint. Propagate into the
+  // request headers so route handlers/logs can join on it, not just echo it.
+  const requestId = request.headers.get('x-request-id') || crypto.randomUUID();
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-request-id', requestId);
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set('x-kalmeron-country', country);
-  response.headers.set('X-Request-ID', crypto.randomUUID());
+  response.headers.set('X-Request-ID', requestId);
 
   if (country === 'SA') response.headers.set('x-kalmeron-currency', 'SAR');
   else if (country === 'AE') response.headers.set('x-kalmeron-currency', 'AED');

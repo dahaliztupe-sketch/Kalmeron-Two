@@ -216,11 +216,11 @@ export async function GET() {
       meta,
     },
     {
-      status: 200,
-      headers: {
-        'Cache-Control': 'no-store, no-cache, must-revalidate',
-        Pragma: 'no-cache',
-      },
+      // PRR alerting: a monitor keying on HTTP status must see failure.
+      // Critical dependency down -> 503; merely degraded config stays 200
+      // with status:'degraded' so optional integrations don't page anyone.
+      status: criticalDown ? 503 : 200,
+      headers: NO_STORE_HEADERS,
     }
   );
 }
