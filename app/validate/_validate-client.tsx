@@ -16,6 +16,20 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
   const [idea, setIdea] = useState(initialIdea);
   const [industry, setIndustry] = useState("");
   const [loading, setLoading] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  // Staged, honest progress: the analysis takes ~10-60s with no server events,
+  // so show elapsed time and the approximate phase instead of a bare spinner.
+  useEffect(() => {
+    if (!loading) return;
+    const started = Date.now();
+    const id = window.setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 500);
+    return () => window.clearInterval(id);
+  }, [loading]);
+  const progressStage =
+    elapsed < 8 ? "بحث عن مصادر وسوق الفكرة" :
+    elapsed < 25 ? "تحليل المخاطر والمنافسين" :
+    elapsed < 45 ? "حساب الدرجات والتقديرات" : "صياغة الحكم والخطوات";
+  const progressPct = Math.min(92, Math.round((elapsed / 60) * 100));
   const [error, setError] = useState<string | null>(null);
   const [plan, setPlan] = useState<ValidatedPlan | null>(null);
   /** Web sources the plan was written against; empty when nothing was searched. */
@@ -131,6 +145,7 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
 
   async function submit() {
     if (!idea.trim() || loading) return;
+    setElapsed(0);
     setLoading(true);
     setError(null);
     setPlan(null);
@@ -233,6 +248,18 @@ export default function ValidateClient({ initialIdea = "" }: { initialIdea?: str
           {loading && <Loader2 className="h-4 w-4 animate-spin" />}
           {loading ? "جارٍ التحليل..." : "حلّل فكرتي"}
         </button>
+        {loading && (
+          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4" role="status" aria-live="polite">
+            <div className="flex items-center justify-between text-sm text-neutral-200 mb-2">
+              <span>{progressStage}…</span>
+              <span dir="ltr">{elapsed}s</span>
+            </div>
+            <div className="h-2 rounded-full bg-white/[0.06] overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPct} aria-label="تقدم التحليل">
+              <div className="h-full rounded-full bg-gradient-to-l from-cyan-400 to-violet-500 transition-all duration-500" style={{ width: `${progressPct}%` }} />
+            </div>
+            <p className="text-xs text-neutral-400 mt-2">مراحل تقريبية؛ التحليل عادة يستغرق من 10 إلى 60 ثانية. لا تغلق الصفحة.</p>
+          </div>
+        )}
       </div>
       {saved && !plan && (
         <div className="mb-6 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm text-neutral-200">

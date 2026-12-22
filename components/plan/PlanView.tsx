@@ -1,4 +1,4 @@
-import type { ValidatedPlan } from "@/src/lib/plan/validated-plan";
+import { SCORE_LABELS_AR, weightedScore, type PlanScores, type ValidatedPlan } from "@/src/lib/plan/validated-plan";
 import { verificationLinks } from "@/src/lib/plan/verification-links";
 
 const VERDICT = {
@@ -71,7 +71,34 @@ export function PlanView({
         <div className="text-sm opacity-80 mb-1">الحكم</div>
         <div className="text-2xl font-bold mb-2">{v.label}</div>
         <p className="text-sm leading-7">{plan.verdictReason}</p>
+        {plan.scores && (
+          <div className="mt-4 space-y-2" aria-label="درجات معايير الحكم">
+            <p className="text-sm font-bold">الدرجة الكلية {weightedScore(plan.scores)}/100
+              <span className="font-normal opacity-80"> — الحكم مشتق من الدرجات بعتبات ثابتة: 68+ مضي، 45–67 تحسين، أقل من 45 إيقاف</span>
+            </p>
+            {(Object.keys(SCORE_LABELS_AR) as (keyof PlanScores)[]).map((k) => (
+              <div key={k} className="flex items-center gap-3 text-xs">
+                <span className="w-44 shrink-0">{SCORE_LABELS_AR[k]}</span>
+                <span className="h-2 flex-1 rounded-full bg-black/25 overflow-hidden">
+                  <span className="block h-full rounded-full bg-current opacity-70" style={{ width: `${Math.round(plan.scores![k])}%` }} />
+                </span>
+                <span className="w-8 text-left" dir="ltr">{Math.round(plan.scores![k])}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
+      {(plan.estimates ?? []).length > 0 && (
+        <section className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">
+          <h3 className="font-bold text-white mb-1">تقديرات مصرية تقريبية</h3>
+          <p className="text-xs text-neutral-400 mb-3">نطاقات تقديرية لبدء التحقق من السوق، ليست أسعارًا موثقة ولا وعدًا بنتيجة.</p>
+          <ul className="space-y-2 text-sm text-neutral-300">
+            {(plan.estimates ?? []).map((e, i) => (
+              <li key={i}>{e.label}: <strong className="text-white">{e.lowEgp.toLocaleString("ar-EG")}–{e.highEgp.toLocaleString("ar-EG")} جنيه</strong>{e.note ? ` (${e.note})` : ""}</li>
+            ))}
+          </ul>
+        </section>
+      )}
       {compact ? (
         <section className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">
           <h3 className="font-bold text-white mb-2">نسخة مختصرة</h3>

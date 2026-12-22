@@ -8,6 +8,7 @@
  * is a model assumption or came from a user-supplied fact.
  */
 import { verificationLinks, verificationMarkdown } from './verification-links';
+import { normalizeArabicDeep } from './arabic-normalize';
 import { z } from "zod";
 
 export const Basis = z.enum(["assumption", "user_fact", "needs_check"]);
@@ -16,6 +17,48 @@ const Point = z.object({
   text: z.string().min(1).max(400),
   basis: Basis.default("assumption"),
 });
+
+/**
+ * Criterion scores (0-100) the model assigns; the verdict label is then
+ * DERIVED from the weighted total by fixed thresholds, not taken from the
+ * model's own label. The 2026-12-22 quality run returned "refine" for all
+ * ten sample ideas: a label the model picks freely collapses to the safe
+ * middle, while scores force it to differentiate demand from feasibility.
+ */
+export const PlanScores = z.object({
+  demand: z.number().min(0).max(100),
+  feasibility: z.number().min(0).max(100),
+  differentiation: z.number().min(0).max(100),
+  economics: z.number().min(0).max(100),
+  riskControl: z.number().min(0).max(100),
+});
+export type PlanScores = z.infer<typeof PlanScores>;
+
+export const SCORE_WEIGHTS: Record<keyof PlanScores, number> = {
+  demand: 0.3, feasibility: 0.25, differentiation: 0.15, economics: 0.2, riskControl: 0.1,
+};
+export const SCORE_LABELS_AR: Record<keyof PlanScores, string> = {
+  demand: "وضوح الطلب", feasibility: "قابلية التنفيذ بموارد فرد",
+  differentiation: "التميّز عن البدائل", economics: "الاقتصاديات", riskControl: "إمكانية ضبط المخاطر",
+};
+
+export function weightedScore(scores: PlanScores): number {
+  return Math.round(Object.entries(SCORE_WEIGHTS).reduce((sum,[k,w])=>sum+scores[k as keyof PlanScores]*w,0));
+}
+/** Fixed thresholds: >=68 proceed, 45-67 refine, <45 stop. */
+export function verdictFromScores(scores: PlanScores): "proceed"|"refine"|"stop" {
+  const total = weightedScore(scores);
+  return total >= 68 ? "proceed" : total >= 45 ? "refine" : "stop";
+}
+
+/** Egyptian money ranges, always labelled estimates to verify, never facts. */
+export const Estimate = z.object({
+  label: z.string().min(1).max(160),
+  lowEgp: z.number().min(0).max(10_000_000),
+  highEgp: z.number().min(0).max(10_000_000),
+  note: z.string().max(240).default(""),
+});
+export type Estimate = z.infer<typeof Estimate>;
 
 export const ValidatedPlanSchema = z.object({
   idea: z.string().min(1).max(500),
@@ -45,6 +88,8 @@ export const ValidatedPlanSchema = z.object({
   risks: z.array(Point).max(8),
   /** What the founder must check on their own before spending money (no sources were searched). */
   toVerify: z.array(z.string().min(1).max(300)).max(8).default([]),
+  scores: PlanScores.optional(),
+  estimates: z.array(Estimate).max(4).optional(),
   nextSteps: z
     .array(
       z.object({
@@ -74,10 +119,13 @@ export const CompactPlanSchema = z.object({
   verdictReason: z.string().min(1).max(400),
   risks: z.array(Point).min(1).max(3),
   toVerify: z.array(z.string().min(1).max(200)).min(1).max(3),
+  scores: PlanScores.optional(),
+  estimates: z.array(Estimate).max(3).default([]),
   nextSteps: z
     .array(
       z.object({
         action: z.string().min(1).max(200),
+        costEgp: z.number().min(0).max(1_000_000).nullable().default(null),
         days: z.number().int().min(1).max(365),
       }),
     )
@@ -88,17 +136,21 @@ export const CompactPlanSchema = z.object({
 export type CompactPlan = z.infer<typeof CompactPlanSchema>;
 
 /** Map the compact shape into the full plan the rest of the app expects. */
-export function compactToPlan(compact: CompactPlan, idea: string): ValidatedPlan {
+export function compactToPlan(rawCompact: z.input<typeof CompactPlanSchema>, idea: string): ValidatedPlan {
+  const compact = normalizeArabicDeep(CompactPlanSchema.parse(rawCompact));
   return {
     idea: idea.slice(0, 500),
-    verdict: compact.verdict,
+    // Scores decide the label when present; the model's own label is the fallback.
+    verdict: compact.scores ? verdictFromScores(compact.scores) : compact.verdict,
+    scores: compact.scores,
+    estimates: compact.estimates,
     verdictReason: compact.verdictReason,
     swot: { strengths: [], weaknesses: [], opportunities: [], threats: [] },
     targetCustomer: '',
     competitors: [],
     risks: compact.risks,
     toVerify: compact.toVerify,
-    nextSteps: compact.nextSteps.map((s) => ({ action: s.action, days: s.days, costEgp: null })),
+    nextSteps: compact.nextSteps.map((s) => ({ action: s.action, days: s.days, costEgp: s.costEgp })),
   };
 }
 
@@ -123,7 +175,9 @@ export function parseValidatedPlan(text: string): ParseResult {
     if (!parsed.success) {
       return { ok: false, error: parsed.error.issues[0]?.message ?? "schema_mismatch" };
     }
-    return { ok: true, plan: parsed.data };
+    const plan = normalizeArabicDeep(parsed.data);
+    if (plan.scores) plan.verdict = verdictFromScores(plan.scores);
+    return { ok: true, plan };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "parse_error" };
   }
@@ -143,9 +197,22 @@ export function planToMarkdown(plan: ValidatedPlan): string {
     plan.swot.strengths.length + plan.swot.weaknesses.length + plan.swot.opportunities.length + plan.swot.threats.length === 0 &&
     plan.competitors.length === 0 &&
     !plan.targetCustomer.trim();
+  const scoreLine = plan.scores
+    ? `الدرجة الكلية ${weightedScore(plan.scores)}/100 — ` +
+      (Object.keys(SCORE_LABELS_AR) as (keyof PlanScores)[])
+        .map((k) => `${SCORE_LABELS_AR[k]} ${Math.round(plan.scores![k])}`)
+        .join("، ") +
+      ". الحكم مشتق من الدرجات بعتبات ثابتة (68+ مضي، 45-67 تحسين، أقل من 45 إيقاف)."
+    : "";
+  const estimatesSection = (plan.estimates ?? []).length
+    ? `### تقديرات مصرية (نطاقات تقريبية تحتاج تحقق من السوق، ليست أسعارًا موثقة)\n` +
+      (plan.estimates ?? []).map((e) => `- ${e.label}: ${e.lowEgp.toLocaleString("ar-EG")}–${e.highEgp.toLocaleString("ar-EG")} جنيه${e.note ? ` (${e.note})` : ""}`).join("\n")
+    : "";
   return [
     `## الحكم: ${VERDICT_AR[plan.verdict]}`,
+    scoreLine,
     plan.verdictReason,
+    estimatesSection,
     compact ? "_نسخة مختصرة: الحكم والمخاطر والتحقق والخطوات. تفاصيل العميل والمنافسين في النسخة الكاملة بعد تسجيل الدخول._" : "",
     section("العميل المستهدف", plan.targetCustomer),
     section("نقاط القوة", list(plan.swot.strengths)),

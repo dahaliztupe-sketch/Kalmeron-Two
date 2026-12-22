@@ -116,3 +116,25 @@ describe("planToMarkdown with the short guest plan", () => {
     expect(md).toContain("### المخاطر");
   });
 });
+
+describe("scored verdict, estimates, arabic cleanup", () => {
+  it("derives verdict from score thresholds, not the model label", async () => {
+    const { verdictFromScores, weightedScore } = await import("@/src/lib/plan/validated-plan");
+    const strong = { demand: 90, feasibility: 85, differentiation: 80, economics: 85, riskControl: 80 };
+    const weak = { demand: 20, feasibility: 30, differentiation: 15, economics: 20, riskControl: 25 };
+    expect(verdictFromScores(strong)).toBe("proceed");
+    expect(verdictFromScores(weak)).toBe("stop");
+    expect(weightedScore(strong)).toBeGreaterThan(68);
+    const r = parseValidatedPlan(JSON.stringify({ ...good, verdict: "refine", scores: strong }));
+    expect(r.ok && r.plan.verdict).toBe("proceed");
+  });
+  it("renders labelled Egyptian estimate ranges in markdown", () => {
+    const r = parseValidatedPlan(JSON.stringify({ ...good, estimates: [{ label: "تكلفة اختبار أولي", lowEgp: 500, highEgp: 2000, note: "تقدير" }] }));
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(planToMarkdown(r.plan)).toContain("تقديرات مصرية");
+  });
+  it("fixes Persian letters in model Arabic", () => {
+    const r = parseValidatedPlan(JSON.stringify({ ...good, verdictReason: "لا نظیر له في السوق" }));
+    expect(r.ok && r.plan.verdictReason).toContain("نظير");
+  });
+});
